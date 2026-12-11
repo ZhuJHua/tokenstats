@@ -137,7 +137,7 @@ struct SettingsView: View {
     }
     private var resolvedPath: String {
         if case .ready(let command, _) = store.cli { return command.executableURL.path }
-        return store.bannerDetail ?? locale.text(store.banner ?? "Detecting executable")
+        return locale.text(store.banner ?? "Detecting executable")
     }
     private var loginMessage: String {
         if let loginError { return loginError }

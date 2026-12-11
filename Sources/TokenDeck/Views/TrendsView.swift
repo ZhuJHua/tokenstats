@@ -28,9 +28,6 @@ struct TrendsView: View {
     @State private var page = 0
     @State private var sort = [KeyPathComparator(\LedgerRow.bucket.date, order: .reverse)]
     private var rows: [LedgerRow] { s.ledger.map(LedgerRow.init).sorted(using: sort) }
-    private var spansMultipleYears: Bool {
-        Set(s.ledger.map { Calendar.current.component(.year, from: $0.date) }).count > 1
-    }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -65,16 +62,20 @@ struct TrendsView: View {
         }
     }
     private var ledger: some View {
-        Table(Array(rows.dropFirst(page * 35).prefix(35)), sortOrder: $sort) {
+        let multiYear =
+            s.ledger.first.flatMap { first in
+                s.ledger.last.map { !Calendar.current.isDate(first.date, equalTo: $0.date, toGranularity: .year) }
+            } ?? false
+        return Table(Array(rows.dropFirst(page * 35).prefix(35)), sortOrder: $sort) {
             TableColumn(locale.text("Period"), value: \.bucket.period) {
                 Text(
                     store.filter.granularity == .monthly
                         ? TDFormat.monthYear($0.bucket.date, locale: locale)
-                        : spansMultipleYears
+                        : multiYear
                             ? TDFormat.fullDate($0.bucket.date, locale: locale)
                             : TDFormat.shortDate($0.bucket.date, locale: locale)
                 ).font(.caption.monospacedDigit())
-            }.width(min: 80, ideal: spansMultipleYears ? 115 : 90)
+            }.width(min: 80, ideal: multiYear ? 115 : 90)
             TableColumn(locale.text("Agent"), value: \.bucket.agentLabel) { row in
                 Tag(row.bucket.agentSummary(locale: locale))
             }
