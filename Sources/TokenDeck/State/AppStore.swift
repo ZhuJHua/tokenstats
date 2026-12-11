@@ -1,0 +1,329 @@
+import AppKit
+import SwiftUI
+import TokenDeckCore
+
+enum SectionPage: String, CaseIterable {
+    case overview = "Overview"
+    case trends = "Usage & Trends"
+    case models = "Models"
+    case sessions = "Sessions & Projects"
+    case blocks = "Billing Blocks"
+    case settings = "Settings"
+    var symbol: String {
+        switch self {
+        case .overview: "square.grid.2x2"
+        case .trends: "chart.bar.xaxis"
+        case .models: "square.3.layers.3d"
+        case .sessions: "folder"
+        case .blocks: "clock.badge.checkmark"
+        case .settings: "gearshape"
+        }
+    }
+}
+enum Inspection {
+    case model(ModelSummary)
+    case record(RecordRow)
+}
+enum ExecutableChoice: String, CaseIterable, Codable {
+    case auto = "Auto-detect (ccusage)"
+    case custom = "Custom Path"
+    case bunx = "bunx ccusage"
+    case npx = "npx -y ccusage"
+}
+enum MenuLabel: String, CaseIterable, Codable {
+    case both = "Cost & block"
+    case icon = "Icon Only"
+    case cost = "Today Cost"
+    case block = "5h Block %"
+}
+enum Appearance: String, CaseIterable, Codable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+struct Preferences: Codable, Equatable {
+    var executable: ExecutableChoice = .auto, path = "", interval = 60, offline = true, cost: CostMode = .auto
+    var limit = 0, menuLabel: MenuLabel = .both, showMenu = true, hideDock = false,
+        appearance: Appearance = .system, budget = 30.0
+    var mode: CCUsageExecutableMode {
+        switch executable {
+        case .auto: .autoDetect
+        case .custom: .customPath(path)
+        case .bunx: .bunx
+        case .npx: .npx
+        }
+    }
+}
+@Observable @MainActor final class AppStore {
+    static let shared = AppStore()
+    var prefs: Preferences {
+        didSet {
+            if !prefs.showMenu && prefs.hideDock { prefs.hideDock = false }
+            UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: "preferences")
+            if oldValue.showMenu != prefs.showMenu || oldValue.hideDock != prefs.hideDock {
+                AppDelegate.applyPolicy(prefs)
+            }
+            if oldValue.interval != prefs.interval { schedule() }
+            if oldValue.budget != prefs.budget { filter.dailyBudget = prefs.budget }
+            if oldValue.cost != prefs.cost { filter.costMode = prefs.cost }
+            if oldValue.mode != prefs.mode { configureProvider() }
+            if oldValue.mode != prefs.mode || oldValue.offline != prefs.offline
+                || oldValue.limit != prefs.limit
+            {
+                refresh()
+            }
+        }
+    }
+    var filter = DashboardFilter() {
+        didSet {
+            if oldValue != filter {
+                inspection = nil
+                project()
+                if oldValue.costMode != filter.costMode { refresh() }
+            }
+        }
+    }
+    var popRange: TimeRange = .today { didSet { project() } }
+    var page: SectionPage = .overview { didSet { inspection = nil } }
+    var showProjects = false {
+        didSet {
+            inspection = nil
+            project()
+        }
+    }
+    var sessionSort = [KeyPathComparator(\RecordRow.record.lastActive, order: .reverse)] {
+        didSet { project() }
+    }
+    private(set) var records: [RecordRow] = []
+    var searchFocus = 0
+    var inspection: Inspection?
+    var banner: String?
+    var toast: String?
+    private(set) var raw: RawUsagePayload?
+    private(set) var snapshot: DashboardSnapshot?
+    private(set) var popSnapshot: DashboardSnapshot?
+    private(set) var cli: CCUsageCLIStatus?
+    private(set) var refreshing = false
+    private(set) var lastUpdated: Date?
+    @ObservationIgnored private var refreshGeneration: UInt64 = 0
+    @ObservationIgnored private var projectionGeneration: UInt64 = 0
+    @ObservationIgnored private var ready = false
+    @ObservationIgnored private var sleeping = false
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private var manualToast = false
+    @ObservationIgnored private var inFlight: UsageQueryOptions?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    @ObservationIgnored private var toastTimer: Task<Void, Never>?
+    @ObservationIgnored private var projection: Task<Void, Never>?
+    @ObservationIgnored private var watcher: LogDirectoryWatcher?
+    @ObservationIgnored private var provider: CCUsageCLIProvider
+    @ObservationIgnored private var coordinator: RefreshCoordinator
+    private let cache: SnapshotDiskCache
+    init(cache: SnapshotDiskCache = .init()) {
+        self.cache = cache
+        var p =
+            UserDefaults.standard.data(forKey: "preferences").flatMap {
+                try? JSONDecoder().decode(Preferences.self, from: $0)
+            } ?? Preferences()
+        if !p.showMenu { p.hideDock = false }
+        prefs = p
+        let provider = CCUsageCLIProvider(mode: p.mode, allowPackageRunners: true)
+        self.provider = provider
+        coordinator = RefreshCoordinator(provider: provider)
+        filter.costMode = p.cost
+        filter.dailyBudget = p.budget
+    }
+    func start() async {
+        guard !started else { return }
+        started = true
+        if let entry = await cache.load() {
+            refreshGeneration = entry.generation
+            raw = entry.payload
+            lastUpdated = entry.payload.fetchedAt
+            project()
+        }
+        ready = true
+        watcher = LogDirectoryWatcher { [weak self] in Task { @MainActor in self?.refresh() } }
+        schedule()
+        refresh()
+    }
+    func sleep(_ value: Bool) {
+        sleeping = value
+        if value, inFlight != nil {
+            refreshGeneration += 1
+            let previous = coordinator
+            coordinator = RefreshCoordinator(provider: provider)
+            Task { await previous.cancel() }
+            inFlight = nil
+            refreshing = false
+            manualToast = false
+        }
+        schedule()
+        if !value { refresh() }
+    }
+    private func schedule() {
+        timer?.cancel()
+        watcher?.stop()
+        guard ready, !sleeping, prefs.interval > 0 else { return }
+        _ = watcher?.start()
+        let seconds = prefs.interval
+        timer = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+                self?.refresh()
+            }
+        }
+    }
+    private func configureProvider() {
+        let previous = coordinator
+        Task { await previous.cancel() }
+        provider = CCUsageCLIProvider(mode: prefs.mode, allowPackageRunners: true)
+        coordinator = RefreshCoordinator(provider: provider)
+        inFlight = nil
+        cli = nil
+    }
+    func retry() {
+        configureProvider()
+        refresh(manual: true)
+    }
+    func refresh(manual: Bool = false) {
+        guard ready, !sleeping else { return }
+        manualToast = manualToast || manual
+        var options = UsageQueryOptions()
+        options.costMode = filter.costMode
+        options.offline = prefs.offline
+        options.tokenLimit = prefs.limit > 0 ? .fixed(prefs.limit) : .max
+        options.timezoneIdentifier = TimeZone.current.identifier
+        guard options != inFlight else { return }
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        let provider = provider
+        let coordinator = coordinator
+        inFlight = options
+        refreshing = true
+        Task {
+            let status: CCUsageCLIStatus
+            if case .ready = cli, let cli { status = cli } else { status = await provider.checkStatus() }
+            guard generation == refreshGeneration else { return }
+            cli = status
+            defer {
+                if generation == refreshGeneration {
+                    refreshing = false
+                    inFlight = nil
+                    manualToast = false
+                }
+            }
+            switch status {
+            case .missing:
+                banner = "ccusage CLI not found"
+                return
+            case .error(_, let diagnostic):
+                banner = diagnostic
+                return
+            case .ready: break
+            }
+            let outcome = await coordinator.refresh(options: options)
+            guard generation == refreshGeneration else { return }
+            switch outcome.result {
+            case .success(let payload):
+                raw = payload
+                lastUpdated = payload.fetchedAt
+                banner = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")
+                project()
+                if manualToast { notify("Usage refreshed via ccusage") }
+                do { try await cache.write(payload, generation: generation) } catch {
+                    if generation == refreshGeneration { banner = error.localizedDescription }
+                }
+            case .failure(let error):
+                if error as? CCUsageError == .notInstalled { cli = .missing }
+                banner = String(describing: error)
+            }
+        }
+    }
+    func notify(_ text: String) {
+        toastTimer?.cancel()
+        toast = text
+        toastTimer = Task {
+            do {
+                try await Task.sleep(for: .seconds(3))
+                toast = nil
+            } catch {}
+        }
+    }
+    private func project() {
+        guard let raw else { return }
+        projectionGeneration += 1
+        projection?.cancel()
+        let stamp = projectionGeneration
+        let filter = filter
+        let popRange = popRange
+        let showProjects = showProjects
+        let sessionSort = sessionSort
+        projection = Task {
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            let now = Date()
+            let (main, rows) = await Task.detached(priority: .userInitiated) {
+                let main = DashboardProjector.project(payload: raw, filter: filter, now: now)
+                let rows = RecordRow.rows(showProjects ? main.projects : main.sessions)
+                // Core already orders records by last activity. Avoid sorting at launch.
+                if sessionSort == [KeyPathComparator(\RecordRow.record.lastActive, order: .reverse)] {
+                    return (main, rows)
+                }
+                return (main, rows.sorted(using: sessionSort))
+            }.value
+            guard stamp == projectionGeneration else { return }
+            records = rows
+            snapshot = main
+            switch inspection {
+            case .record(let row): inspection = rows.first { $0.id == row.id }.map(Inspection.record)
+            case .model(let model):
+                inspection =
+                    (main.models.first { $0.name == model.name } ?? main.donut.first { $0.name == model.name })
+                    .map(Inspection.model)
+            case nil: break
+            }
+            var compact = filter
+            compact.timeRange = popRange
+            compact.sessionSearch = nil
+            if compact == filter {
+                popSnapshot = main
+                return
+            }
+            let pop = await Task.detached(priority: .userInitiated) { [compact] in
+                DashboardProjector.project(payload: raw, filter: compact, now: now)
+            }.value
+            guard stamp == projectionGeneration else { return }
+            popSnapshot = pop
+        }
+    }
+    var menuText: String {
+        let block = percent(popSnapshot?.activeBlock?.currentPercentOfLimit)
+        let cost = money(popSnapshot?.popover.today.cost)
+        switch prefs.menuLabel {
+        case .icon: return ""
+        case .block: return block
+        case .both, .cost:
+            guard filter.costMode != .hide, popSnapshot?.costVisible == true else { return block }
+            return prefs.menuLabel == .cost
+                ? cost : [cost, block == "—" ? nil : block].compactMap { $0 }.joined(separator: " · ")
+        }
+    }
+    var engine: String {
+        switch cli {
+        case .ready(let cmd, let v): "\(cmd.isPackageRunner ? cmd.displayName : "ccusage") v\(v)"
+        case .missing: "Not installed"
+        case .error: "Connection failed"
+        case nil: raw?.cliVersion ?? "Detecting ccusage…"
+        }
+    }
+}
+func money(_ value: Double?) -> String { value.map(TDFormat.currency) ?? "—" }
+func percent(_ value: Double?) -> String { value.map { "\(Int($0.rounded()))%" } ?? "—" }

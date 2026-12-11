@@ -10,6 +10,11 @@ public actor RefreshCoordinator {
         self.provider = provider
         generation = initialGeneration
     }
+    /// Stop work owned by a provider that has been replaced in Settings.
+    public func cancel() {
+        flight?.task.cancel()
+        flight = nil
+    }
     public func refresh(options: UsageQueryOptions) async -> Outcome {
         if let flight, flight.options == options {
             let stamp = generation

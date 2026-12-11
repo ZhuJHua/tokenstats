@@ -106,7 +106,7 @@ public enum DashboardProjector {
         let ledger = buckets(filter.granularity)
         let overview = days <= 90 ? selected : filter.granularity == .weekly ? ledger : buckets(.weekly)
         let trend = selected.compactMap { row -> TrendPoint? in
-            (visible ? row.usage.cost : Double(row.usage.totalTokens)).map { .init(date: row.date, value: $0) }
+            (visible ? row.usage.cost : Double(row.usage.totalTokens)).map { .init(date: row.date, value: $0, totalTokens: row.usage.totalTokens) }
         }
         let blocks = blockSummaries(payload, filter: filter, showCost: showCost, now: now, dates: &dates)
         let formatter = DateFormatter()

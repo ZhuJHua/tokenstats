@@ -62,6 +62,11 @@ import XCTest
         XCTAssertEqual(cancelled.generation, 9)
         XCTAssertEqual(latest.generation, 10)
         XCTAssertEqual(try latest.result.get().options, options)
+        async let replacedProvider = coordinator.refresh(options: options)
+        while await calls.count < 4 { await Task.yield() }
+        await coordinator.cancel()
+        let stopped = await replacedProvider
+        XCTAssertThrowsError(try stopped.result.get())
     }
     func testVirtualClockDebounceAndMaximumWait() {
         var scheduler = DebounceScheduler()

@@ -53,6 +53,7 @@ final class DashboardProjectorTests: XCTestCase {
             f.agent = a.agent
             let filtered = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
             XCTAssertEqual(filtered.totals.totalTokens, a.totalTokens)
+            XCTAssertEqual(filtered.trend.first?.totalTokens, a.totalTokens)
             XCTAssertEqual(filtered.ledger[0].agentLabel, DashboardProjector.agentName(a.agent))
             XCTAssertEqual(Set(filtered.models.map(\.name)), Set(a.modelBreakdowns.map(\.modelName)))
             count += filtered.totals.totalTokens

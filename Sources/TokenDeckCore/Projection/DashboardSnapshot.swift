@@ -71,7 +71,7 @@ public struct PopoverSummary: Codable, Equatable, Sendable {
     public let today: UsageAmount, last7d: UsageAmount, last30d: UsageAmount
     public let dailyBars: [UsageBucket], topModels: [ModelSummary]
 }
-public struct TrendPoint: Codable, Equatable, Sendable { public let date: Date, value: Double }
+public struct TrendPoint: Codable, Equatable, Sendable { public let date: Date, value: Double, totalTokens: Int? }
 public struct DashboardSnapshot: Codable, Equatable, Sendable {
     public let range: Range<Date>, rangeLabel: String, availableAgents: [AgentSummary], costVisible: Bool
     public let totals: UsageAmount, costDeltaPercent: Double?, tokenDeltaPercent: Double?, costSparkline: [Double]
