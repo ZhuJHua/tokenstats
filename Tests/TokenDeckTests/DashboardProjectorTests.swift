@@ -1,0 +1,221 @@
+import XCTest
+@testable import TokenDeckCore
+
+final class DashboardProjectorTests: XCTestCase {
+    let utc = DashboardProjector.calendar(timeZone: TimeZone(secondsFromGMT: 0)!)
+    func testLocalRangesAndChartOverlap() throws {
+        let payload = try fixturePayload()
+        for zone in ["UTC", "Asia/Shanghai"] {
+            let calendar = DashboardProjector.calendar(timeZone: TimeZone(identifier: zone)!)
+            for (range, count) in [(TimeRange.today, 1), (.last7d, 7), (.last30d, 12), (.thisMonth, 11), (.allTime, 12), (.custom(start: fixedNow, end: fixedNow.addingTimeInterval(86400)), 1)] {
+                var f = DashboardFilter()
+                f.timeRange = range
+                let s = DashboardProjector.project(payload: payload, filter: f, now: fixedNow, calendar: calendar)
+                XCTAssertEqual(s.ledger.count, count)
+                XCTAssertTrue(s.range.contains(fixedNow))
+                XCTAssertFalse(s.range.contains(s.range.upperBound))
+                XCTAssertEqual(s.totals.totalTokens, payload.unified.daily.suffix(count).reduce(0) { $0 + $1.totalTokens })
+                if range == .last7d { XCTAssertEqual(s.rangeLabel, "Dec 5 – Dec 11, 2026") }
+            }
+            var f = DashboardFilter()
+            f.granularity = .weekly
+            XCTAssertEqual(DashboardProjector.project(payload: payload, filter: f, now: fixedNow, calendar: calendar).ledger.map(\.period), ["2026-11-30", "2026-12-07"])
+            f.granularity = .monthly
+            XCTAssertEqual(DashboardProjector.project(payload: payload, filter: f, now: fixedNow, calendar: calendar).ledger.map(\.period), ["2026-12"])
+        }
+    }
+    func testDSTAndFractionalOffset() throws {
+        var payload = try fixturePayload(), f = DashboardFilter()
+        f.timeRange = .today
+        for (zone, period, instant, hours) in [("America/New_York", "2026-03-08", "2026-03-08T12:00:00Z", 23),
+                                               ("America/New_York", "2026-11-01", "2026-11-01T12:00:00Z", 25),
+                                               ("Asia/Kathmandu", "2026-12-12", "2026-12-11T18:15:00Z", 24)] {
+            payload.unified.daily[0].period = period
+            let now = try Date.ISO8601FormatStyle().parse(instant)
+            let cal = DashboardProjector.calendar(timeZone: TimeZone(identifier: zone)!)
+            let s = DashboardProjector.project(payload: payload, filter: f, now: now, calendar: cal)
+            XCTAssertEqual(s.range.upperBound.timeIntervalSince(s.range.lowerBound), Double(hours * 3600))
+            XCTAssertEqual(s.ledger.first?.date, s.range.lowerBound)
+            if zone == "Asia/Kathmandu" { XCTAssertEqual(s.range.lowerBound, now) }
+        }
+    }
+    func testSlicesKPIsAndDelta() throws {
+        let p = try fixturePayload()
+        var f = DashboardFilter()
+        f.timeRange = .today
+        let s = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+        let day = p.unified.daily[11], prev = p.unified.daily[10]
+        XCTAssertEqual(s.tokenDeltaPercent!, 100 * Double(day.totalTokens - prev.totalTokens) / Double(prev.totalTokens), accuracy: 1e-9)
+        XCTAssertEqual(s.costDeltaPercent!, 100 * (day.totalCost! - prev.totalCost!) / prev.totalCost!, accuracy: 1e-9)
+        XCTAssertEqual(s.totals.cacheHitPercent, 100 * Double(day.cacheReadTokens) / Double(day.inputTokens + day.cacheCreationTokens + day.cacheReadTokens), accuracy: 1e-9)
+        var count = 0
+        for a in day.agents {
+            f.agent = a.agent
+            let filtered = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+            XCTAssertEqual(filtered.totals.totalTokens, a.totalTokens)
+            XCTAssertEqual(filtered.ledger[0].agentLabel, DashboardProjector.agentName(a.agent))
+            XCTAssertEqual(Set(filtered.models.map(\.name)), Set(a.modelBreakdowns.map(\.modelName)))
+            count += filtered.totals.totalTokens
+        }
+        XCTAssertEqual(count, s.totals.totalTokens)
+        XCTAssertEqual(s.activeAgentCount, day.agents.filter { $0.totalTokens > 0 }.count)
+    }
+    func testHideCostAcrossSnapshot() throws {
+        let p = try fixturePayload()
+        var f = DashboardFilter()
+        f.timeRange = .allTime
+        f.costMode = .hide
+        f.dailyBudget = 30
+        let s = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+        XCTAssertFalse(s.costVisible)
+        XCTAssertNil(s.estimatedCacheSavings)
+        XCTAssertEqual(s.trend[0].value, Double(s.ledger[0].usage.totalTokens))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
+        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "costPerHour", "projectedCost", "costDeltaPercent", "estimatedCacheSavings"]
+        func inspect(_ value: Any) {
+            if let dict = value as? [String: Any] {
+                XCTAssertTrue(Set(dict.keys).isDisjoint(with: forbidden))
+                dict.values.forEach(inspect)
+            } else if let array = value as? [Any] { array.forEach(inspect) }
+        }
+        inspect(json)
+        XCTAssertTrue(s.costSparkline.isEmpty)
+        XCTAssertTrue(s.models.contains { $0.provenance == .unpriced })
+    }
+    func testModelPrecedenceAndTiers() throws {
+        var p = try fixturePayload()
+        var m = try XCTUnwrap(p.unified.daily.flatMap(\.modelBreakdowns).first { $0.tierBreakdowns?.isEmpty == false })
+        var f = DashboardFilter()
+        f.timeRange = .today
+        for expected in [PricingProvenance.calculated, .estimated, .unpriced, .stored] {
+            var models = [m]
+            switch expected {
+            case .calculated: break
+            case .estimated: m.estimatedPricing = true
+            case .unpriced: m.missingPricing = true
+            case .stored: m.storedCost = 0
+            }
+            models.append(m)
+            p.unified.daily[11].modelBreakdowns = models
+            let model = try XCTUnwrap(DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc).models.first)
+            XCTAssertEqual(model.provenance, expected)
+            XCTAssertEqual(model.usage.input, m.inputTokens * 2)
+            XCTAssertEqual(model.tokenShare, 1)
+            XCTAssertEqual(model.costShare, 1)
+            XCTAssertEqual(model.tiers[m.tierBreakdowns![0].tier]?.input, m.tierBreakdowns![0].inputTokens * 2)
+        }
+    }
+    func testHeatmapBlocksPopover() throws {
+        var p = try fixturePayload()
+        let f = DashboardFilter()
+        let s = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+        XCTAssertEqual(s.heatmap.weeks.count, 16)
+        XCTAssertTrue(s.heatmap.weeks.allSatisfy { $0.count == 7 && utc.component(.weekday, from: $0[0].date) == 2 })
+        let cells = s.heatmap.weeks.flatMap { $0 }
+        XCTAssertEqual(cells.map(\.intensity).max(), 4)
+        XCTAssertTrue(cells.allSatisfy { ($0.tokens == 0) == ($0.intensity == 0) })
+        XCTAssertEqual(s.activeBlock?.status, .warning)
+        XCTAssertEqual(s.activeBlock?.remainingMinutes, 240)
+        XCTAssertEqual(s.activeBlock?.elapsedMinutes, 60)
+        XCTAssertTrue(s.historicalBlocks.contains { $0.isGap && $0.durationMinutes > 0 })
+        XCTAssertEqual(s.popover.dailyBars.map(\.period), ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"])
+        XCTAssertEqual(s.popover.last7d, s.totals)
+        XCTAssertEqual(s.popover.topModels.count, 4)
+        XCTAssertEqual(s.donut.last?.name, "Other")
+        p.blocks = try decoded("blocks_no_cost")
+        for (limit, state) in [(1, CCUsageLimitState.exceeds), (3_000_000, .warning), (200_000_000, .ok)] {
+            p.options.tokenLimit = .fixed(limit)
+            XCTAssertEqual(DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc).activeBlock?.status, state)
+        }
+    }
+    func testSessionsAndProjects() throws {
+        let p = try fixturePayload()
+        var f = DashboardFilter()
+        f.timeRange = .allTime
+        for sort in [UsageSort.tokens, .cost, .lastActive, .name] {
+            f.sort = sort
+            let s = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+            XCTAssertEqual(s.sessions.count, 12)
+            XCTAssertEqual(s.projects.count, 3)
+            let project = try XCTUnwrap(s.projects.first { $0.name == "project-b" })
+            XCTAssertEqual(project.path, "/Users/user/Developer/project-b")
+            XCTAssertEqual(project.daysActive, 2)
+            for list in [s.sessions, s.projects] {
+                switch sort {
+                case .tokens: XCTAssertEqual(list.map(\.usage.totalTokens), list.map(\.usage.totalTokens).sorted(by: >))
+                case .cost: XCTAssertEqual(list.compactMap(\.usage.cost), list.compactMap(\.usage.cost).sorted(by: >))
+                case .lastActive: XCTAssertEqual(list.map(\.lastActive), list.map(\.lastActive).sorted(by: >))
+                case .name: XCTAssertEqual(list.map(\.name), list.map(\.name).sorted())
+                }
+            }
+        }
+        f.agent = "codex"
+        f.sessionSearch = p.unified.session.first { $0.agent == "codex" }!.period
+        let s = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+        XCTAssertEqual(s.sessions.count, 1)
+        XCTAssertNil(s.sessions[0].path)
+        XCTAssertTrue(s.projects.isEmpty)
+    }
+    func testFormatting() {
+        XCTAssertEqual(TDFormat.currency(142.86), "$142.86")
+        XCTAssertEqual([84600000, 142000, 12400, 999].map(TDFormat.tokens), ["84.6M", "142K", "12.4K", "999"])
+        XCTAssertEqual(TDFormat.percent(89.4), "89.4%")
+        XCTAssertEqual(TDFormat.duration(minutes: 108), "1h 48m")
+        XCTAssertEqual([0, 2, 180].map { TDFormat.age(since: fixedNow.addingTimeInterval(-$0), now: fixedNow) }, ["Just now", "2s ago", "3m ago"])
+    }
+}
+
+extension DashboardProjectorTests {
+    func testProjectionPerformance() throws {
+        var p = try fixturePayload()
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = utc.timeZone
+        fmt.dateFormat = "yyyy-MM-dd"
+        var template = p.unified.daily[0]
+        let agents = ["claude", "codex", "gemini", "opencode"]
+        template.agents = agents.map { id in
+            var slice = template.agents[0]
+            slice.agent = id
+            return slice
+        }
+        p.unified.daily = (0..<400).map { day in
+            var row = template
+            row.period = fmt.string(from: fixedNow.addingTimeInterval(Double(day - 399) * 86400))
+            return row
+        }
+        let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        let sessions = p.unified.session
+        p.unified.session = (0..<5000).map { index in
+            var row = sessions[index % sessions.count]
+            row.agent = agents[index % 4]
+            row.period = "session-\(index)"
+            row.metadata?.lastActivity = iso.format(fixedNow.addingTimeInterval(-Double(index) * 6000))
+            return row
+        }
+        var filter = DashboardFilter()
+        filter.timeRange = .allTime
+        let start = ProcessInfo.processInfo.systemUptime
+        let snapshot = DashboardProjector.project(payload: p, filter: filter, now: fixedNow, calendar: utc)
+        let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        print(String(format: "Debug all-time projection (400 days, 4 agents, 5000 sessions): %.2f ms", elapsed))
+        XCTAssertEqual(snapshot.sessions.count, 5000)
+        XCTAssertEqual(snapshot.ledger.count, 400)
+        XCTAssertLessThan(elapsed, 50, "Allow headroom for contended CI runners")
+    }
+}
+
+extension DashboardProjectorTests {
+    func testCustomExclusiveEndAppliesToSessionsAndDays() throws {
+        var p = try fixturePayload(), filter = DashboardFilter()
+        filter.timeRange = .custom(start: fixedNow.addingTimeInterval(-86400), end: fixedNow)
+        let fmt = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        let upper = utc.startOfDay(for: fixedNow)
+        p.unified.session[0].metadata?.lastActivity = fmt.format(upper)
+        p.unified.session[1].metadata?.lastActivity = fmt.format(upper.addingTimeInterval(-0.001))
+        let result = DashboardProjector.project(payload: p, filter: filter, now: fixedNow, calendar: utc)
+        XCTAssertEqual(result.ledger.map(\.period), ["2026-12-10"])
+        XCTAssertEqual(result.sessions.map(\.id), [p.unified.session[1].period])
+        XCTAssertEqual(result, DashboardProjector.project(payload: p, filter: filter, now: fixedNow, calendar: utc))
+    }
+}

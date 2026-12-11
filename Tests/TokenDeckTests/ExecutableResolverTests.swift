@@ -1,0 +1,50 @@
+import XCTest
+@testable import TokenDeckCore
+
+@MainActor final class ExecutableResolverTests: XCTestCase {
+    func testPrioritiesAndPrefixArguments() async throws {
+        func resolver(_ paths: Set<String>) -> CCUsageExecutableResolver {
+            .init(home: URL(fileURLWithPath: "/test"), isExecutable: { paths.contains($0) }, shellProbe: { _ in nil })
+        }
+        let direct = resolver(["/usr/local/bin/ccusage", "/opt/homebrew/bin/ccusage", "/test/.bun/bin/bunx"])
+        let command = try await direct.resolve(.autoDetect, allowPackageRunners: true)
+        XCTAssertEqual(command.executableURL.path, "/opt/homebrew/bin/ccusage")
+        XCTAssertEqual(command.prefixArguments, [])
+        let fallback = resolver(["/test/.bun/bin/bunx", "/usr/local/bin/npx"])
+        let bun = try await fallback.resolve(.autoDetect, allowPackageRunners: true)
+        let npx = try await fallback.resolve(.npx)
+        XCTAssertEqual(bun.prefixArguments, ["ccusage"])
+        XCTAssertTrue(bun.isPackageRunner)
+        XCTAssertEqual(npx.prefixArguments, ["-y", "ccusage"])
+        let missing = await CCUsageCLIProvider(resolver: fallback).checkStatus()
+        XCTAssertEqual(missing, .missing)
+    }
+    func testCustomAndVersion() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let resolver = CCUsageExecutableResolver()
+        let url = try script("echo ccusage 20.1.3", in: dir)
+        let command = try await resolver.resolve(.customPath(url.path))
+        let version = try await resolver.probeVersion(command)
+        XCTAssertEqual(version, "20.1.3")
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        for path in [url.path, dir.appendingPathComponent("missing").path, dir.path] {
+            do { _ = try await resolver.resolve(.customPath(path)); XCTFail() }
+            catch { XCTAssertEqual(error as? CCUsageError, .notInstalled) }
+        }
+    }
+    func testLoginProbeRunsOnce() async throws {
+        actor Counter { var value = 0; func increment() { value += 1 } }
+        let counter = Counter()
+        let resolver = CCUsageExecutableResolver(isExecutable: { $0 == "/custom/ccusage" }, shellProbe: { name in
+            await counter.increment()
+            return "/custom/" + name
+        })
+        async let first = resolver.resolve()
+        async let second = resolver.resolve()
+        let pair = try await (first, second)
+        XCTAssertEqual(pair.0, pair.1)
+        let calls = await counter.value
+        XCTAssertEqual(calls, 1)
+    }
+}

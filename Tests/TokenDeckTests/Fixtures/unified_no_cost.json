@@ -1,0 +1,6021 @@
+{
+  "daily": [
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 205400038,
+          "inputTokens": 12195973,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 126347765,
+              "inputTokens": 5723143,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 247315
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 79052273,
+              "inputTokens": 6472830,
+              "modelName": "gemini-4-carbon",
+              "outputTokens": 129130
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-carbon",
+            "gemini-4-neon"
+          ],
+          "outputTokens": 376445,
+          "totalTokens": 218432546
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 2573627,
+          "cacheReadTokens": 57985447,
+          "inputTokens": 804,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 828045,
+              "cacheCreationTokens": 1291141,
+              "cacheReadTokens": 52938137,
+              "inputTokens": 702,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 325290
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 1282486,
+              "cacheReadTokens": 5047310,
+              "inputTokens": 102,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 117186
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-haiku-5-5"
+          ],
+          "outputTokens": 442476,
+          "totalTokens": 61002354
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 603284480,
+          "inputTokens": 9750957,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 570363136,
+              "inputTokens": 8323276,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 680257,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 570363136,
+                  "inputTokens": 8323276,
+                  "outputTokens": 680257,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 25318272,
+              "inputTokens": 821388,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 71075,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 25318272,
+                  "inputTokens": 821388,
+                  "outputTokens": 71075,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3422080,
+              "inputTokens": 345996,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 22721,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 3422080,
+                  "inputTokens": 345996,
+                  "outputTokens": 22721,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 4180992,
+              "inputTokens": 260297,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 14900,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 4180992,
+                  "inputTokens": 260297,
+                  "outputTokens": 14900,
+                  "tier": "fast"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-astra",
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "gpt-6.2-astra"
+          ],
+          "outputTokens": 788953,
+          "totalTokens": 613824390
+        }
+      ],
+      "cacheCreationTokens": 2573627,
+      "cacheReadTokens": 866669965,
+      "inputTokens": 21947734,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 570363136,
+          "inputTokens": 8323276,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 680257,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 570363136,
+              "inputTokens": 8323276,
+              "outputTokens": 680257,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 126347765,
+          "inputTokens": 5723143,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 247315
+        },
+        {
+          "cacheCreation1hTokens": 828045,
+          "cacheCreationTokens": 1291141,
+          "cacheReadTokens": 52938137,
+          "inputTokens": 702,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 325290
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 79052273,
+          "inputTokens": 6472830,
+          "modelName": "gemini-4-carbon",
+          "outputTokens": 129130
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 25318272,
+          "inputTokens": 821388,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 71075,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 25318272,
+              "inputTokens": 821388,
+              "outputTokens": 71075,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3422080,
+          "inputTokens": 345996,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 22721,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3422080,
+              "inputTokens": 345996,
+              "outputTokens": 22721,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 4180992,
+          "inputTokens": 260297,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 14900,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 4180992,
+              "inputTokens": 260297,
+              "outputTokens": 14900,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 1282486,
+          "cacheReadTokens": 5047310,
+          "inputTokens": 102,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 117186
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-astra",
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "codex/gpt-6.2-astra",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gpt-6.2-astra"
+      ],
+      "outputTokens": 1607874,
+      "period": "2026-11-30",
+      "totalTokens": 893259290
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 123824464,
+          "inputTokens": 5836810,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 122723178,
+              "inputTokens": 5607459,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 330704
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1101286,
+              "inputTokens": 229351,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 10924
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "gemini-4-hydrogen-tiered-high"
+          ],
+          "outputTokens": 341628,
+          "totalTokens": 130229219
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 2271284,
+          "cacheReadTokens": 217233398,
+          "inputTokens": 1502,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 2123098,
+              "cacheCreationTokens": 2123098,
+              "cacheReadTokens": 216745261,
+              "inputTokens": 1440,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 515294
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 148186,
+              "cacheReadTokens": 488137,
+              "inputTokens": 62,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 17407
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-haiku-5-5"
+          ],
+          "outputTokens": 532701,
+          "totalTokens": 220038885
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 975475840,
+          "inputTokens": 21002141,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 759625344,
+              "inputTokens": 13046459,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 936891,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 759625344,
+                  "inputTokens": 13046459,
+                  "outputTokens": 936891,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 146046976,
+              "inputTokens": 5216834,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 375517,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 114360704,
+                  "inputTokens": 4681953,
+                  "outputTokens": 304567,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 31686272,
+                  "inputTokens": 534881,
+                  "outputTokens": 70950,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 48023680,
+              "inputTokens": 1518943,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 140293,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 48023680,
+                  "inputTokens": 1518943,
+                  "outputTokens": 140293,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 4932608,
+              "inputTokens": 180488,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 17790,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 4932608,
+                  "inputTokens": 180488,
+                  "outputTokens": 17790,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 12944384,
+              "inputTokens": 886404,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 36372,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 12944384,
+                  "inputTokens": 886404,
+                  "outputTokens": 36372,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3878400,
+              "inputTokens": 152872,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 8909,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 3878400,
+                  "inputTokens": 152872,
+                  "outputTokens": 8909,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 24448,
+              "inputTokens": 141,
+              "modelName": "user/gpt-6.2-sol",
+              "outputTokens": 131,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 24448,
+                  "inputTokens": 141,
+                  "outputTokens": 131,
+                  "tier": "fast"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-astra",
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "user/gpt-6.2-sol"
+          ],
+          "outputTokens": 1515903,
+          "totalTokens": 997993884
+        }
+      ],
+      "cacheCreationTokens": 2271284,
+      "cacheReadTokens": 1316533702,
+      "inputTokens": 26840453,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 759625344,
+          "inputTokens": 13046459,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 936891,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 759625344,
+              "inputTokens": 13046459,
+              "outputTokens": 936891,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 146046976,
+          "inputTokens": 5216834,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 375517,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 114360704,
+              "inputTokens": 4681953,
+              "outputTokens": 304567,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 31686272,
+              "inputTokens": 534881,
+              "outputTokens": 70950,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 2123098,
+          "cacheCreationTokens": 2123098,
+          "cacheReadTokens": 216745261,
+          "inputTokens": 1440,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 515294
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 122723178,
+          "inputTokens": 5607459,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 330704
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 48023680,
+          "inputTokens": 1518943,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 140293,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 48023680,
+              "inputTokens": 1518943,
+              "outputTokens": 140293,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 4932608,
+          "inputTokens": 180488,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 17790,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 4932608,
+              "inputTokens": 180488,
+              "outputTokens": 17790,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 12944384,
+          "inputTokens": 886404,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 36372,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 12944384,
+              "inputTokens": 886404,
+              "outputTokens": 36372,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3878400,
+          "inputTokens": 152872,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 8909,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3878400,
+              "inputTokens": 152872,
+              "outputTokens": 8909,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 148186,
+          "cacheReadTokens": 488137,
+          "inputTokens": 62,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 17407
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 24448,
+          "inputTokens": 141,
+          "modelName": "user/gpt-6.2-sol",
+          "outputTokens": 131,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 24448,
+              "inputTokens": 141,
+              "outputTokens": 131,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1101286,
+          "inputTokens": 229351,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 10924
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-astra",
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "user/gpt-6.2-sol"
+      ],
+      "outputTokens": 2390232,
+      "period": "2026-12-01",
+      "totalTokens": 1348261988
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 99833337,
+          "inputTokens": 5487532,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 99833337,
+              "inputTokens": 5487532,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 292920
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon"
+          ],
+          "outputTokens": 292920,
+          "totalTokens": 105869779
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 2482097,
+          "cacheReadTokens": 119727506,
+          "inputTokens": 974,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 2373955,
+              "cacheCreationTokens": 2373955,
+              "cacheReadTokens": 119567354,
+              "inputTokens": 956,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 447154
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 108142,
+              "cacheReadTokens": 160152,
+              "inputTokens": 18,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 12383
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-haiku-5-5"
+          ],
+          "outputTokens": 459537,
+          "totalTokens": 122670114
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 656309888,
+          "inputTokens": 18387139,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 116168448,
+              "inputTokens": 5636707,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 317737,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 116168448,
+                  "inputTokens": 5636707,
+                  "outputTokens": 317737,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 479995776,
+              "inputTokens": 9719390,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 621816,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 479995776,
+                  "inputTokens": 9719390,
+                  "outputTokens": 621816,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 32674816,
+              "inputTokens": 1799927,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 97301,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 32674816,
+                  "inputTokens": 1799927,
+                  "outputTokens": 97301,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 23687424,
+              "inputTokens": 1010865,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 63535,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 23687424,
+                  "inputTokens": 1010865,
+                  "outputTokens": 63535,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3783424,
+              "inputTokens": 220250,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 7071,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 3783424,
+                  "inputTokens": 220250,
+                  "outputTokens": 7071,
+                  "tier": "fast"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 1107460,
+          "totalTokens": 675804487
+        }
+      ],
+      "cacheCreationTokens": 2482097,
+      "cacheReadTokens": 875870731,
+      "inputTokens": 23875645,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 116168448,
+          "inputTokens": 5636707,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 317737,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 116168448,
+              "inputTokens": 5636707,
+              "outputTokens": 317737,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 479995776,
+          "inputTokens": 9719390,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 621816,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 479995776,
+              "inputTokens": 9719390,
+              "outputTokens": 621816,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 2373955,
+          "cacheCreationTokens": 2373955,
+          "cacheReadTokens": 119567354,
+          "inputTokens": 956,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 447154
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 99833337,
+          "inputTokens": 5487532,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 292920
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 32674816,
+          "inputTokens": 1799927,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 97301,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 32674816,
+              "inputTokens": 1799927,
+              "outputTokens": 97301,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 23687424,
+          "inputTokens": 1010865,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 63535,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 23687424,
+              "inputTokens": 1010865,
+              "outputTokens": 63535,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3783424,
+          "inputTokens": 220250,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 7071,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3783424,
+              "inputTokens": 220250,
+              "outputTokens": 7071,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 108142,
+          "cacheReadTokens": 160152,
+          "inputTokens": 18,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 12383
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 1859917,
+      "period": "2026-12-02",
+      "totalTokens": 904344380
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 172716658,
+          "inputTokens": 9692240,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 172561899,
+              "inputTokens": 9639055,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 528479
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 154759,
+              "inputTokens": 53185,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 2577
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "gemini-4-hydrogen-tiered-high"
+          ],
+          "outputTokens": 531056,
+          "totalTokens": 183466768
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 5001796,
+          "cacheReadTokens": 227620149,
+          "inputTokens": 1928,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 5001796,
+              "cacheCreationTokens": 5001796,
+              "cacheReadTokens": 227620149,
+              "inputTokens": 1928,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 871979
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 871979,
+          "totalTokens": 233495852
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 709326208,
+          "inputTokens": 17639531,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 308505472,
+              "inputTokens": 8525618,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 657422,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 204633472,
+                  "inputTokens": 6683494,
+                  "outputTokens": 429743,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 103872000,
+                  "inputTokens": 1842124,
+                  "outputTokens": 227679,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 222711808,
+              "inputTokens": 3866942,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 334850,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 222711808,
+                  "inputTokens": 3866942,
+                  "outputTokens": 334850,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 142326016,
+              "inputTokens": 3290594,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 319759,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 142326016,
+                  "inputTokens": 3290594,
+                  "outputTokens": 319759,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 20802560,
+              "inputTokens": 1349127,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 81458,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 20802560,
+                  "inputTokens": 1349127,
+                  "outputTokens": 81458,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 14980352,
+              "inputTokens": 607250,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 31995,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 14980352,
+                  "inputTokens": 607250,
+                  "outputTokens": 31995,
+                  "tier": "fast"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 1425484,
+          "totalTokens": 728391223
+        }
+      ],
+      "cacheCreationTokens": 5001796,
+      "cacheReadTokens": 1109663015,
+      "inputTokens": 27333699,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 308505472,
+          "inputTokens": 8525618,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 657422,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 204633472,
+              "inputTokens": 6683494,
+              "outputTokens": 429743,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 103872000,
+              "inputTokens": 1842124,
+              "outputTokens": 227679,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 5001796,
+          "cacheCreationTokens": 5001796,
+          "cacheReadTokens": 227620149,
+          "inputTokens": 1928,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 871979
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 172561899,
+          "inputTokens": 9639055,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 528479
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 222711808,
+          "inputTokens": 3866942,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 334850,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 222711808,
+              "inputTokens": 3866942,
+              "outputTokens": 334850,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 142326016,
+          "inputTokens": 3290594,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 319759,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 142326016,
+              "inputTokens": 3290594,
+              "outputTokens": 319759,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 20802560,
+          "inputTokens": 1349127,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 81458,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 20802560,
+              "inputTokens": 1349127,
+              "outputTokens": 81458,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 14980352,
+          "inputTokens": 607250,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 31995,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 14980352,
+              "inputTokens": 607250,
+              "outputTokens": 31995,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 154759,
+          "inputTokens": 53185,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 2577
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-sol",
+        "claude-opus-5-5",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 2828519,
+      "period": "2026-12-03",
+      "totalTokens": 1145353843
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 539943091,
+          "inputTokens": 19679761,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 531519625,
+              "inputTokens": 19104703,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 1457611
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 7621060,
+              "inputTokens": 450573,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 3606
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 802406,
+              "inputTokens": 124485,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 14306
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "claude-sonnet-5-5-low",
+            "gemini-4-hydrogen-tiered-high"
+          ],
+          "outputTokens": 1475523,
+          "totalTokens": 562083144
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 162887,
+          "cacheReadTokens": 1569013,
+          "inputTokens": 22,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 162887,
+              "cacheCreationTokens": 162887,
+              "cacheReadTokens": 1569013,
+              "inputTokens": 22,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 5481
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 5481,
+          "totalTokens": 1737403
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 883665024,
+          "inputTokens": 17299723,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 818577792,
+              "inputTokens": 13747499,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 1143202,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 818420352,
+                  "inputTokens": 13745667,
+                  "outputTokens": 1143186,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 157440,
+                  "inputTokens": 1832,
+                  "outputTokens": 16,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 54250112,
+              "inputTokens": 2786160,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 344299,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 10060800,
+                  "inputTokens": 1040817,
+                  "outputTokens": 20100,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 44189312,
+                  "inputTokens": 1745343,
+                  "outputTokens": 324199,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 10837120,
+              "inputTokens": 766064,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 97343,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 8225152,
+                  "inputTokens": 519160,
+                  "outputTokens": 78778,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 2611968,
+                  "inputTokens": 246904,
+                  "outputTokens": 18565,
+                  "tier": "unknown"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra"
+          ],
+          "outputTokens": 1584844,
+          "totalTokens": 902549591
+        }
+      ],
+      "cacheCreationTokens": 162887,
+      "cacheReadTokens": 1425177128,
+      "inputTokens": 36979506,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 531519625,
+          "inputTokens": 19104703,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 1457611
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 818577792,
+          "inputTokens": 13747499,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 1143202,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 818420352,
+              "inputTokens": 13745667,
+              "outputTokens": 1143186,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 157440,
+              "inputTokens": 1832,
+              "outputTokens": 16,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 54250112,
+          "inputTokens": 2786160,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 344299,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 10060800,
+              "inputTokens": 1040817,
+              "outputTokens": 20100,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 44189312,
+              "inputTokens": 1745343,
+              "outputTokens": 324199,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 10837120,
+          "inputTokens": 766064,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 97343,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 8225152,
+              "inputTokens": 519160,
+              "outputTokens": 78778,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2611968,
+              "inputTokens": 246904,
+              "outputTokens": 18565,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 162887,
+          "cacheCreationTokens": 162887,
+          "cacheReadTokens": 1569013,
+          "inputTokens": 22,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 5481
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7621060,
+          "inputTokens": 450573,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 3606
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 802406,
+          "inputTokens": 124485,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 14306
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-sol",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra"
+      ],
+      "outputTokens": 3065848,
+      "period": "2026-12-04",
+      "totalTokens": 1466370138
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 99242068,
+          "inputTokens": 4496194,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 84458644,
+              "inputTokens": 4136405,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 388817
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 14393499,
+              "inputTokens": 307393,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 5027
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 389925,
+              "inputTokens": 52396,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 5848
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "claude-sonnet-5-5-low",
+            "gemini-4-hydrogen-tiered-high"
+          ],
+          "outputTokens": 399692,
+          "totalTokens": 104315108
+        }
+      ],
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 99242068,
+      "inputTokens": 4496194,
+      "metadata": {
+        "agents": [
+          "antigravity"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 84458644,
+          "inputTokens": 4136405,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 388817
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 14393499,
+          "inputTokens": 307393,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 5027
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 389925,
+          "inputTokens": 52396,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 5848
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-5-5-low",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon"
+      ],
+      "outputTokens": 399692,
+      "period": "2026-12-05",
+      "totalTokens": 104315108
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 117120783,
+          "inputTokens": 5728103,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 116722741,
+              "inputTokens": 5594584,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 314581
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 398042,
+              "inputTokens": 133519,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 8627
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "gemini-4-hydrogen-tiered-high"
+          ],
+          "outputTokens": 323208,
+          "totalTokens": 123365416
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 2426721,
+          "cacheReadTokens": 185107172,
+          "inputTokens": 1878,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 1474815,
+              "cacheCreationTokens": 2389996,
+              "cacheReadTokens": 185084432,
+              "inputTokens": 1868,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 567620
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 36725,
+              "cacheReadTokens": 22740,
+              "inputTokens": 10,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 10401
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-haiku-5-5"
+          ],
+          "outputTokens": 578021,
+          "totalTokens": 188113792
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 107241344,
+          "inputTokens": 4295366,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 33840256,
+              "inputTokens": 1001589,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 132586
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 70262656,
+              "inputTokens": 3198979,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 959602
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3138432,
+              "inputTokens": 94798,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 10597
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 1102785,
+          "totalTokens": 112639495
+        }
+      ],
+      "cacheCreationTokens": 2426721,
+      "cacheReadTokens": 409469299,
+      "inputTokens": 10025347,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 1474815,
+          "cacheCreationTokens": 2389996,
+          "cacheReadTokens": 185084432,
+          "inputTokens": 1868,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 567620
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 116722741,
+          "inputTokens": 5594584,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 314581
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 33840256,
+          "inputTokens": 1001589,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 132586
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 70262656,
+          "inputTokens": 3198979,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 959602
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3138432,
+          "inputTokens": 94798,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 10597
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 36725,
+          "cacheReadTokens": 22740,
+          "inputTokens": 10,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 10401
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 398042,
+          "inputTokens": 133519,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 8627
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 2004014,
+      "period": "2026-12-06",
+      "totalTokens": 424118703
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 425067786,
+          "inputTokens": 20424973,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 388048947,
+              "inputTokens": 19177867,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 1185334
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 36482636,
+              "inputTokens": 1164091,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 10919
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 536203,
+              "inputTokens": 83015,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 12125
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "gemini-4-hydrogen-tiered-high",
+            "claude-sonnet-5-5-low"
+          ],
+          "outputTokens": 1208378,
+          "totalTokens": 447474704
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 2906949,
+          "cacheReadTokens": 161970149,
+          "inputTokens": 1410,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 2906949,
+              "cacheCreationTokens": 2906949,
+              "cacheReadTokens": 161970149,
+              "inputTokens": 1410,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 487481
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 487481,
+          "totalTokens": 165365989
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 821524864,
+          "inputTokens": 16041231,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 711171712,
+              "inputTokens": 11908054,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 849354,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 711017344,
+                  "inputTokens": 11869275,
+                  "outputTokens": 848474,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 154368,
+                  "inputTokens": 38779,
+                  "outputTokens": 880,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 61648768,
+              "inputTokens": 2020823,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 194479,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 91008,
+                  "inputTokens": 40763,
+                  "outputTokens": 3152,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 61557760,
+                  "inputTokens": 1980060,
+                  "outputTokens": 191327,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 34046848,
+              "inputTokens": 1334475,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 254292
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 14657536,
+              "inputTokens": 777879,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 45516
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 1343641,
+          "totalTokens": 838909736
+        }
+      ],
+      "cacheCreationTokens": 2906949,
+      "cacheReadTokens": 1408562799,
+      "inputTokens": 36467614,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 388048947,
+          "inputTokens": 19177867,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 1185334
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 711171712,
+          "inputTokens": 11908054,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 849354,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 711017344,
+              "inputTokens": 11869275,
+              "outputTokens": 848474,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 154368,
+              "inputTokens": 38779,
+              "outputTokens": 880,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 2906949,
+          "cacheCreationTokens": 2906949,
+          "cacheReadTokens": 161970149,
+          "inputTokens": 1410,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 487481
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 61648768,
+          "inputTokens": 2020823,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 194479,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 91008,
+              "inputTokens": 40763,
+              "outputTokens": 3152,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 61557760,
+              "inputTokens": 1980060,
+              "outputTokens": 191327,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 34046848,
+          "inputTokens": 1334475,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 254292
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 36482636,
+          "inputTokens": 1164091,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 10919
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 14657536,
+          "inputTokens": 777879,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 45516
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 536203,
+          "inputTokens": 83015,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 12125
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-sol",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 3039500,
+      "period": "2026-12-07",
+      "totalTokens": 1451750429
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 177592257,
+          "inputTokens": 19596681,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 173627380,
+              "inputTokens": 19160227,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 377035
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3964877,
+              "inputTokens": 436454,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 1154
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "claude-sonnet-5-5-low"
+          ],
+          "outputTokens": 378189,
+          "totalTokens": 197926496
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 2168729,
+          "cacheReadTokens": 140809263,
+          "inputTokens": 1390,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 2131127,
+              "cacheCreationTokens": 2131127,
+              "cacheReadTokens": 140586271,
+              "inputTokens": 1366,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 437411
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 37602,
+              "cacheReadTokens": 222992,
+              "inputTokens": 24,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 7080
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-haiku-5-5"
+          ],
+          "outputTokens": 444491,
+          "totalTokens": 143423873
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 676046976,
+          "inputTokens": 13055902,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 669054080,
+              "inputTokens": 12634602,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 912643,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 667407104,
+                  "inputTokens": 12373811,
+                  "outputTokens": 899895,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1646976,
+                  "inputTokens": 260791,
+                  "outputTokens": 12748,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1431168,
+              "inputTokens": 221499,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 9988
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5561728,
+              "inputTokens": 199801,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 17163
+            }
+          ],
+          "modelsUsed": [
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 939794,
+          "totalTokens": 690042672
+        }
+      ],
+      "cacheCreationTokens": 2168729,
+      "cacheReadTokens": 994448496,
+      "inputTokens": 32653973,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 669054080,
+          "inputTokens": 12634602,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 912643,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 667407104,
+              "inputTokens": 12373811,
+              "outputTokens": 899895,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1646976,
+              "inputTokens": 260791,
+              "outputTokens": 12748,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 173627380,
+          "inputTokens": 19160227,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 377035
+        },
+        {
+          "cacheCreation1hTokens": 2131127,
+          "cacheCreationTokens": 2131127,
+          "cacheReadTokens": 140586271,
+          "inputTokens": 1366,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 437411
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1431168,
+          "inputTokens": 221499,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 9988
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3964877,
+          "inputTokens": 436454,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 1154
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 5561728,
+          "inputTokens": 199801,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 17163
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 37602,
+          "cacheReadTokens": 222992,
+          "inputTokens": 24,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 7080
+        }
+      ],
+      "modelsUsed": [
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-sol",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 1762474,
+      "period": "2026-12-08",
+      "totalTokens": 1031393041
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 254843259,
+          "inputTokens": 17315377,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 254776384,
+              "inputTokens": 17286475,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 503959
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 66875,
+              "inputTokens": 28902,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 2041
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "gemini-4-hydrogen-tiered-high"
+          ],
+          "outputTokens": 506000,
+          "totalTokens": 273449777
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 293357,
+          "cacheReadTokens": 2877362,
+          "inputTokens": 42,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 293357,
+              "cacheCreationTokens": 293357,
+              "cacheReadTokens": 2877362,
+              "inputTokens": 42,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 24918
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 24918,
+          "totalTokens": 3195679
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 671974272,
+          "inputTokens": 9960097,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 665153152,
+              "inputTokens": 9450678,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 1170772,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 665153152,
+                  "inputTokens": 9450678,
+                  "outputTokens": 1170772,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2290560,
+              "inputTokens": 299503,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 12734
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 4530560,
+              "inputTokens": 209916,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 11165
+            }
+          ],
+          "modelsUsed": [
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 1194671,
+          "totalTokens": 683129040
+        }
+      ],
+      "cacheCreationTokens": 293357,
+      "cacheReadTokens": 929694893,
+      "inputTokens": 27275516,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 254776384,
+          "inputTokens": 17286475,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 503959
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 665153152,
+          "inputTokens": 9450678,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 1170772,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 665153152,
+              "inputTokens": 9450678,
+              "outputTokens": 1170772,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2290560,
+          "inputTokens": 299503,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 12734
+        },
+        {
+          "cacheCreation1hTokens": 293357,
+          "cacheCreationTokens": 293357,
+          "cacheReadTokens": 2877362,
+          "inputTokens": 42,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 24918
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 4530560,
+          "inputTokens": 209916,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 11165
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 66875,
+          "inputTokens": 28902,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 2041
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-5-5",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 1725589,
+      "period": "2026-12-09",
+      "totalTokens": 959774496
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 500997000,
+          "inputTokens": 23487527,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 497889694,
+              "inputTokens": 22880674,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 1156708
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2993836,
+              "inputTokens": 529812,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 3741
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 113470,
+              "inputTokens": 77041,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 1952
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "gemini-4-hydrogen-tiered-high",
+            "claude-sonnet-5-5-low"
+          ],
+          "outputTokens": 1162401,
+          "totalTokens": 526761814
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 2291926,
+          "cacheReadTokens": 128627588,
+          "inputTokens": 1290,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 2146350,
+              "cacheCreationTokens": 2146350,
+              "cacheReadTokens": 128465900,
+              "inputTokens": 1250,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 459596
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 145576,
+              "cacheReadTokens": 161688,
+              "inputTokens": 40,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 14543
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-haiku-5-5"
+          ],
+          "outputTokens": 474139,
+          "totalTokens": 131394943
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 461465728,
+          "inputTokens": 11591668,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 79361024,
+              "inputTokens": 2889417,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 284641,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 843648,
+                  "inputTokens": 183061,
+                  "outputTokens": 8004,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 78517376,
+                  "inputTokens": 2706356,
+                  "outputTokens": 276637,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 288757376,
+              "inputTokens": 5154426,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 477995,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 285283072,
+                  "inputTokens": 4958381,
+                  "outputTokens": 457192,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 3474304,
+                  "inputTokens": 196045,
+                  "outputTokens": 20803,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 68555904,
+              "inputTokens": 2180525,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 170589,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 68555904,
+                  "inputTokens": 2180525,
+                  "outputTokens": 170589,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 17015168,
+              "inputTokens": 790375,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 48344,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 17015168,
+                  "inputTokens": 790375,
+                  "outputTokens": 48344,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 7776256,
+              "inputTokens": 576925,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 37128
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-astra",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 1018697,
+          "totalTokens": 474076093
+        }
+      ],
+      "cacheCreationTokens": 2291926,
+      "cacheReadTokens": 1091090316,
+      "inputTokens": 35080485,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 497889694,
+          "inputTokens": 22880674,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 1156708
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 79361024,
+          "inputTokens": 2889417,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 284641,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 843648,
+              "inputTokens": 183061,
+              "outputTokens": 8004,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 78517376,
+              "inputTokens": 2706356,
+              "outputTokens": 276637,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 288757376,
+          "inputTokens": 5154426,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 477995,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 285283072,
+              "inputTokens": 4958381,
+              "outputTokens": 457192,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3474304,
+              "inputTokens": 196045,
+              "outputTokens": 20803,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 2146350,
+          "cacheCreationTokens": 2146350,
+          "cacheReadTokens": 128465900,
+          "inputTokens": 1250,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 459596
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 68555904,
+          "inputTokens": 2180525,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 170589,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 68555904,
+              "inputTokens": 2180525,
+              "outputTokens": 170589,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 17015168,
+          "inputTokens": 790375,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 48344,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 17015168,
+              "inputTokens": 790375,
+              "outputTokens": 48344,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7776256,
+          "inputTokens": 576925,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 37128
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2993836,
+          "inputTokens": 529812,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 3741
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 145576,
+          "cacheReadTokens": 161688,
+          "inputTokens": 40,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 14543
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 113470,
+          "inputTokens": 77041,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 1952
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-astra",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 2655237,
+      "period": "2026-12-10",
+      "totalTokens": 1132232850
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 30694099,
+          "inputTokens": 3953423,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 29469714,
+              "inputTokens": 3830010,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 179345
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 151004,
+              "inputTokens": 63253,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 1888
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1073381,
+              "inputTokens": 60160,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 1919
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-neon",
+            "claude-sonnet-5-5-low",
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 183152,
+          "totalTokens": 34916925
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 198112,
+          "cacheReadTokens": 1846789,
+          "inputTokens": 18,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 198112,
+              "cacheCreationTokens": 198112,
+              "cacheReadTokens": 1846789,
+              "inputTokens": 18,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 5133
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 5133,
+          "totalTokens": 2050052
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 62063616,
+          "inputTokens": 1439084,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 7820928,
+              "inputTokens": 785097,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 64026,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 5786112,
+                  "inputTokens": 331123,
+                  "outputTokens": 23795,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 2034816,
+                  "inputTokens": 453974,
+                  "outputTokens": 40231,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 54242688,
+              "inputTokens": 653987,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 76441,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 54242688,
+                  "inputTokens": 653987,
+                  "outputTokens": 76441,
+                  "tier": "fast"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra"
+          ],
+          "outputTokens": 140467,
+          "totalTokens": 63643167
+        }
+      ],
+      "cacheCreationTokens": 198112,
+      "cacheReadTokens": 94604504,
+      "inputTokens": 5392525,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 29469714,
+          "inputTokens": 3830010,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 179345
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7820928,
+          "inputTokens": 785097,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 64026,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5786112,
+              "inputTokens": 331123,
+              "outputTokens": 23795,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2034816,
+              "inputTokens": 453974,
+              "outputTokens": 40231,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 54242688,
+          "inputTokens": 653987,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 76441,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 54242688,
+              "inputTokens": 653987,
+              "outputTokens": 76441,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 198112,
+          "cacheCreationTokens": 198112,
+          "cacheReadTokens": 1997793,
+          "inputTokens": 63271,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 7021
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1073381,
+          "inputTokens": 60160,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 1919
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-sol",
+        "gemini-4-neon",
+        "gpt-6.2-astra"
+      ],
+      "outputTokens": 328752,
+      "period": "2026-12-11",
+      "totalTokens": 100610144
+    }
+  ],
+  "monthly": [
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 790459845,
+          "inputTokens": 38738913,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 614657155,
+              "inputTokens": 25160938,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 1473607
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 142350997,
+              "inputTokens": 11932791,
+              "modelName": "gemini-4-carbon",
+              "outputTokens": 380553
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 33451693,
+              "inputTokens": 1645184,
+              "modelName": "gemini-4-hydrogen",
+              "outputTokens": 109548
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-carbon",
+            "gemini-4-hydrogen",
+            "gemini-4-neon"
+          ],
+          "outputTokens": 1963708,
+          "totalTokens": 832925843
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 51112299,
+          "cacheReadTokens": 3911415110,
+          "inputTokens": 22986,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 42379580,
+              "cacheCreationTokens": 47284556,
+              "cacheReadTokens": 3854633273,
+              "inputTokens": 22018,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 7919473
+            },
+            {
+              "cacheCreation1hTokens": 444807,
+              "cacheCreationTokens": 444807,
+              "cacheReadTokens": 40698363,
+              "inputTokens": 258,
+              "modelName": "claude-fable-5-2",
+              "outputTokens": 183434
+            },
+            {
+              "cacheCreation1hTokens": 201851,
+              "cacheCreationTokens": 201851,
+              "cacheReadTokens": 7553404,
+              "inputTokens": 166,
+              "modelName": "claude-sonnet-5-5",
+              "outputTokens": 32576
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 3181085,
+              "cacheReadTokens": 8530070,
+              "inputTokens": 544,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 454844
+            }
+          ],
+          "modelsUsed": [
+            "claude-fable-5-2",
+            "claude-haiku-5-5",
+            "claude-opus-5-5",
+            "claude-sonnet-5-5"
+          ],
+          "outputTokens": 8590327,
+          "totalTokens": 3971140722
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 16915482752,
+          "inputTokens": 424560725,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5755423232,
+              "inputTokens": 90214666,
+              "modelName": "gpt-6.1-sol",
+              "outputTokens": 14194816,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1344049152,
+                  "inputTokens": 21722599,
+                  "outputTokens": 3869399,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 4411374080,
+                  "inputTokens": 68492067,
+                  "outputTokens": 10325417,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3572808576,
+              "inputTokens": 80434213,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 5777486,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 3508845184,
+                  "inputTokens": 77125052,
+                  "outputTokens": 5599534,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 63806208,
+                  "inputTokens": 3306723,
+                  "outputTokens": 177880,
+                  "tier": "standard"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 157184,
+                  "inputTokens": 2438,
+                  "outputTokens": 72,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2164568192,
+              "inputTokens": 76236463,
+              "modelName": "auto/gpt-6.1-sol",
+              "outputTokens": 5776466,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1152208256,
+                  "inputTokens": 40577681,
+                  "outputTokens": 2957337,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1012359936,
+                  "inputTokens": 35658782,
+                  "outputTokens": 2819129,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3295234304,
+              "inputTokens": 83771297,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 5332798,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1084512384,
+                  "inputTokens": 19234414,
+                  "outputTokens": 1535389,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 2210459776,
+                  "inputTokens": 64534801,
+                  "outputTokens": 3797377,
+                  "tier": "standard"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 262144,
+                  "inputTokens": 2082,
+                  "outputTokens": 32,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 614319744,
+              "inputTokens": 31973258,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 2648932,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 614319744,
+                  "inputTokens": 31949434,
+                  "outputTokens": 2648916,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 0,
+                  "inputTokens": 23824,
+                  "outputTokens": 16,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 392596992,
+              "inputTokens": 15584228,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 999880,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 99531776,
+                  "inputTokens": 4788563,
+                  "outputTokens": 254127,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 293065216,
+                  "inputTokens": 10795665,
+                  "outputTokens": 745753,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 251183744,
+              "inputTokens": 2719854,
+              "modelName": "gpt-6-astra",
+              "outputTokens": 668721,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 251183744,
+                  "inputTokens": 2719854,
+                  "outputTokens": 668721,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 309207680,
+              "inputTokens": 9399614,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 896972,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 129613696,
+                  "inputTokens": 3998952,
+                  "outputTokens": 417916,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 179593984,
+                  "inputTokens": 5400662,
+                  "outputTokens": 479056,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 97594624,
+              "inputTokens": 2401307,
+              "modelName": "user/gpt-6.2-astra",
+              "outputTokens": 290604,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 97588864,
+                  "inputTokens": 2386420,
+                  "outputTokens": 290562,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 5760,
+                  "inputTokens": 14887,
+                  "outputTokens": 42,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 89938432,
+              "inputTokens": 6253871,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 234327,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 50201856,
+                  "inputTokens": 2040041,
+                  "outputTokens": 121802,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 39736576,
+                  "inputTokens": 4213830,
+                  "outputTokens": 112525,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 6303488,
+              "inputTokens": 596529,
+              "modelName": "auto/gpt-6-astra",
+              "outputTokens": 64215,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 6303488,
+                  "inputTokens": 596529,
+                  "outputTokens": 64215,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 346203520,
+              "inputTokens": 23830995,
+              "modelName": "gpt-5.6-luna",
+              "outputTokens": 392362,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 21110400,
+                  "inputTokens": 967640,
+                  "outputTokens": 19531,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 323787648,
+                  "inputTokens": 22841956,
+                  "outputTokens": 371777,
+                  "tier": "standard"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1305472,
+                  "inputTokens": 21399,
+                  "outputTokens": 1054,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 18221312,
+              "inputTokens": 763629,
+              "modelName": "gpt-6.1-terra",
+              "outputTokens": 61080,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 18221312,
+                  "inputTokens": 763629,
+                  "outputTokens": 61080,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1529088,
+              "inputTokens": 81789,
+              "modelName": "user/gpt-6.2-sol",
+              "outputTokens": 12708,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1529088,
+                  "inputTokens": 81789,
+                  "outputTokens": 12708,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 323328,
+              "inputTokens": 276332,
+              "modelName": "gpt-5",
+              "outputTokens": 1541,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 323328,
+                  "inputTokens": 276332,
+                  "outputTokens": 1541,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 26496,
+              "inputTokens": 22680,
+              "modelName": "user/deepseek-flash",
+              "outputTokens": 2871,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 26496,
+                  "inputTokens": 22680,
+                  "outputTokens": 2871,
+                  "tier": "standard"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6-astra",
+            "auto/gpt-6.1-sol",
+            "auto/gpt-6.2-astra",
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-5",
+            "gpt-5.6-luna",
+            "gpt-6-astra",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "user/deepseek-flash",
+            "user/gpt-6.2-astra",
+            "user/gpt-6.2-sol"
+          ],
+          "outputTokens": 37355779,
+          "totalTokens": 17377399256
+        },
+        {
+          "agent": "zcode",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7351680,
+          "inputTokens": 299086,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 7351680,
+              "inputTokens": 299086,
+              "missingPricing": true,
+              "modelName": "deepseek-flash",
+              "outputTokens": 87777
+            }
+          ],
+          "modelsUsed": [
+            "deepseek-flash"
+          ],
+          "outputTokens": 87777,
+          "totalTokens": 7738543
+        }
+      ],
+      "cacheCreationTokens": 51112299,
+      "cacheReadTokens": 21624709387,
+      "inputTokens": 463621710,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex",
+          "zcode"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 5755423232,
+          "inputTokens": 90214666,
+          "modelName": "gpt-6.1-sol",
+          "outputTokens": 14194816,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1344049152,
+              "inputTokens": 21722599,
+              "outputTokens": 3869399,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 4411374080,
+              "inputTokens": 68492067,
+              "outputTokens": 10325417,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 42379580,
+          "cacheCreationTokens": 47284556,
+          "cacheReadTokens": 3854633273,
+          "inputTokens": 22018,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 7919473
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3572808576,
+          "inputTokens": 80434213,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 5777486,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3508845184,
+              "inputTokens": 77125052,
+              "outputTokens": 5599534,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 63806208,
+              "inputTokens": 3306723,
+              "outputTokens": 177880,
+              "tier": "standard"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 157184,
+              "inputTokens": 2438,
+              "outputTokens": 72,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2164568192,
+          "inputTokens": 76236463,
+          "modelName": "auto/gpt-6.1-sol",
+          "outputTokens": 5776466,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1152208256,
+              "inputTokens": 40577681,
+              "outputTokens": 2957337,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1012359936,
+              "inputTokens": 35658782,
+              "outputTokens": 2819129,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3295234304,
+          "inputTokens": 83771297,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 5332798,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1084512384,
+              "inputTokens": 19234414,
+              "outputTokens": 1535389,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2210459776,
+              "inputTokens": 64534801,
+              "outputTokens": 3797377,
+              "tier": "standard"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 262144,
+              "inputTokens": 2082,
+              "outputTokens": 32,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 614319744,
+          "inputTokens": 31973258,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 2648932,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 614319744,
+              "inputTokens": 31949434,
+              "outputTokens": 2648916,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 0,
+              "inputTokens": 23824,
+              "outputTokens": 16,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 392596992,
+          "inputTokens": 15584228,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 999880,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 99531776,
+              "inputTokens": 4788563,
+              "outputTokens": 254127,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 293065216,
+              "inputTokens": 10795665,
+              "outputTokens": 745753,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 251183744,
+          "inputTokens": 2719854,
+          "modelName": "gpt-6-astra",
+          "outputTokens": 668721,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 251183744,
+              "inputTokens": 2719854,
+              "outputTokens": 668721,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 309207680,
+          "inputTokens": 9399614,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 896972,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 129613696,
+              "inputTokens": 3998952,
+              "outputTokens": 417916,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 179593984,
+              "inputTokens": 5400662,
+              "outputTokens": 479056,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 614657155,
+          "inputTokens": 25160938,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 1473607
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 97594624,
+          "inputTokens": 2401307,
+          "modelName": "user/gpt-6.2-astra",
+          "outputTokens": 290604,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 97588864,
+              "inputTokens": 2386420,
+              "outputTokens": 290562,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5760,
+              "inputTokens": 14887,
+              "outputTokens": 42,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 142350997,
+          "inputTokens": 11932791,
+          "modelName": "gemini-4-carbon",
+          "outputTokens": 380553
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 89938432,
+          "inputTokens": 6253871,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 234327,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 50201856,
+              "inputTokens": 2040041,
+              "outputTokens": 121802,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 39736576,
+              "inputTokens": 4213830,
+              "outputTokens": 112525,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 444807,
+          "cacheCreationTokens": 444807,
+          "cacheReadTokens": 40698363,
+          "inputTokens": 258,
+          "modelName": "claude-fable-5-2",
+          "outputTokens": 183434
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 6303488,
+          "inputTokens": 596529,
+          "modelName": "auto/gpt-6-astra",
+          "outputTokens": 64215,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 6303488,
+              "inputTokens": 596529,
+              "outputTokens": 64215,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 346203520,
+          "inputTokens": 23830995,
+          "modelName": "gpt-5.6-luna",
+          "outputTokens": 392362,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 21110400,
+              "inputTokens": 967640,
+              "outputTokens": 19531,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 323787648,
+              "inputTokens": 22841956,
+              "outputTokens": 371777,
+              "tier": "standard"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1305472,
+              "inputTokens": 21399,
+              "outputTokens": 1054,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 33451693,
+          "inputTokens": 1645184,
+          "modelName": "gemini-4-hydrogen",
+          "outputTokens": 109548
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 18221312,
+          "inputTokens": 763629,
+          "modelName": "gpt-6.1-terra",
+          "outputTokens": 61080,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 18221312,
+              "inputTokens": 763629,
+              "outputTokens": 61080,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 201851,
+          "cacheCreationTokens": 201851,
+          "cacheReadTokens": 7553404,
+          "inputTokens": 166,
+          "modelName": "claude-sonnet-5-5",
+          "outputTokens": 32576
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 3181085,
+          "cacheReadTokens": 8530070,
+          "inputTokens": 544,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 454844
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1529088,
+          "inputTokens": 81789,
+          "modelName": "user/gpt-6.2-sol",
+          "outputTokens": 12708,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1529088,
+              "inputTokens": 81789,
+              "outputTokens": 12708,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 323328,
+          "inputTokens": 276332,
+          "modelName": "gpt-5",
+          "outputTokens": 1541,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 323328,
+              "inputTokens": 276332,
+              "outputTokens": 1541,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 26496,
+          "inputTokens": 22680,
+          "modelName": "user/deepseek-flash",
+          "outputTokens": 2871,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 26496,
+              "inputTokens": 22680,
+              "outputTokens": 2871,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 7351680,
+          "inputTokens": 299086,
+          "missingPricing": true,
+          "modelName": "deepseek-flash",
+          "outputTokens": 87777
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6-astra",
+        "auto/gpt-6.1-sol",
+        "auto/gpt-6.2-astra",
+        "auto/gpt-6.2-sol",
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "deepseek-flash",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+        "gpt-5",
+        "gpt-5.6-luna",
+        "gpt-6-astra",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "user/deepseek-flash",
+        "user/gpt-6.2-astra",
+        "user/gpt-6.2-sol"
+      ],
+      "outputTokens": 47997591,
+      "period": "2026-11",
+      "totalTokens": 22189204364
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2541874802,
+          "inputTokens": 135698621,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2471631543,
+              "inputTokens": 131904991,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 6715493
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 66529289,
+              "inputTokens": 2948483,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 26366
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 151004,
+              "inputTokens": 63253,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 1888
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3562966,
+              "inputTokens": 781894,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 58400
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-sonnet-5-5-low",
+            "gemini-4-hydrogen-tiered-high",
+            "gemini-4-neon"
+          ],
+          "outputTokens": 6802147,
+          "totalTokens": 2689859150
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 20203858,
+          "cacheReadTokens": 1187388389,
+          "inputTokens": 10454,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 18812446,
+              "cacheCreationTokens": 19727627,
+              "cacheReadTokens": 1186332680,
+              "inputTokens": 10300,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 3822067
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 476231,
+              "cacheReadTokens": 1055709,
+              "inputTokens": 154,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 61814
+            }
+          ],
+          "modelsUsed": [
+            "claude-haiku-5-5",
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 3883881,
+          "totalTokens": 1211486582
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 6025093760,
+          "inputTokens": 130711882,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3376848640,
+              "inputTokens": 58003577,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 5022610,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 3371415552,
+                  "inputTokens": 57506130,
+                  "outputTokens": 4988163,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 154368,
+                  "inputTokens": 38779,
+                  "outputTokens": 880,
+                  "tier": "standard"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 5278720,
+                  "inputTokens": 458668,
+                  "outputTokens": 33567,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 767950720,
+              "inputTokens": 27363151,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 2146473,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 450108544,
+                  "inputTokens": 18076261,
+                  "outputTokens": 1165776,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 317842176,
+                  "inputTokens": 9286890,
+                  "outputTokens": 980697,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1620892544,
+              "inputTokens": 33952405,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 3451750,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1472393728,
+                  "inputTokens": 27673608,
+                  "outputTokens": 1913657,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 148498816,
+                  "inputTokens": 6278797,
+                  "outputTokens": 1538093,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 170056960,
+              "inputTokens": 6848522,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 489641,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 170056960,
+                  "inputTokens": 6848522,
+                  "outputTokens": 489641,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 21947776,
+              "inputTokens": 970863,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 66134,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 21947776,
+                  "inputTokens": 970863,
+                  "outputTokens": 66134,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 67372672,
+              "inputTokens": 3573223,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 197007,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 31708160,
+                  "inputTokens": 1713904,
+                  "outputTokens": 75438,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 35664512,
+                  "inputTokens": 1859319,
+                  "outputTokens": 121569,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 24448,
+              "inputTokens": 141,
+              "modelName": "user/gpt-6.2-sol",
+              "outputTokens": 131,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 24448,
+                  "inputTokens": 141,
+                  "outputTokens": 131,
+                  "tier": "fast"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-astra",
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "user/gpt-6.2-sol"
+          ],
+          "outputTokens": 11373746,
+          "totalTokens": 6167179388
+        }
+      ],
+      "cacheCreationTokens": 20203858,
+      "cacheReadTokens": 9754356951,
+      "inputTokens": 266420957,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2471631543,
+          "inputTokens": 131904991,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 6715493
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3376848640,
+          "inputTokens": 58003577,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 5022610,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3371415552,
+              "inputTokens": 57506130,
+              "outputTokens": 4988163,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 154368,
+              "inputTokens": 38779,
+              "outputTokens": 880,
+              "tier": "standard"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5278720,
+              "inputTokens": 458668,
+              "outputTokens": 33567,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 767950720,
+          "inputTokens": 27363151,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 2146473,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 450108544,
+              "inputTokens": 18076261,
+              "outputTokens": 1165776,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 317842176,
+              "inputTokens": 9286890,
+              "outputTokens": 980697,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 18812446,
+          "cacheCreationTokens": 19727627,
+          "cacheReadTokens": 1186483684,
+          "inputTokens": 73553,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 3823955
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1620892544,
+          "inputTokens": 33952405,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 3451750,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1472393728,
+              "inputTokens": 27673608,
+              "outputTokens": 1913657,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 148498816,
+              "inputTokens": 6278797,
+              "outputTokens": 1538093,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 170056960,
+          "inputTokens": 6848522,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 489641,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 170056960,
+              "inputTokens": 6848522,
+              "outputTokens": 489641,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 21947776,
+          "inputTokens": 970863,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 66134,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 21947776,
+              "inputTokens": 970863,
+              "outputTokens": 66134,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 67372672,
+          "inputTokens": 3573223,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 197007,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 31708160,
+              "inputTokens": 1713904,
+              "outputTokens": 75438,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 35664512,
+              "inputTokens": 1859319,
+              "outputTokens": 121569,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 66529289,
+          "inputTokens": 2948483,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 26366
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 476231,
+          "cacheReadTokens": 1055709,
+          "inputTokens": 154,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 61814
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 24448,
+          "inputTokens": 141,
+          "modelName": "user/gpt-6.2-sol",
+          "outputTokens": 131,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 24448,
+              "inputTokens": 141,
+              "outputTokens": 131,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3562966,
+          "inputTokens": 781894,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 58400
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-astra",
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "user/gpt-6.2-sol"
+      ],
+      "outputTokens": 22059774,
+      "period": "2026-12",
+      "totalTokens": 10068525120
+    }
+  ],
+  "session": [
+    {
+      "agent": "zcode",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 4192256,
+      "inputTokens": 64158,
+      "metadata": {
+        "lastActivity": "2026-10-29T06:50:28.491Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 4192256,
+          "inputTokens": 64158,
+          "missingPricing": true,
+          "modelName": "deepseek-flash",
+          "outputTokens": 64612
+        }
+      ],
+      "modelsUsed": [
+        "deepseek-flash"
+      ],
+      "outputTokens": 64612,
+      "period": "session_d63ee75ef092c0ec7654643b26a025ce",
+      "totalTokens": 4321026
+    },
+    {
+      "agent": "zcode",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 3899136,
+      "inputTokens": 94048,
+      "metadata": {
+        "lastActivity": "2026-10-28T06:26:41.050Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3899136,
+          "inputTokens": 94048,
+          "missingPricing": true,
+          "modelName": "deepseek-flash",
+          "outputTokens": 59216
+        }
+      ],
+      "modelsUsed": [
+        "deepseek-flash"
+      ],
+      "outputTokens": 59216,
+      "period": "session_a274193fff721c909940eb03effa4b20",
+      "totalTokens": 4052400
+    },
+    {
+      "agent": "zcode",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 22272,
+      "inputTokens": 23510,
+      "metadata": {
+        "lastActivity": "2026-10-29T10:31:55.862Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 22272,
+          "inputTokens": 23510,
+          "missingPricing": true,
+          "modelName": "deepseek-flash",
+          "outputTokens": 8234
+        }
+      ],
+      "modelsUsed": [
+        "deepseek-flash"
+      ],
+      "outputTokens": 8234,
+      "period": "session_943901b6a97e9f8d23efd57d7ff81e8f",
+      "totalTokens": 54016
+    },
+    {
+      "agent": "antigravity",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 1101286,
+      "inputTokens": 229351,
+      "metadata": {
+        "lastActivity": "2026-12-01T03:59:29.601Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1101286,
+          "inputTokens": 229351,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 10924
+        }
+      ],
+      "modelsUsed": [
+        "gemini-4-hydrogen-tiered-high"
+      ],
+      "outputTokens": 10924,
+      "period": "dc720229-0619-4729-b243-81c3c7b077ed",
+      "totalTokens": 1350991
+    },
+    {
+      "agent": "antigravity",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 536203,
+      "inputTokens": 83015,
+      "metadata": {
+        "lastActivity": "2026-12-07T08:13:33.789Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 536203,
+          "inputTokens": 83015,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 12125
+        }
+      ],
+      "modelsUsed": [
+        "gemini-4-hydrogen-tiered-high"
+      ],
+      "outputTokens": 12125,
+      "period": "8f846acb-1069-4bc7-ac61-707d18fef3a2",
+      "totalTokens": 637594
+    },
+    {
+      "agent": "antigravity",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 389925,
+      "inputTokens": 52396,
+      "metadata": {
+        "lastActivity": "2026-12-04T21:03:13.663Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 389925,
+          "inputTokens": 52396,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 5848
+        }
+      ],
+      "modelsUsed": [
+        "gemini-4-hydrogen-tiered-high"
+      ],
+      "outputTokens": 5848,
+      "period": "8312f0d7-688e-4831-91f7-f2b4650ee21a",
+      "totalTokens": 454953
+    },
+    {
+      "agent": "codex",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 31488,
+      "inputTokens": 576,
+      "metadata": {
+        "lastActivity": "2026-10-07T04:23:57.991Z",
+        "reasoningOutputTokens": 83
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 31488,
+          "inputTokens": 576,
+          "modelName": "gpt-5.6-luna",
+          "outputTokens": 101,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 31488,
+              "inputTokens": 576,
+              "outputTokens": 101,
+              "tier": "standard"
+            }
+          ]
+        }
+      ],
+      "modelsUsed": [
+        "gpt-5.6-luna"
+      ],
+      "outputTokens": 101,
+      "period": "2026/10/07/rollout-2026-10-07T12-23-54-01a1149a-89e5-7170-b1f4-65587ff630a9",
+      "totalTokens": 32165
+    },
+    {
+      "agent": "codex",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 5888,
+      "inputTokens": 4863,
+      "metadata": {
+        "lastActivity": "2026-11-03T08:57:09.140Z",
+        "reasoningOutputTokens": 128
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 5888,
+          "inputTokens": 4863,
+          "modelName": "gpt-5.6-luna",
+          "outputTokens": 211,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5888,
+              "inputTokens": 4863,
+              "outputTokens": 211,
+              "tier": "standard"
+            }
+          ]
+        }
+      ],
+      "modelsUsed": [
+        "gpt-5.6-luna"
+      ],
+      "outputTokens": 211,
+      "period": "2026/11/03/rollout-2026-11-03T16-57-05-01a1a0a0-57c1-7d81-bd07-1067e6ad9638",
+      "totalTokens": 10962
+    },
+    {
+      "agent": "codex",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 5888,
+      "inputTokens": 6572,
+      "metadata": {
+        "lastActivity": "2026-10-14T08:05:47.265Z",
+        "reasoningOutputTokens": 66
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 5888,
+          "inputTokens": 6572,
+          "modelName": "gpt-5.6-luna",
+          "outputTokens": 137,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5888,
+              "inputTokens": 6572,
+              "outputTokens": 137,
+              "tier": "standard"
+            }
+          ]
+        }
+      ],
+      "modelsUsed": [
+        "gpt-5.6-luna"
+      ],
+      "outputTokens": 137,
+      "period": "2026/10/14/rollout-2026-10-14T16-05-18-01a13971-be41-7bb3-8c43-35b97d22bbb1",
+      "totalTokens": 12597
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 7600,
+      "cacheReadTokens": 250608,
+      "inputTokens": 4,
+      "metadata": {
+        "lastActivity": "2026-11-25T03:59:48.586Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 7600,
+          "cacheCreationTokens": 7600,
+          "cacheReadTokens": 250608,
+          "inputTokens": 4,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 237
+        }
+      ],
+      "modelsUsed": [
+        "claude-opus-5-5"
+      ],
+      "outputTokens": 237,
+      "period": "bb8b504e-2a5e-4936-92ec-a23af7f78a8f",
+      "totalTokens": 258449
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 34483,
+      "cacheReadTokens": 281629,
+      "inputTokens": 8,
+      "metadata": {
+        "lastActivity": "2026-11-18T06:57:53.056Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 34483,
+          "cacheCreationTokens": 34483,
+          "cacheReadTokens": 281629,
+          "inputTokens": 8,
+          "modelName": "claude-sonnet-5-5",
+          "outputTokens": 1195
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-5-5"
+      ],
+      "outputTokens": 1195,
+      "period": "c9257272-45bc-4903-8e90-7d495124eb28",
+      "totalTokens": 317315
+    },
+    {
+      "agent": "claude",
+      "cacheCreationTokens": 51852,
+      "cacheReadTokens": 912332,
+      "inputTokens": 22,
+      "metadata": {
+        "lastActivity": "2026-11-08T13:35:48.690Z"
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreation1hTokens": 51852,
+          "cacheCreationTokens": 51852,
+          "cacheReadTokens": 912332,
+          "inputTokens": 22,
+          "modelName": "claude-sonnet-5-5",
+          "outputTokens": 7033
+        }
+      ],
+      "modelsUsed": [
+        "claude-sonnet-5-5"
+      ],
+      "outputTokens": 7033,
+      "period": "6c247986-08a2-45d6-884f-bea68c1ac866",
+      "totalTokens": 971239
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 83437677,
+    "cacheReadTokens": 49726355842,
+    "inputTokens": 1229788880,
+    "outputTokens": 122707359,
+    "totalTokens": 51169536715,
+    "unpricedModels": [
+      "deepseek-flash",
+      "gemini-4-hydrogen-tiered-high"
+    ]
+  },
+  "weekly": [
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 585059807,
+          "inputTokens": 26542940,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 488309390,
+              "inputTokens": 19437795,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 1226292
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 63298724,
+              "inputTokens": 5459961,
+              "modelName": "gemini-4-carbon",
+              "outputTokens": 251423
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 33451693,
+              "inputTokens": 1645184,
+              "modelName": "gemini-4-hydrogen",
+              "outputTokens": 109548
+            }
+          ],
+          "modelsUsed": [
+            "gemini-4-carbon",
+            "gemini-4-hydrogen",
+            "gemini-4-neon"
+          ],
+          "outputTokens": 1587263,
+          "totalTokens": 614493297
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 12797555,
+          "cacheReadTokens": 890390965,
+          "inputTokens": 5710,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 12087279,
+              "cacheCreationTokens": 12087279,
+              "cacheReadTokens": 889075626,
+              "inputTokens": 5528,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 1897508
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 710276,
+              "cacheReadTokens": 1315339,
+              "inputTokens": 182,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 123318
+            }
+          ],
+          "modelsUsed": [
+            "claude-haiku-5-5",
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 2020826,
+          "totalTokens": 905215056
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3626203392,
+          "inputTokens": 115634237,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 610897664,
+              "inputTokens": 31627262,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 2626211,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 610897664,
+                  "inputTokens": 31603438,
+                  "outputTokens": 2626195,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 0,
+                  "inputTokens": 23824,
+                  "outputTokens": 16,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2360803200,
+              "inputTokens": 57259615,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 3986943,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 489609088,
+                  "inputTokens": 9813341,
+                  "outputTokens": 805394,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1870931968,
+                  "inputTokens": 47444192,
+                  "outputTokens": 3181517,
+                  "tier": "standard"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 262144,
+                  "inputTokens": 2082,
+                  "outputTokens": 32,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 385901824,
+              "inputTokens": 14991348,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 979647,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 92836608,
+                  "inputTokens": 4195683,
+                  "outputTokens": 233894,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 293065216,
+                  "inputTokens": 10795665,
+                  "outputTokens": 745753,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 97594624,
+              "inputTokens": 2401307,
+              "modelName": "user/gpt-6.2-astra",
+              "outputTokens": 290604,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 97588864,
+                  "inputTokens": 2386420,
+                  "outputTokens": 290562,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 5760,
+                  "inputTokens": 14887,
+                  "outputTokens": 42,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 56353664,
+              "inputTokens": 1974979,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 201694,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 54504832,
+                  "inputTokens": 1905835,
+                  "outputTokens": 191489,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 1848832,
+                  "inputTokens": 69144,
+                  "outputTokens": 10205,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 89938432,
+              "inputTokens": 6253871,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 234327,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 50201856,
+                  "inputTokens": 2040041,
+                  "outputTokens": 121802,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 39736576,
+                  "inputTokens": 4213830,
+                  "outputTokens": 112525,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 24364160,
+              "inputTokens": 826843,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 75028,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 19969792,
+                  "inputTokens": 645765,
+                  "outputTokens": 58551,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 4394368,
+                  "inputTokens": 181078,
+                  "outputTokens": 16477,
+                  "tier": "standard"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 323328,
+              "inputTokens": 276332,
+              "modelName": "gpt-5",
+              "outputTokens": 1541,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 323328,
+                  "inputTokens": 276332,
+                  "outputTokens": 1541,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 26496,
+              "inputTokens": 22680,
+              "modelName": "user/deepseek-flash",
+              "outputTokens": 2871,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 26496,
+                  "inputTokens": 22680,
+                  "outputTokens": 2871,
+                  "tier": "standard"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-astra",
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-5",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "user/deepseek-flash",
+            "user/gpt-6.2-astra"
+          ],
+          "outputTokens": 8398866,
+          "totalTokens": 3750236495
+        }
+      ],
+      "cacheCreationTokens": 12797555,
+      "cacheReadTokens": 5101654164,
+      "inputTokens": 142182887,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 610897664,
+          "inputTokens": 31627262,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 2626211,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 610897664,
+              "inputTokens": 31603438,
+              "outputTokens": 2626195,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 0,
+              "inputTokens": 23824,
+              "outputTokens": 16,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2360803200,
+          "inputTokens": 57259615,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 3986943,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 489609088,
+              "inputTokens": 9813341,
+              "outputTokens": 805394,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1870931968,
+              "inputTokens": 47444192,
+              "outputTokens": 3181517,
+              "tier": "standard"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 262144,
+              "inputTokens": 2082,
+              "outputTokens": 32,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 385901824,
+          "inputTokens": 14991348,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 979647,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 92836608,
+              "inputTokens": 4195683,
+              "outputTokens": 233894,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 293065216,
+              "inputTokens": 10795665,
+              "outputTokens": 745753,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 12087279,
+          "cacheCreationTokens": 12087279,
+          "cacheReadTokens": 889075626,
+          "inputTokens": 5528,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 1897508
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 488309390,
+          "inputTokens": 19437795,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 1226292
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 97594624,
+          "inputTokens": 2401307,
+          "modelName": "user/gpt-6.2-astra",
+          "outputTokens": 290604,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 97588864,
+              "inputTokens": 2386420,
+              "outputTokens": 290562,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5760,
+              "inputTokens": 14887,
+              "outputTokens": 42,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 56353664,
+          "inputTokens": 1974979,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 201694,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 54504832,
+              "inputTokens": 1905835,
+              "outputTokens": 191489,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1848832,
+              "inputTokens": 69144,
+              "outputTokens": 10205,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 89938432,
+          "inputTokens": 6253871,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 234327,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 50201856,
+              "inputTokens": 2040041,
+              "outputTokens": 121802,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 39736576,
+              "inputTokens": 4213830,
+              "outputTokens": 112525,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 63298724,
+          "inputTokens": 5459961,
+          "modelName": "gemini-4-carbon",
+          "outputTokens": 251423
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 33451693,
+          "inputTokens": 1645184,
+          "modelName": "gemini-4-hydrogen",
+          "outputTokens": 109548
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 24364160,
+          "inputTokens": 826843,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 75028,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 19969792,
+              "inputTokens": 645765,
+              "outputTokens": 58551,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 4394368,
+              "inputTokens": 181078,
+              "outputTokens": 16477,
+              "tier": "standard"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 323328,
+          "inputTokens": 276332,
+          "modelName": "gpt-5",
+          "outputTokens": 1541,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 323328,
+              "inputTokens": 276332,
+              "outputTokens": 1541,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 710276,
+          "cacheReadTokens": 1315339,
+          "inputTokens": 182,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 123318
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 26496,
+          "inputTokens": 22680,
+          "modelName": "user/deepseek-flash",
+          "outputTokens": 2871,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 26496,
+              "inputTokens": 22680,
+              "outputTokens": 2871,
+              "tier": "standard"
+            }
+          ]
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-astra",
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+        "gpt-5",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "user/deepseek-flash",
+        "user/gpt-6.2-astra"
+      ],
+      "outputTokens": 12006955,
+      "period": "2026-11-23",
+      "totalTokens": 5269944848
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1358080439,
+          "inputTokens": 63116613,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1254167189,
+              "inputTokens": 55292881,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 3560427
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 79052273,
+              "inputTokens": 6472830,
+              "modelName": "gemini-4-carbon",
+              "outputTokens": 129130
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 22014559,
+              "inputTokens": 757966,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 8633
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2846418,
+              "inputTokens": 592936,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 42282
+            }
+          ],
+          "modelsUsed": [
+            "claude-sonnet-5-5-low",
+            "gemini-4-carbon",
+            "gemini-4-hydrogen-tiered-high",
+            "gemini-4-neon"
+          ],
+          "outputTokens": 3740472,
+          "totalTokens": 1427761980
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 14918412,
+          "cacheReadTokens": 809242685,
+          "inputTokens": 7108,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 11964596,
+              "cacheCreationTokens": 13342873,
+              "cacheReadTokens": 803524346,
+              "inputTokens": 6916,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 2732818
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 1575539,
+              "cacheReadTokens": 5718339,
+              "inputTokens": 192,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 157377
+            }
+          ],
+          "modelsUsed": [
+            "claude-haiku-5-5",
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 2890195,
+          "totalTokens": 827058400
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3935302784,
+          "inputTokens": 88374857,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 619579264,
+              "inputTokens": 21407109,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 1595505,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 447568768,
+                  "inputTokens": 17781611,
+                  "outputTokens": 1145725,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 172010496,
+                  "inputTokens": 3625498,
+                  "outputTokens": 449780,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2157208832,
+              "inputTokens": 40941206,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 3877715,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 2042756864,
+                  "inputTokens": 35996884,
+                  "outputTokens": 2593914,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 114451968,
+                  "inputTokens": 4944322,
+                  "outputTokens": 1283801,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 988469632,
+              "inputTokens": 18201830,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 1535405,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 988312192,
+                  "inputTokens": 18199998,
+                  "outputTokens": 1535389,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 157440,
+                  "inputTokens": 1832,
+                  "outputTokens": 16,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 126819328,
+              "inputTokens": 5489385,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 390127,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 126819328,
+                  "inputTokens": 5489385,
+                  "outputTokens": 390127,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 8354688,
+              "inputTokens": 526484,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 40511,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 8354688,
+                  "inputTokens": 526484,
+                  "outputTokens": 40511,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 34846592,
+              "inputTokens": 1808702,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 86035,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 31708160,
+                  "inputTokens": 1713904,
+                  "outputTokens": 75438,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 3138432,
+                  "inputTokens": 94798,
+                  "outputTokens": 10597,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 24448,
+              "inputTokens": 141,
+              "modelName": "user/gpt-6.2-sol",
+              "outputTokens": 131,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 24448,
+                  "inputTokens": 141,
+                  "outputTokens": 131,
+                  "tier": "fast"
+                }
+              ]
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-astra",
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "user/gpt-6.2-sol"
+          ],
+          "outputTokens": 7525429,
+          "totalTokens": 4031203070
+        }
+      ],
+      "cacheCreationTokens": 14918412,
+      "cacheReadTokens": 6102625908,
+      "inputTokens": 151498578,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 619579264,
+          "inputTokens": 21407109,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 1595505,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 447568768,
+              "inputTokens": 17781611,
+              "outputTokens": 1145725,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 172010496,
+              "inputTokens": 3625498,
+              "outputTokens": 449780,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1254167189,
+          "inputTokens": 55292881,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 3560427
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2157208832,
+          "inputTokens": 40941206,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 3877715,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2042756864,
+              "inputTokens": 35996884,
+              "outputTokens": 2593914,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 114451968,
+              "inputTokens": 4944322,
+              "outputTokens": 1283801,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 11964596,
+          "cacheCreationTokens": 13342873,
+          "cacheReadTokens": 803524346,
+          "inputTokens": 6916,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 2732818
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 988469632,
+          "inputTokens": 18201830,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 1535405,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 988312192,
+              "inputTokens": 18199998,
+              "outputTokens": 1535389,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 157440,
+              "inputTokens": 1832,
+              "outputTokens": 16,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 126819328,
+          "inputTokens": 5489385,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 390127,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 126819328,
+              "inputTokens": 5489385,
+              "outputTokens": 390127,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 79052273,
+          "inputTokens": 6472830,
+          "modelName": "gemini-4-carbon",
+          "outputTokens": 129130
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 8354688,
+          "inputTokens": 526484,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 40511,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 8354688,
+              "inputTokens": 526484,
+              "outputTokens": 40511,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 34846592,
+          "inputTokens": 1808702,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 86035,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 31708160,
+              "inputTokens": 1713904,
+              "outputTokens": 75438,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 3138432,
+              "inputTokens": 94798,
+              "outputTokens": 10597,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 22014559,
+          "inputTokens": 757966,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 8633
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 1575539,
+          "cacheReadTokens": 5718339,
+          "inputTokens": 192,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 157377
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 24448,
+          "inputTokens": 141,
+          "modelName": "user/gpt-6.2-sol",
+          "outputTokens": 131,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 24448,
+              "inputTokens": 141,
+              "outputTokens": 131,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2846418,
+          "inputTokens": 592936,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 42282
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-astra",
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "user/gpt-6.2-sol"
+      ],
+      "outputTokens": 14156096,
+      "period": "2026-11-30",
+      "totalTokens": 6286023450
+    },
+    {
+      "agent": "all",
+      "agents": [
+        {
+          "agent": "antigravity",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1389194401,
+          "inputTokens": 84777981,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 1343812119,
+              "inputTokens": 82335253,
+              "modelName": "gemini-4-neon",
+              "outputTokens": 3402381
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 44514730,
+              "inputTokens": 2190517,
+              "modelName": "claude-sonnet-5-5-low",
+              "outputTokens": 17733
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 151004,
+              "inputTokens": 63253,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 1888
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 716548,
+              "inputTokens": 188958,
+              "missingPricing": true,
+              "modelName": "gemini-4-hydrogen-tiered-high",
+              "outputTokens": 16118
+            }
+          ],
+          "modelsUsed": [
+            "claude-opus-5-5",
+            "claude-sonnet-5-5-low",
+            "gemini-4-hydrogen-tiered-high",
+            "gemini-4-neon"
+          ],
+          "outputTokens": 3438120,
+          "totalTokens": 1480529716
+        },
+        {
+          "agent": "claude",
+          "cacheCreationTokens": 7859073,
+          "cacheReadTokens": 436131151,
+          "inputTokens": 4150,
+          "modelBreakdowns": [
+            {
+              "cacheCreation1hTokens": 7675895,
+              "cacheCreationTokens": 7675895,
+              "cacheReadTokens": 435746471,
+              "inputTokens": 4086,
+              "modelName": "claude-opus-5-5",
+              "outputTokens": 1414539
+            },
+            {
+              "cacheCreation1hTokens": 0,
+              "cacheCreationTokens": 183178,
+              "cacheReadTokens": 384680,
+              "inputTokens": 64,
+              "modelName": "claude-haiku-5-5",
+              "outputTokens": 21623
+            }
+          ],
+          "modelsUsed": [
+            "claude-haiku-5-5",
+            "claude-opus-5-5"
+          ],
+          "outputTokens": 1436162,
+          "totalTokens": 445430536
+        },
+        {
+          "agent": "codex",
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2693075456,
+          "inputTokens": 52087982,
+          "modelBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2388379008,
+              "inputTokens": 39801747,
+              "modelName": "codex/gpt-6.2-sol",
+              "outputTokens": 3487205,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 2383103360,
+                  "inputTokens": 39306132,
+                  "outputTokens": 3452774,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 154368,
+                  "inputTokens": 38779,
+                  "outputTokens": 880,
+                  "tier": "standard"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 5121280,
+                  "inputTokens": 456836,
+                  "outputTokens": 33551,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 152552448,
+              "inputTokens": 6216339,
+              "modelName": "gpt-6.2-astra",
+              "outputTokens": 565868,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 6720768,
+                  "inputTokens": 554947,
+                  "outputTokens": 34951,
+                  "tier": "fast"
+                },
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 145831680,
+                  "inputTokens": 5661392,
+                  "outputTokens": 530917,
+                  "tier": "unknown"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 68555904,
+              "inputTokens": 2180525,
+              "modelName": "codex/gpt-6.2-astra",
+              "outputTokens": 170589,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 68555904,
+                  "inputTokens": 2180525,
+                  "outputTokens": 170589,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 17015168,
+              "inputTokens": 790375,
+              "modelName": "auto/gpt-6.2-astra",
+              "outputTokens": 48344,
+              "tierBreakdowns": [
+                {
+                  "cacheCreationTokens": 0,
+                  "cacheReadTokens": 17015168,
+                  "inputTokens": 790375,
+                  "outputTokens": 48344,
+                  "tier": "fast"
+                }
+              ]
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 34046848,
+              "inputTokens": 1334475,
+              "modelName": "auto/gpt-6.2-sol",
+              "outputTokens": 254292
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 32526080,
+              "inputTokens": 1764521,
+              "modelName": "gpt-6.2-sol",
+              "outputTokens": 110972
+            }
+          ],
+          "modelsUsed": [
+            "auto/gpt-6.2-astra",
+            "auto/gpt-6.2-sol",
+            "codex/gpt-6.2-astra",
+            "codex/gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol"
+          ],
+          "outputTokens": 4637270,
+          "totalTokens": 2749800708
+        }
+      ],
+      "cacheCreationTokens": 7859073,
+      "cacheReadTokens": 4518401008,
+      "inputTokens": 136870113,
+      "metadata": {
+        "agents": [
+          "antigravity",
+          "claude",
+          "codex"
+        ]
+      },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 1343812119,
+          "inputTokens": 82335253,
+          "modelName": "gemini-4-neon",
+          "outputTokens": 3402381
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 2388379008,
+          "inputTokens": 39801747,
+          "modelName": "codex/gpt-6.2-sol",
+          "outputTokens": 3487205,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 2383103360,
+              "inputTokens": 39306132,
+              "outputTokens": 3452774,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 154368,
+              "inputTokens": 38779,
+              "outputTokens": 880,
+              "tier": "standard"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 5121280,
+              "inputTokens": 456836,
+              "outputTokens": 33551,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreation1hTokens": 7675895,
+          "cacheCreationTokens": 7675895,
+          "cacheReadTokens": 435897475,
+          "inputTokens": 67339,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 1416427
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 152552448,
+          "inputTokens": 6216339,
+          "modelName": "gpt-6.2-astra",
+          "outputTokens": 565868,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 6720768,
+              "inputTokens": 554947,
+              "outputTokens": 34951,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 145831680,
+              "inputTokens": 5661392,
+              "outputTokens": 530917,
+              "tier": "unknown"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 68555904,
+          "inputTokens": 2180525,
+          "modelName": "codex/gpt-6.2-astra",
+          "outputTokens": 170589,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 68555904,
+              "inputTokens": 2180525,
+              "outputTokens": 170589,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 17015168,
+          "inputTokens": 790375,
+          "modelName": "auto/gpt-6.2-astra",
+          "outputTokens": 48344,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 17015168,
+              "inputTokens": 790375,
+              "outputTokens": 48344,
+              "tier": "fast"
+            }
+          ]
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 34046848,
+          "inputTokens": 1334475,
+          "modelName": "auto/gpt-6.2-sol",
+          "outputTokens": 254292
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 44514730,
+          "inputTokens": 2190517,
+          "modelName": "claude-sonnet-5-5-low",
+          "outputTokens": 17733
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 32526080,
+          "inputTokens": 1764521,
+          "modelName": "gpt-6.2-sol",
+          "outputTokens": 110972
+        },
+        {
+          "cacheCreation1hTokens": 0,
+          "cacheCreationTokens": 183178,
+          "cacheReadTokens": 384680,
+          "inputTokens": 64,
+          "modelName": "claude-haiku-5-5",
+          "outputTokens": 21623
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 716548,
+          "inputTokens": 188958,
+          "missingPricing": true,
+          "modelName": "gemini-4-hydrogen-tiered-high",
+          "outputTokens": 16118
+        }
+      ],
+      "modelsUsed": [
+        "auto/gpt-6.2-astra",
+        "auto/gpt-6.2-sol",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5-low",
+        "codex/gpt-6.2-astra",
+        "codex/gpt-6.2-sol",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-neon",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol"
+      ],
+      "outputTokens": 9511552,
+      "period": "2026-12-07",
+      "totalTokens": 4675760960
+    }
+  ]
+}

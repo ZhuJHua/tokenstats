@@ -1,0 +1,61 @@
+import Foundation
+
+public actor CCUsageExecutableResolver {
+    private let home: URL
+    private let isExecutable: @Sendable (String) -> Bool
+    private let shellProbe: @Sendable (String) async -> String?
+    private var probes: [String: Task<String?, Never>] = [:]
+
+    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                isExecutable: @escaping @Sendable (String) -> Bool = { path in
+                    var directory: ObjCBool = false
+                    return FileManager.default.fileExists(atPath: path, isDirectory: &directory) && !directory.boolValue && FileManager.default.isExecutableFile(atPath: path)
+                }, shellProbe: (@Sendable (String) async -> String?)? = nil) {
+        self.home = home
+        self.isExecutable = isExecutable
+        self.shellProbe = shellProbe ?? { name in
+            let shell = ResolvedCommand(executableURL: URL(fileURLWithPath: "/bin/zsh"), prefixArguments: [], displayName: "zsh", isPackageRunner: false)
+            // Only fixed resolver names reach command -v. Pass the name as a positional argument.
+            let data = try? await CCUsageProcessRunner().run(shell, arguments: ["-lc", "command -v -- \"$1\"", "zsh", name], timeout: 2)
+            return data.flatMap { String(decoding: $0, as: UTF8.self).split(separator: "\n").last.map(String.init) }
+        }
+    }
+
+    private func find(_ name: String) async -> String? {
+        let dirs = ["/opt/homebrew/bin", "/usr/local/bin"] + [".bun/bin", ".npm-global/bin", ".volta/bin", ".local/bin", ".nix-profile/bin"].map { home.appendingPathComponent($0).path }
+        if let path = dirs.lazy.map({ "\($0)/\(name)" }).first(where: isExecutable) { return path }
+        let probe = probes[name] ?? Task { await shellProbe(name) }
+        probes[name] = probe
+        guard let path = await probe.value, path.hasPrefix("/"), isExecutable(path) else { return nil }
+        return path
+    }
+
+    public func resolve(_ mode: CCUsageExecutableMode = .autoDetect, allowPackageRunners: Bool = false) async throws -> ResolvedCommand {
+        let names: [String]
+        switch mode {
+        case .customPath(let path):
+            guard path.hasPrefix("/"), isExecutable(path) else { throw CCUsageError.notInstalled }
+            return .init(executableURL: URL(fileURLWithPath: path), prefixArguments: [], displayName: path, isPackageRunner: false)
+        case .autoDetect: names = allowPackageRunners ? ["ccusage", "bunx", "npx"] : ["ccusage"]
+        case .bunx: names = ["bunx"]
+        case .npx: names = ["npx"]
+        }
+        for name in names {
+            if let path = await find(name) {
+                let prefix = name == "bunx" ? ["ccusage"] : name == "npx" ? ["-y", "ccusage"] : []
+                return .init(executableURL: URL(fileURLWithPath: path), prefixArguments: prefix,
+                             displayName: ([name] + prefix).joined(separator: " "), isPackageRunner: !prefix.isEmpty)
+            }
+        }
+        throw CCUsageError.notInstalled
+    }
+
+    public func probeVersion(_ command: ResolvedCommand) async throws -> String {
+        let data = try await CCUsageProcessRunner().run(command, arguments: ["--version"], timeout: 5)
+        let text = String(decoding: data, as: UTF8.self)
+        guard let range = text.range(of: #"\b\d+\.\d+\.\d+(?:[-+][\w.-]+)?\b"#, options: .regularExpression) else {
+            throw CCUsageError.launchFailed("Unrecognized version: \(text.prefix(128))")
+        }
+        return String(text[range])
+    }
+}
