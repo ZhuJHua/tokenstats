@@ -123,6 +123,35 @@ struct AgentPicker: View {
         .accessibilityValue(selectedLabel)
     }
 }
+struct MonochromeSwitchStyle: ToggleStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(TDMotion.standard(reduced)) {
+                configuration.isOn.toggle()
+            }
+        } label: {
+            HStack(spacing: 0) {
+                configuration.label
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Capsule()
+                        .fill(configuration.isOn ? TDColor.ink : TDColor.active)
+                        .frame(width: 28, height: 16)
+                    Circle()
+                        .fill(configuration.isOn ? TDColor.canvas : TDColor.switchThumb)
+                        .frame(width: 12, height: 12)
+                        .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
+                        .padding(2)
+                }
+                .contentShape(.capsule)
+            }
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.45)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+    }
+}
 struct CountCell: View {
     @Environment(\.locale) private var locale
     let n: Int

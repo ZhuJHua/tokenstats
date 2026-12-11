@@ -82,7 +82,7 @@ struct MenuBarPopoverView: View {
                 Button(locale.text("Settings")) { dashboard(.settings) }.keyboardShortcut(",")
                 Button(locale.text("Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.buttonStyle(.plain)
-        }.font(.caption.monospacedDigit()).foregroundStyle(TDColor.ink).padding(20).frame(width: 320)
+        }.font(.caption.monospacedDigit()).tint(TDColor.ink).foregroundStyle(TDColor.ink).padding(20).frame(width: 320)
             .background { if #unavailable(macOS 26) { Rectangle().fill(.regularMaterial) } }
     }
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 40

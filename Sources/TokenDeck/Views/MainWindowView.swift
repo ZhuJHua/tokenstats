@@ -104,17 +104,13 @@ struct MainWindowView: View {
             }
         }
     }
-    private var sidebarSelection: Binding<SectionPage?> {
-        Binding(
-            get: { store.page == .settings ? nil : store.page },
-            set: { if let page = $0 { store.page = page } }
-        )
-    }
     private var sidebar: some View {
-        List(selection: sidebarSelection) {
+        List {
             ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { page in
-                Label(page.title(locale: locale), systemImage: page.symbol)
-                    .tag(page)
+                sidebarRow(page)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 10, bottom: 2, trailing: 10))
             }
         }
         .listStyle(.sidebar)
@@ -131,21 +127,7 @@ struct MainWindowView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                Button {
-                    store.page = .settings
-                } label: {
-                    Label(SectionPage.settings.title(locale: locale), systemImage: SectionPage.settings.symbol)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            store.page == .settings ? TDColor.sidebarSelected : .clear,
-                            in: .rect(cornerRadius: 8)
-                        )
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(store.page == .settings ? .isSelected : [])
+                sidebarRow(.settings)
                 HStack(spacing: 6) {
                     Circle().fill(syncError ? TDColor.statusExceeds : TDColor.axis).frame(width: 5, height: 5)
                     TimelineView(.periodic(from: .now, by: 1)) { tick in
@@ -160,6 +142,35 @@ struct MainWindowView: View {
             .padding(.top, 8)
             .padding(.bottom, 14)
         }
+    }
+    private func sidebarRow(_ page: SectionPage) -> some View {
+        let selected = store.page == page
+        return Button {
+            store.page = page
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: page.symbol)
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(selected ? TDColor.ink : TDColor.sub)
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
+                Text(page.title(locale: locale))
+                    .fontWeight(selected ? .medium : .regular)
+                    .foregroundStyle(selected ? TDColor.ink : TDColor.sub)
+                    .lineLimit(1)
+            }
+            .font(.body)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                selected ? TDColor.sidebarSelected : .clear,
+                in: .rect(cornerRadius: 8)
+            )
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
     private var syncError: Bool {
         if case .error = store.cli { return true }
@@ -263,7 +274,7 @@ private struct CustomRangeSheet: View {
                     }
                 }.disabled(invalid).keyboardShortcut(.defaultAction)
             }
-        }.padding(20).frame(width: 360)
+        }.padding(20).frame(width: 360).tint(TDColor.ink).foregroundStyle(TDColor.ink)
     }
     private var invalid: Bool {
         Calendar.current.compare(end, to: start, toGranularity: .day) == .orderedAscending

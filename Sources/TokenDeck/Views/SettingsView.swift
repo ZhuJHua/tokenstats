@@ -106,7 +106,7 @@ struct SettingsView: View {
                 }
                 row("Global shortcut", "Reserved shortcut (display only)") { Tag("⌥⌘T") }
             }
-        }.formStyle(.grouped).scrollIndicators(.never).tint(TDColor.ink).toggleStyle(.switch).controlSize(.small).onAppear {
+        }.formStyle(.grouped).scrollIndicators(.never).tint(TDColor.ink).toggleStyle(MonochromeSwitchStyle()).controlSize(.small).onAppear {
             path = store.prefs.path
             login = SMAppService.mainApp.status
         }.onChange(of: store.prefs.path) { _, newValue in
