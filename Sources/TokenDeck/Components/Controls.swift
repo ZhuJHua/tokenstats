@@ -2,17 +2,15 @@ import SwiftUI
 import TokenDeckCore
 
 extension View {
-    func card(_ padding: CGFloat = TDSpacing.card) -> some View {
-        self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).background(
+    func dashboardCard(_ padding: CGFloat = TDSpacing.card) -> some View {
+        self.padding(padding).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(
             TDColor.cardSurface, in: RoundedRectangle(cornerRadius: TDRadius.card)
         )
         .overlay(RoundedRectangle(cornerRadius: TDRadius.card).strokeBorder(TDColor.hairlineBorder))
     }
-    func numeric(_ size: CGFloat = 11, _ weight: Font.Weight = .regular) -> some View {
-        font(TDTypography.mono(size, weight))
-    }
 }
 struct Heading: View {
+    @Environment(\.locale) private var locale
     let title: String, subtitle: String
     init(_ title: String, _ subtitle: String = "") {
         self.title = title
@@ -20,12 +18,13 @@ struct Heading: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(TDTypography.card)
-            if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(TDColor.secondaryText) }
+            Text(locale.text(title)).font(.headline)
+            if !subtitle.isEmpty { Text(locale.text(subtitle)).font(.caption).foregroundStyle(.secondary) }
         }
     }
 }
 struct Tag: View {
+    @Environment(\.locale) private var locale
     let text: String
     var ink = TDColor.secondaryText, fill = TDColor.controlSurface
     init(_ text: String, _ ink: Color = TDColor.secondaryText, _ fill: Color = TDColor.controlSurface) {
@@ -34,8 +33,10 @@ struct Tag: View {
         self.fill = fill
     }
     var body: some View {
-        Text(text).numeric(10, .medium).lineLimit(1).padding(.horizontal, 6).padding(.vertical, 3)
-            .foregroundStyle(ink).background(fill, in: RoundedRectangle(cornerRadius: 5))
+        Text(locale.text(text)).font(.caption.monospacedDigit()).lineLimit(1).padding(.horizontal, 6).padding(
+            .vertical, 3
+        )
+        .foregroundStyle(ink).background(fill, in: RoundedRectangle(cornerRadius: 5))
     }
 }
 struct ProvenancePill: View {
@@ -73,9 +74,8 @@ extension BlockSummary {
         default: TDColor.tokenCacheRead
         }
     }
-    var window: String {
-        start.formatted(date: .omitted, time: .shortened) + " – "
-            + end.formatted(date: .omitted, time: .shortened)
+    func window(locale: Locale) -> String {
+        TDFormat.shortTime(start, locale: locale) + " – " + TDFormat.shortTime(end, locale: locale)
     }
 }
 struct LiveDot: View {
@@ -90,6 +90,7 @@ struct LiveDot: View {
     }
 }
 struct LivePill: View {
+    @Environment(\.locale) private var locale
     let store: AppStore
     var state: (String, Color) {
         if store.refreshing { return ("Syncing…", TDColor.tokenCacheWrite) }
@@ -101,16 +102,18 @@ struct LivePill: View {
     var body: some View {
         HStack(spacing: 3) {
             LiveDot(color: state.1)
-            Text(state.0).font(.caption.weight(.medium))
+            Text(locale.text(state.0)).font(.caption)
         }.padding(.trailing, 6).padding(2).background(state.1.opacity(0.10), in: Capsule()).overlay(
             Capsule().strokeBorder(state.1.opacity(0.18)))
     }
 }
 struct Age: View {
+    @Environment(\.locale) private var locale
     let date: Date?
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { tick in
-            Text(date.map { TDFormat.age(since: $0, now: tick.date) } ?? "—").numeric(10)
+            Text(date.map { TDFormat.age(since: $0, now: tick.date, locale: locale) } ?? "—").font(
+                .caption.monospacedDigit())
         }
     }
 }
@@ -127,65 +130,48 @@ struct Rail: View {
     }
 }
 struct EmptyState: View {
+    @Environment(\.locale) private var locale
     let text: String
     init(_ text: String = "No usage in this period.") { self.text = text }
     var body: some View {
-        Text(text).foregroundStyle(TDColor.secondaryText).padding(30).frame(maxWidth: .infinity)
+        ContentUnavailableView { Label(locale.text(text), systemImage: "chart.bar") }
     }
 }
 struct RefreshButton: View {
+    @Environment(\.locale) private var locale
     let store: AppStore
-    @Environment(\.accessibilityReduceMotion) var reduced
     var body: some View {
-        Button {
-            store.refresh(manual: true)
-        } label: {
-            TimelineView(.animation(minimumInterval: 1 / 24, paused: !store.refreshing || reduced)) { tick in
-                Image(systemName: "arrow.clockwise").rotationEffect(
-                    .degrees(
-                        store.refreshing && !reduced
-                            ? tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
-                                * 360 : 0)
-                ).frame(width: 27, height: 27)
-            }
-        }.buttonStyle(TactileButtonStyle()).help("Refresh usage (⌘R)").accessibilityLabel("Refresh usage")
+        Button(locale.text("Refresh usage"), systemImage: "arrow.clockwise") { store.refresh(manual: true) }
+            .labelStyle(.iconOnly).help(locale.text("Refresh usage")).keyboardShortcut("r")
     }
 }
 struct Segments<T: Hashable>: View {
+    @Environment(\.locale) private var locale
     let options: [(T, String)]
     @Binding var selection: T
+    let title: String
     var body: some View {
-        HStack(spacing: 1) {
-            ForEach(options, id: \.0) { value, name in
-                Button {
-                    selection = value
-                } label: {
-                    Text(name).numeric(10, selection == value ? .semibold : .regular).fixedSize().padding(
-                        .horizontal, 6
-                    ).padding(.vertical, 4).background(
-                        selection == value ? TDColor.activeSurface : .clear,
-                        in: RoundedRectangle(cornerRadius: 4))
-                }.buttonStyle(TactileButtonStyle()).accessibilityAddTraits(
-                    selection == value ? .isSelected : [])
-            }
-        }.padding(2).background(TDColor.controlSurface, in: RoundedRectangle(cornerRadius: 6))
+        Picker(locale.text(title), selection: $selection) {
+            ForEach(options, id: \.0) { value, name in Text(locale.text(name)).tag(value) }
+        }.pickerStyle(.segmented).labelsHidden().fixedSize()
     }
 }
 struct AgentPicker: View {
+    @Environment(\.locale) private var locale
     @Bindable var store: AppStore
     var compact = false
     var body: some View {
         Menu {
-            Button("All Agents") { store.filter.agent = nil }
+            Button(locale.text("All Agents")) { store.filter.agent = nil }
             ForEach(store.snapshot?.availableAgents ?? [], id: \.id) { a in
                 Button(a.displayName) { store.filter.agent = a.id }
             }
         } label: {
             Label(
-                store.filter.agent.map(DashboardProjector.agentName) ?? (compact ? "All" : "All Agents"),
+                store.filter.agent.map(DashboardProjector.agentName)
+                    ?? locale.text(compact ? "All" : "All Agents"),
                 systemImage: "cpu")
-        }.lineLimit(1).frame(maxWidth: compact ? 84 : nil).fixedSize(horizontal: !compact, vertical: true)
-            .controlSize(.small)
+        }.labelStyle(.titleAndIcon).fixedSize()
     }
 }
 extension UsageAmount {
@@ -212,10 +198,12 @@ struct TactileButtonStyle: ButtonStyle {
 }
 
 struct CountCell: View {
+    @Environment(\.locale) private var locale
     let n: Int
     init(_ n: Int) { self.n = n }
     var body: some View {
-        Text(TDFormat.tokens(n)).numeric().frame(maxWidth: .infinity, alignment: .trailing).help(
-            n.formatted())
+        Text(TDFormat.tokens(n)).font(.caption.monospacedDigit()).frame(maxWidth: .infinity, alignment: .trailing)
+            .help(
+                n.formatted(.number.locale(locale)))
     }
 }

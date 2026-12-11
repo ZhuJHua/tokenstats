@@ -9,6 +9,7 @@ enum SectionPage: String, CaseIterable {
     case sessions = "Sessions & Projects"
     case blocks = "Billing Blocks"
     case settings = "Settings"
+    func title(locale: Locale) -> String { L10n.string(rawValue, locale: locale) }
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"
@@ -52,6 +53,23 @@ struct Preferences: Codable, Equatable {
     var executable: ExecutableChoice = .auto, path = "", interval = 60, offline = true, cost: CostMode = .auto
     var limit = 0, menuLabel: MenuLabel = .both, showMenu = true, hideDock = false,
         appearance: Appearance = .system, budget = 30.0
+    var language: AppLanguage = .system
+    init() {}
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        language = try values.decodeIfPresent(AppLanguage.self, forKey: .language) ?? language
+        executable = try values.decodeIfPresent(ExecutableChoice.self, forKey: .executable) ?? executable
+        path = try values.decodeIfPresent(String.self, forKey: .path) ?? path
+        interval = try values.decodeIfPresent(Int.self, forKey: .interval) ?? interval
+        offline = try values.decodeIfPresent(Bool.self, forKey: .offline) ?? offline
+        cost = try values.decodeIfPresent(CostMode.self, forKey: .cost) ?? cost
+        limit = try values.decodeIfPresent(Int.self, forKey: .limit) ?? limit
+        menuLabel = try values.decodeIfPresent(MenuLabel.self, forKey: .menuLabel) ?? menuLabel
+        showMenu = try values.decodeIfPresent(Bool.self, forKey: .showMenu) ?? showMenu
+        hideDock = try values.decodeIfPresent(Bool.self, forKey: .hideDock) ?? hideDock
+        appearance = try values.decodeIfPresent(Appearance.self, forKey: .appearance) ?? appearance
+        budget = try values.decodeIfPresent(Double.self, forKey: .budget) ?? budget
+    }
     var mode: CCUsageExecutableMode {
         switch executable {
         case .auto: .autoDetect
@@ -102,6 +120,27 @@ struct Preferences: Codable, Equatable {
         didSet { project() }
     }
     private(set) var records: [RecordRow] = []
+    var effectiveLocale: Locale { prefs.language.effectiveLocale }
+    var presetRange: TimeRange? {
+        get { if case .custom = filter.timeRange { nil } else { filter.timeRange } }
+        set { if let newValue { filter.timeRange = newValue } }
+    }
+    var sessionSearchText: String {
+        get { filter.sessionSearch ?? "" }
+        set { filter.sessionSearch = newValue.isEmpty ? nil : newValue }
+    }
+    var selectedModelID: String? {
+        get { if case .model(let model) = inspection { model.name } else { nil } }
+        set { inspection = snapshot?.models.first { $0.name == newValue }.map(Inspection.model) }
+    }
+    var selectedRecordID: RecordRow.ID? {
+        get { if case .record(let row) = inspection { row.id } else { nil } }
+        set { inspection = records.first { $0.id == newValue }.map(Inspection.record) }
+    }
+    var isInspectorPresented: Bool {
+        get { inspection != nil }
+        set { if !newValue { inspection = nil } }
+    }
     var searchFocus = 0
     var inspection: Inspection?
     var banner: String?
@@ -233,8 +272,8 @@ struct Preferences: Codable, Equatable {
             case .missing:
                 banner = "ccusage CLI not found"
                 return
-            case .error(_, let diagnostic):
-                banner = diagnostic
+            case .error:
+                banner = "Connection failed"
                 return
             case .ready: break
             }
@@ -245,15 +284,23 @@ struct Preferences: Codable, Equatable {
                 let payload = incoming.retainingFailedReports(from: raw)
                 raw = payload
                 lastUpdated = payload.fetchedAt
-                banner = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")
+                banner = payload.warnings.isEmpty ? nil : "Some reports could not be refreshed"
                 project()
                 if manualToast { notify("Usage refreshed via ccusage") }
                 do { try await cache.write(payload, generation: generation) } catch {
-                    if generation == refreshGeneration { banner = error.localizedDescription }
+                    if generation == refreshGeneration { banner = "Could not save the usage cache" }
                 }
             case .failure(let error):
                 if error as? CCUsageError == .notInstalled { cli = .missing }
-                banner = String(describing: error)
+                switch error as? CCUsageError {
+                case .notInstalled: banner = "ccusage CLI not found"
+                case .timeout: banner = "ccusage timed out"
+                case .outputLimitExceeded: banner = "The ccusage report exceeded the output limit"
+                case .invalidJSON: banner = "ccusage returned an unreadable report"
+                case .launchFailed: banner = "Could not start ccusage"
+                case .cancelled: break
+                default: banner = "Could not read usage from ccusage"
+                }
             }
         }
     }
@@ -316,7 +363,7 @@ struct Preferences: Codable, Equatable {
     }
     var menuText: String {
         let block = percent(popSnapshot?.activeBlock?.currentPercentOfLimit)
-        let cost = money(popSnapshot?.popover.today.cost)
+        let cost = effectiveLocale.money(popSnapshot?.popover.today.cost)
         switch prefs.menuLabel {
         case .icon: return ""
         case .block: return block
@@ -326,14 +373,13 @@ struct Preferences: Codable, Equatable {
                 ? cost : [cost, block == "—" ? nil : block].compactMap { $0 }.joined(separator: " · ")
         }
     }
-    var engine: String {
+    func engine(locale: Locale) -> String {
         switch cli {
         case .ready(let cmd, let v): "\(cmd.isPackageRunner ? cmd.displayName : "ccusage") v\(v)"
-        case .missing: "Not installed"
-        case .error: "Connection failed"
-        case nil: raw?.cliVersion ?? "Detecting ccusage…"
+        case .missing: locale.text("Not installed")
+        case .error: locale.text("Connection failed")
+        case nil: raw?.cliVersion ?? locale.text("Detecting ccusage…")
         }
     }
 }
-func money(_ value: Double?) -> String { value.map(TDFormat.currency) ?? "—" }
 func percent(_ value: Double?) -> String { value.map { "\(Int($0.rounded()))%" } ?? "—" }

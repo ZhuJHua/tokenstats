@@ -3,6 +3,7 @@ import SwiftUI
 import TokenDeckCore
 
 struct SettingsView: View {
+    @Environment(\.locale) private var locale
     @Bindable var store: AppStore
     @State private var login = SMAppService.mainApp.status
     @State private var loginBusy = false
@@ -11,18 +12,32 @@ struct SettingsView: View {
     @State private var path = ""
     private var validLimit: Int? { limit.isEmpty ? 0 : Int(limit).flatMap { $0 >= 0 ? $0 : nil } }
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 0) {
-                Heading("Data source", "ccusage CLI")
+        Form {
+            Section(locale.text("General")) {
+                Picker(locale.text("Language"), selection: $store.prefs.language) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.title(locale: locale)).tag(language)
+                    }
+                }
+                Picker(locale.text("Appearance"), selection: $store.prefs.appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
+                }.pickerStyle(.segmented)
+            }
+            Section(locale.text("Data source")) {
+                if let message = store.toast ?? store.banner {
+                    Text(locale.text(message)).font(.caption).foregroundStyle(.secondary)
+                }
                 row("Executable mode", "Auto-detect searches local installations and package runners.") {
-                    choice($store.prefs.executable)
+                    choice($store.prefs.executable, title: "Executable mode")
                 }
                 if store.prefs.executable == .custom {
                     row("Custom executable path", "Select the ccusage executable.") {
-                        TextField("/path/to/ccusage", text: $path).numeric().frame(maxWidth: 200).onSubmit {
+                        TextField("/path/to/ccusage", text: $path).font(.caption.monospacedDigit()).frame(
+                            maxWidth: 200
+                        ).onSubmit {
                             store.prefs.path = path
                         }
-                        Button("Browse…") {
+                        Button(locale.text("Browse…")) {
                             let panel = NSOpenPanel()
                             panel.canChooseDirectories = false
                             panel.allowsMultipleSelection = false
@@ -34,8 +49,8 @@ struct SettingsView: View {
                     }
                 }
                 row("CLI status & version", resolvedPath) {
-                    Tag(store.engine)
-                    Button("Test Connection") {
+                    Tag(store.engine(locale: locale))
+                    Button(locale.text("Test Connection")) {
                         if store.prefs.executable == .custom { store.prefs.path = path }
                         store.retry()
                     }
@@ -43,63 +58,65 @@ struct SettingsView: View {
                 row("Refresh interval", "Refresh automatically while your Mac is awake.") {
                     Segments(
                         options: [(30, "30s"), (60, "1m"), (300, "5m"), (0, "Manual")],
-                        selection: $store.prefs.interval)
+                        selection: $store.prefs.interval, title: "Refresh interval")
                 }
-            }.card()
-            VStack(alignment: .leading, spacing: 0) {
-                Heading("CLI options & limits")
+            }
+            Section(locale.text("CLI options & limits")) {
                 row("Offline mode (--offline)", "Use the CLI’s bundled pricing snapshot.") {
-                    Toggle("", isOn: $store.prefs.offline).labelsHidden()
+                    Toggle(locale.text("Offline mode (--offline)"), isOn: $store.prefs.offline).labelsHidden()
                 }
                 row("Default cost mode (--mode)", "Choose how ccusage reports spend.") {
-                    Picker("Cost", selection: $store.prefs.cost) {
-                        ForEach(CostMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    Picker(locale.text("Cost"), selection: $store.prefs.cost) {
+                        ForEach(CostMode.allCases, id: \.self) { Text(locale.text($0.label)).tag($0) }
                     }.labelsHidden().fixedSize()
                 }
                 row("5h block token limit", "Leave blank or enter 0 for the historical maximum.") {
                     VStack(alignment: .trailing) {
-                        TextField("Historical max", text: $limit).numeric().frame(width: 128).onChange(
-                            of: limit
-                        ) { if let validLimit { store.prefs.limit = validLimit } }
+                        TextField(locale.text("Historical max"), text: $limit).font(.caption.monospacedDigit())
+                            .frame(width: 128).onChange(
+                                of: limit
+                            ) { if let validLimit { store.prefs.limit = validLimit } }
                         if validLimit == nil {
-                            Text("Enter a positive integer or 0.").foregroundStyle(TDColor.statusExceeds)
-                                .font(.caption)
+                            Text(locale.text("Enter a positive integer or 0.")).foregroundStyle(
+                                TDColor.statusExceeds
+                            )
+                            .font(.caption)
                         }
                     }
                 }
                 row("Daily budget", "USD threshold for the cost trend chart.") {
-                    TextField("USD", value: $store.prefs.budget, format: .number).numeric().frame(width: 95)
+                    TextField("USD", value: $store.prefs.budget, format: .number).font(.caption.monospacedDigit())
+                        .frame(width: 95)
                 }
-            }.card()
-            VStack(alignment: .leading, spacing: 0) {
-                Heading("Menu bar & system")
+            }
+            Section(locale.text("Menu bar & system")) {
                 row("Menu bar label", "") {
                     TokenDeckMark().frame(width: 18, height: 18)
-                    Text(store.menuText).numeric()
-                    choice($store.prefs.menuLabel)
+                    Text(store.menuText).font(.caption.monospacedDigit())
+                    choice($store.prefs.menuLabel, title: "Menu bar label")
                 }
-                row("Show menu bar item", "") { Toggle("", isOn: $store.prefs.showMenu).labelsHidden() }
+                row("Show menu bar item", "") {
+                    Toggle(locale.text("Show menu bar item"), isOn: $store.prefs.showMenu).labelsHidden()
+                }
                 row("Menu Bar Only / Hide Dock Icon", "Requires the menu bar item.") {
-                    Toggle("", isOn: $store.prefs.hideDock).labelsHidden().disabled(!store.prefs.showMenu)
+                    Toggle(locale.text("Menu Bar Only / Hide Dock Icon"), isOn: $store.prefs.hideDock)
+                        .labelsHidden().disabled(!store.prefs.showMenu)
                 }
                 row("Launch at login", loginMessage) {
                     if login == .requiresApproval {
-                        Button("Approve in System Settings") { SMAppService.openSystemSettingsLoginItems() }
+                        Button(locale.text("Approve in System Settings")) {
+                            SMAppService.openSystemSettingsLoginItems()
+                        }
                     }
                     Toggle(
-                        "",
+                        locale.text("Launch at login"),
                         isOn: Binding(
                             get: { login == .enabled || login == .requiresApproval }, set: toggleLogin)
                     ).labelsHidden().disabled(loginBusy || login == .notFound)
                 }
                 row("Global shortcut", "Reserved shortcut (display only)") { Tag("⌥⌘T") }
-                row("Appearance", "") {
-                    Segments(
-                        options: Appearance.allCases.map { ($0, $0.rawValue) },
-                        selection: $store.prefs.appearance)
-                }
-            }.card()
-        }.toggleStyle(.switch).controlSize(.small).onAppear {
+            }
+        }.formStyle(.grouped).toggleStyle(.switch).controlSize(.small).onAppear {
             path = store.prefs.path
             limit = store.prefs.limit == 0 ? "" : String(store.prefs.limit)
             login = SMAppService.mainApp.status
@@ -109,7 +126,7 @@ struct SettingsView: View {
     }
     private var resolvedPath: String {
         if case .ready(let command, _) = store.cli { return command.executableURL.path }
-        return store.banner ?? "Detecting executable"
+        return locale.text(store.banner ?? "Detecting executable")
     }
     private var loginMessage: String {
         if let loginError { return loginError }
@@ -136,31 +153,26 @@ struct SettingsView: View {
                     try await SMAppService.mainApp.unregister()
                 }
                 loginError = nil
-            } catch { loginError = error.localizedDescription }
+            } catch { loginError = "Could not update login settings" }
         }
     }
-    private func choice<T: CaseIterable & Hashable & RawRepresentable>(_ binding: Binding<T>) -> some View
+    private func choice<T: CaseIterable & Hashable & RawRepresentable>(_ binding: Binding<T>, title: String)
+        -> some View
     where T.RawValue == String {
-        Picker("Selection", selection: binding) {
-            ForEach(Array(T.allCases), id: \.self) { Text($0.rawValue).tag($0) }
+        Picker(locale.text(title), selection: binding) {
+            ForEach(Array(T.allCases), id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
         }.labelsHidden().fixedSize()
     }
     private func row<Control: View>(_ title: String, _ subtitle: String, @ViewBuilder control: () -> Control)
         -> some View
     {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .medium))
-                    if !subtitle.isEmpty {
-                        Text(subtitle).font(.caption).foregroundStyle(TDColor.secondaryText).textSelection(
-                            .enabled)
-                    }
-                }
-                Spacer(minLength: 8)
-                control()
-            }.padding(.vertical, 13)
-            Divider()
+        LabeledContent {
+            HStack { control() }
+        } label: {
+            Text(locale.text(title))
+            if !subtitle.isEmpty {
+                Text(locale.text(subtitle)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
         }
     }
 }

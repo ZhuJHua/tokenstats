@@ -13,17 +13,15 @@ enum TDColor {
                     blue: CGFloat(n & 255) / 255, alpha: night ? da : la)
             })
     }
-    static let windowBackground = pair(0x161618, 0xF5F5F7),
-        sidebarBackground = pair(0x1C1C20, 0xECECF0, 0.80, 0.82)
-    static let toolbarBackground = pair(0x18181B, 0xF8F8FA), cardSurface = pair(0x1E1E22, 0xFFFFFF)
-    static let controlSurface = pair(0x27272C, 0xEFEFF3), activeSurface = pair(0x2E3035, 0xDDDFE3)
-    static let popoverSurface = pair(0x1E1F23, 0xF8F8FA, 0.96, 0.98),
-        activeBlockInset = pair(0x171C1B, 0xEEF3F2)
-    static let hairlineBorder = pair(0xFFFFFF, 0, 0.08, 0.08), elevatedBorder = pair(0xFFFFFF, 0, 0.11, 0.11)
-    static let innerHighlight = pair(0xFFFFFF, 0xFFFFFF, 0.04, 0.50),
-        shadowPrimary = pair(0, 0x293443, 0.33, 0.11)
-    static let primaryText = pair(0xF5F5F7, 0x1D1D1F), secondaryText = pair(0x98989F, 0x6E6E73),
-        tertiaryText = pair(0x636369, 0x8E8E93)
+    static let windowBackground = Color(nsColor: .windowBackgroundColor)
+    static let cardSurface = Color(nsColor: .controlBackgroundColor)
+    static let popoverSurface = Color(nsColor: .windowBackgroundColor)
+    static let controlSurface = Color(nsColor: .quaternarySystemFill)
+    static let activeBlockInset = controlSurface
+    static let hairlineBorder = Color(nsColor: .separatorColor).opacity(0.6)
+    static let elevatedBorder = hairlineBorder
+    static let primaryText = Color.primary, secondaryText = Color.secondary
+    static let tertiaryText = Color(nsColor: .tertiaryLabelColor)
     static let brandAccent = pair(0x7FE7BA, 0x12724E), accentSoftFill = pair(0x34D399, 0x10B981, 0.1, 0.1)
     static let tokenInput = pair(0x3B82F6, 0x007AFF), tokenOutput = pair(0xE87954, 0xD95D39),
         tokenCacheRead = pair(0x34D399, 0x10B981)
@@ -31,24 +29,23 @@ enum TDColor {
         statusExceeds = pair(0xEF4444, 0xDC2626)
     static let warningSoftFill = pair(0xF59E0B, 0xD97706, 0.1, 0.12),
         dangerSoftFill = pair(0xEF4444, 0xDC2626, 0.1, 0.1)
-    static let palette = [
-        tokenInput, tokenCacheRead, modelCodex, tokenCacheWrite, tokenOutput, pair(0x06B6D4, 0x06B6D4),
+    static let modelPalette: [Color] = [
+        .blue, .green, .orange, .purple, .pink, .teal, pair(0xFACC15, 0xAC7900), .indigo,
     ]
-    static func series(_ name: String) -> Color {
-        let id = name.lowercased()
-        if id.contains("opus") || id == "claude" { return tokenInput }
-        if id.contains("sonnet") || id == "codex" { return tokenCacheRead }
-        if id.contains("gpt") || id.contains("codex") { return modelCodex }
-        if id.contains("haiku") { return tokenCacheWrite }
-        return palette[id.utf8.reduce(0) { ($0 * 31 + Int($1)) % 997 } % palette.count]
+    static func modelColor(for model: ModelSummary) -> Color {
+        model.name == "Other" ? tertiaryText : modelPalette[model.colorIndex % modelPalette.count]
     }
-}
-enum TDTypography {
-    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .monospaced).monospacedDigit()
+    static func agentColor(_ id: String) -> Color {
+        switch id.lowercased() {
+        case "claude": .orange
+        case "codex": .green
+        case "antigravity": .purple
+        case "gemini": .blue
+        case "opencode": .pink
+        case "copilot": .teal
+        default: .indigo
+        }
     }
-    static let title = Font.system(size: 26, weight: .semibold),
-        card = Font.system(size: 15, weight: .semibold)
 }
 enum TDRadius { static let card: CGFloat = 10, control: CGFloat = 5, row: CGFloat = 6, tooltip: CGFloat = 7 }
 enum TDSpacing { static let content: CGFloat = 18, card: CGFloat = 15, gap: CGFloat = 12 }

@@ -7,8 +7,9 @@ private struct SeriesValue: Identifiable {
     var id: String { series }
 }
 struct TokenStackedChart: View {
+    @Environment(\.locale) private var locale
     let buckets: [UsageBucket], costVisible: Bool
-    var byAgent = false, mini = false, height: CGFloat = 163, title = "Token usage"
+    var byAgent = false, mini = false, monthly = false, height: CGFloat = 163, title = "Token usage"
     @State private var useCost = false
     @State private var hidden: Set<String> = []
     @State private var selected: String?
@@ -20,7 +21,7 @@ struct TokenStackedChart: View {
                     return nil
                 }
                 return SeriesValue(
-                    series: DashboardProjector.agentName(id), amount: amount, color: TDColor.series(id))
+                    series: DashboardProjector.agentName(id), amount: amount, color: TDColor.agentColor(id))
             }
         }
         if dollars {
@@ -34,8 +35,9 @@ struct TokenStackedChart: View {
         return buckets.flatMap(slices).filter { seen.insert($0.series).inserted }
     }
     private var ticks: [String] {
-        let stride = max(1, Int(ceil(Double(buckets.count) / 8)))
-        return buckets.enumerated().compactMap { $0.offset % stride == 0 ? $0.element.period : nil }
+        let count = min(buckets.count, mini ? 7 : 6)
+        guard count > 1 else { return buckets.map(\.period) }
+        return (0..<count).map { buckets[$0 * (buckets.count - 1) / (count - 1)].period }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -48,7 +50,8 @@ struct TokenStackedChart: View {
                             : dollars ? "Reported spend by period" : "Token volume by type")
                     Spacer()
                     if costVisible {
-                        Segments(options: [(false, "Tokens"), (true, "Cost")], selection: $useCost)
+                        Segments(
+                            options: [(false, "Tokens"), (true, "Cost")], selection: $useCost, title: "Usage")
                     } else {
                         Tag("Tokens")
                     }
@@ -61,7 +64,7 @@ struct TokenStackedChart: View {
                             } label: {
                                 HStack(spacing: 3) {
                                     Circle().fill(item.color).frame(width: 6, height: 6)
-                                    Text(item.series).font(.caption2)
+                                    Text(locale.text(item.series)).font(.caption)
                                 }
                             }.buttonStyle(.plain).opacity(hidden.contains(item.id) ? 0.4 : 1)
                         }
@@ -74,34 +77,53 @@ struct TokenStackedChart: View {
                 Chart {
                     ForEach(buckets, id: \.date) { bucket in
                         ForEach(slices(bucket).filter { !hidden.contains($0.id) }) { item in
-                            BarMark(x: .value("Period", bucket.period), y: .value("Amount", item.amount))
-                                .foregroundStyle(by: .value("Series", item.series)).cornerRadius(1.5)
+                            BarMark(
+                                x: .value(locale.text("Period"), bucket.period),
+                                y: .value(locale.text("Amount"), item.amount)
+                            )
+                            .accessibilityLabel(
+                                TDFormat.fullDate(bucket.date, locale: locale) + ", " + locale.text(item.series)
+                            )
+                            .foregroundStyle(by: .value(locale.text("Series"), locale.text(item.series)))
                         }
                     }
                     if let selected, let b = buckets.first(where: { $0.period == selected }) {
-                        RuleMark(x: .value("Period", selected)).foregroundStyle(TDColor.secondaryText)
+                        RuleMark(x: .value(locale.text("Period"), selected)).foregroundStyle(TDColor.secondaryText)
                             .lineStyle(.init(dash: [2, 3])).annotation(
                                 position: .overlay,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
                             ) {
                                 VStack(alignment: .leading) {
-                                    Text(b.date.formatted(date: .abbreviated, time: .omitted))
+                                    Text(TDFormat.fullDate(b.date, locale: locale))
                                     ForEach(slices(b)) { s in
                                         Text(
-                                            "\(s.series)  \(dollars ? money(s.amount) : Int(s.amount).formatted())"
+                                            "\(locale.text(s.series))  \(dollars ? locale.money(s.amount) : Int(s.amount).formatted(.number.locale(locale)))"
                                         )
                                     }
-                                    if mini && costVisible { Text(money(b.usage.cost)) }
-                                }.numeric(10).padding(6).background(
+                                    if mini && costVisible { Text(locale.money(b.usage.cost)) }
+                                }.font(.caption.monospacedDigit()).padding(6).background(
                                     .regularMaterial, in: RoundedRectangle(cornerRadius: 7)
                                 ).allowsHitTesting(false)
                             }
                     }
-                }.chartForegroundStyleScale(domain: legend.map(\.series), range: legend.map(\.color))
-                    .chartLegend(.hidden).chartXSelection(value: $selected).chartHoverX($selected).chartXAxis
-                {
+                }.chartForegroundStyleScale(
+                    domain: legend.map { locale.text($0.series) }, range: legend.map(\.color)
+                )
+                .chartLegend(.hidden).chartXSelection(value: $selected).chartHoverX($selected).chartXAxis {
                     AxisMarks(values: ticks) { v in
-                        AxisValueLabel { Text(v.as(String.self) ?? "").numeric(mini ? 8 : 9) }
+                        AxisValueLabel {
+                            if let period = v.as(String.self),
+                                let b = buckets.first(where: { $0.period == period })
+                            {
+                                Text(
+                                    mini
+                                        ? TDFormat.shortWeekday(b.date, locale: locale)
+                                        : monthly
+                                            ? TDFormat.monthYear(b.date, locale: locale)
+                                            : TDFormat.shortDate(b.date, locale: locale)
+                                ).font(.caption)
+                            }
+                        }
                     }
                 }.chartYAxis {
                     if !mini {
@@ -109,13 +131,17 @@ struct TokenStackedChart: View {
                             AxisGridLine(stroke: .init(dash: [2, 4])).foregroundStyle(TDColor.elevatedBorder)
                             AxisValueLabel {
                                 if let n = v.as(Double.self) {
-                                    Text(dollars ? money(n) : TDFormat.tokens(Int(n))).numeric(9)
+                                    Text(
+                                        dollars
+                                            ? TDFormat.axisCurrency(n, locale: locale) : TDFormat.tokens(Int(n))
+                                    ).font(.caption.monospacedDigit())
                                 }
                             }
                         }
                     }
-                }.frame(height: height).accessibilityLabel("\(title), \(buckets.count) periods").onExitCommand
-                { selected = nil }
+                }.frame(minHeight: height, maxHeight: mini ? height : .infinity).accessibilityLabel(
+                    locale.format("%@, %d periods", locale.text(title), buckets.count)
+                ).onExitCommand { selected = nil }
             }
         }
     }

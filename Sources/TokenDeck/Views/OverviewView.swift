@@ -3,85 +3,95 @@ import SwiftUI
 import TokenDeckCore
 
 struct OverviewView: View {
+    @Environment(\.locale) private var locale
     let s: DashboardSnapshot, store: AppStore
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 9) {
-                KPICardView(
-                    title: "Total Cost", symbol: "dollarsign.circle",
-                    value: s.costVisible ? money(s.totals.cost) : "Hidden",
-                    footer: s.costVisible
-                        ? s.costDeltaPercent.map { "\(TDFormat.percent($0)) vs previous period" }
-                            ?? "No prior comparison" : "Spend hidden"
-                ) {
-                    if s.costVisible {
-                        Chart(Array(s.costSparkline.enumerated()), id: \.offset) { i, c in
-                            LineMark(x: .value("Period", i), y: .value("Cost", c)).foregroundStyle(
-                                TDColor.tokenCacheRead
-                            ).lineStyle(.init(lineWidth: 1.7))
-                        }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 20).accessibilityHidden(true)
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                GridRow {
+                    KPICardView(
+                        title: "Total Cost", symbol: "dollarsign.circle",
+                        value: s.costVisible ? locale.money(s.totals.cost) : "Hidden",
+                        footer: s.costVisible
+                            ? s.costDeltaPercent.map {
+                                locale.format("%@ vs previous period", TDFormat.percent($0))
+                            }
+                                ?? "No prior comparison" : "Spend hidden"
+                    ) {
+                        if s.costVisible {
+                            Chart(Array(s.costSparkline.enumerated()), id: \.offset) { i, c in
+                                LineMark(x: .value(locale.text("Period"), i), y: .value(locale.text("Cost"), c))
+                                    .foregroundStyle(
+                                        TDColor.tokenCacheRead
+                                    ).lineStyle(.init(lineWidth: 1.7))
+                            }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 20).accessibilityHidden(true)
+                        }
                     }
-                }
-                KPICardView(
-                    title: "Total Tokens", symbol: "cube", value: TDFormat.tokens(s.totals.totalTokens),
-                    footer: "Across \(s.activeAgentCount) active agents"
-                ) {
-                    GeometryReader { g in
-                        HStack(spacing: 2) {
-                            ForEach(s.totals.split, id: \.0) { _, n, c in
-                                Rectangle().fill(c).frame(
-                                    width: max(0, g.size.width - 6) * Double(n)
-                                        / Double(max(1, s.totals.split.reduce(0) { $0 + $1.1 })))
+                    KPICardView(
+                        title: "Total Tokens", symbol: "cube", value: TDFormat.tokens(s.totals.totalTokens),
+                        footer: locale.format("Across %d active agents", s.activeAgentCount)
+                    ) {
+                        GeometryReader { g in
+                            HStack(spacing: 2) {
+                                ForEach(s.totals.split, id: \.0) { _, n, c in
+                                    Rectangle().fill(c).frame(
+                                        width: max(0, g.size.width - 6) * Double(n)
+                                            / Double(max(1, s.totals.split.reduce(0) { $0 + $1.1 })))
+                                }
+                            }
+                        }.frame(height: 5).help(
+                            s.totals.split.map {
+                                "\(locale.text($0.0)): \($0.1.formatted(.number.locale(locale)))"
+                            }.joined(separator: "\n"))
+                    }
+                    KPICardView(
+                        title: "Cache Efficiency", symbol: "bolt.fill",
+                        value: TDFormat.percent(s.totals.cacheHitPercent), footer: "Cache request hit rate"
+                    ) {
+                        Tag(
+                            s.estimatedCacheSavings.map { locale.format("Estimated savings %@", locale.money($0)) }
+                                ?? "Cache hit rate",
+                            TDColor.brandAccent, TDColor.accentSoftFill)
+                    }
+                    Button {
+                        store.page = .blocks
+                    } label: {
+                        KPICardView(
+                            title: "Active 5h Block", symbol: "clock",
+                            value: percent(s.activeBlock?.currentPercentOfLimit),
+                            footer: s.activeBlock.map {
+                                locale.format(
+                                    "%@ left", TDFormat.duration(minutes: $0.remainingMinutes, locale: locale))
+                            } ?? "No active block"
+                        ) {
+                            if let b = s.activeBlock {
+                                StatusPill(block: b)
+                                Rail(fraction: (b.currentPercentOfLimit ?? 0) / 100, color: b.color)
                             }
                         }
-                    }.frame(height: 5).help(
-                        s.totals.split.map { "\($0.0): \($0.1.formatted())" }.joined(separator: "\n"))
+                    }.buttonStyle(TactileButtonStyle())
                 }
-                KPICardView(
-                    title: "Cache Efficiency", symbol: "bolt.fill",
-                    value: TDFormat.percent(s.totals.cacheHitPercent), footer: "Cache request hit rate"
-                ) {
-                    Tag(
-                        s.estimatedCacheSavings.map { "~\(money($0)) est. saved" } ?? "Cache hit rate",
-                        TDColor.brandAccent, TDColor.accentSoftFill)
-                }
-                Button {
-                    store.page = .blocks
-                } label: {
-                    KPICardView(
-                        title: "Active 5h Block", symbol: "clock",
-                        value: percent(s.activeBlock?.currentPercentOfLimit),
-                        footer: s.activeBlock.map {
-                            "\(TDFormat.duration(minutes: $0.remainingMinutes)) left ↗\n\(burn($0, s.costVisible))"
-                        } ?? "No active block"
-                    ) {
-                        if let b = s.activeBlock {
-                            StatusPill(block: b)
-                            Rail(fraction: (b.currentPercentOfLimit ?? 0) / 100, color: b.color)
-                        }
-                    }
-                }.buttonStyle(TactileButtonStyle())
             }
-            ChartPair(fraction: 1.55 / 2.55) {
-                TokenStackedChart(buckets: s.overviewBuckets, costVisible: s.costVisible).card()
+            ChartPair(fraction: 0.58) {
+                TokenStackedChart(buckets: s.overviewBuckets, costVisible: s.costVisible).dashboardCard()
                 ModelDonutChart(snapshot: s) { store.inspection = .model($0) }
             }
-            ChartPair(fraction: 1.22 / 2.22) {
+            ChartPair(fraction: 0.55) {
                 CostTrendChart(snapshot: s)
                 CalendarHeatmapView(heatmap: s.heatmap, showBlocks: store.filter.timeRange == .today)
             }
             HStack {
-                Label("Powered by \(store.engine)", systemImage: "terminal")
+                Label(locale.format("Powered by %@", store.engine(locale: locale)), systemImage: "terminal")
                 Spacer()
-                Text("\(s.sessions.count) session records").numeric(10)
-            }.font(.caption).foregroundStyle(TDColor.secondaryText)
+                Text(locale.format("%d session records", s.sessions.count)).font(.caption.monospacedDigit())
+            }.font(.caption).foregroundStyle(.secondary)
         }
     }
 }
-func burn(_ b: BlockSummary, _ costs: Bool) -> String {
+func burn(_ b: BlockSummary, _ costs: Bool, locale: Locale) -> String {
     [
-        costs ? b.costPerHour.map { money($0) + "/hr" } : nil,
-        b.tokensPerMinute.map { TDFormat.tokens(Int($0)) + " tok/min" },
+        costs ? b.costPerHour.map { locale.format("%@/hr", locale.money($0)) } : nil,
+        b.tokensPerMinute.map { locale.format("%@ tok/min", TDFormat.tokens(Int($0))) },
     ].compactMap { $0 }.joined(separator: " · ")
 }
 
@@ -100,7 +110,9 @@ private struct ChartPair: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX
         for (view, size) in zip(subviews, proposals(bounds.width)) {
-            view.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: size)
+            view.place(
+                at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                proposal: ProposedViewSize(width: size.width, height: bounds.height))
             x += (size.width ?? 0) + TDSpacing.gap
         }
     }

@@ -32,6 +32,13 @@ cp "$bin/TokenDeck" "$app/Contents/MacOS/TokenDeck"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp LICENSE "$app/Contents/Resources/LICENSE"
+for language in en zh-Hans; do
+    cp -R "Sources/TokenDeckCore/Resources/$language.lproj" "$app/Contents/Resources/"
+    plutil -lint "$app/Contents/Resources/$language.lproj/Localizable.strings"
+done
+if [[ -d "$bin/TokenDeck_TokenDeckCore.bundle" ]]; then
+    cp -R "$bin/TokenDeck_TokenDeckCore.bundle" "$app/Contents/Resources/"
+fi
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"

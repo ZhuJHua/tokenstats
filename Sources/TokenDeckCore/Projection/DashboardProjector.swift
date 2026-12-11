@@ -121,7 +121,7 @@ public enum DashboardProjector {
                     }
                     let agents = ids.count == 1 ? agentName(ids.first!) : "\(ids.count) agents"
                     return UsageBucket(date: start, period: label.string(from: start), usage: usage, byAgent: byAgent,
-                                       agentLabel: agents, models: models.sorted(), provenance: provenance)
+                                       agentLabel: agents, models: models.sorted(), provenance: provenance, agentCount: ids.count)
                 }.sorted { $0.date < $1.date }
             }
             let rows = unit == .weekly ? payload.unified.weekly : payload.unified.monthly
@@ -155,7 +155,7 @@ public enum DashboardProjector {
             let item = daily[day]
             let weekday = calendar.shortWeekdaySymbols[calendar.component(.weekday, from: day) - 1]
             return UsageBucket(date: day, period: weekday, usage: item?.usage ?? .init(), byAgent: item?.byAgent ?? [:],
-                               agentLabel: item?.agentLabel ?? "", models: item?.models ?? [], provenance: item?.provenance ?? .calculated)
+                               agentLabel: item?.agentLabel ?? "", models: item?.models ?? [], provenance: item?.provenance ?? .calculated, agentCount: item?.agentCount ?? 0)
         }
         let agents = agentTokens.map { AgentSummary(id: $0.key, displayName: agentName($0.key), tokens: $0.value) }
             .sorted { $0.tokens == $1.tokens ? $0.id < $1.id : $0.tokens > $1.tokens }
@@ -193,6 +193,6 @@ public enum DashboardProjector {
         let ids = agent.map { [$0] } ?? (byAgent.isEmpty ? row.metadata?.agents ?? [] : Array(byAgent.keys))
         return .init(date: date, period: row.period, usage: fields.amount(showCost: showCost), byAgent: byAgent,
                      agentLabel: ids.count == 1 ? agentName(ids[0]) : "\(ids.count) agents", models: fields.modelsUsed,
-                     provenance: fields.modelBreakdowns.map(\.provenance).max { $0.rawValue < $1.rawValue } ?? .calculated)
+                     provenance: fields.modelBreakdowns.map(\.provenance).max { $0.rawValue < $1.rawValue } ?? .calculated, agentCount: ids.count)
     }
 }

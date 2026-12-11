@@ -3,173 +3,152 @@ import TokenDeckCore
 
 struct MainWindowView: View {
     @Bindable var store: AppStore
-    @Environment(\.accessibilityReduceMotion) var reduced
+    @Environment(\.locale) private var locale
     @State private var custom = false
-    private let ranges: [(TimeRange?, String)] = [
+    private let ranges: [(TimeRange, String)] = [
         (.today, "Today"), (.last7d, "7D"), (.last30d, "30D"), (.thisMonth, "Month"), (.allTime, "All"),
-        (nil, "Custom"),
     ]
     var body: some View {
         NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 178, ideal: 212, max: 240)
+            sidebar.navigationSplitViewColumnWidth(min: 178, ideal: 210, max: 240)
         } detail: {
-            ZStack(alignment: .trailing) {
-                VStack(alignment: .leading, spacing: 12) {
-                    header
-                    if let banner = store.banner {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle")
-                            Text(banner).font(.caption).lineLimit(3).help(banner)
-                            Spacer()
-                            Button("Dismiss") { store.banner = nil }
-                        }.padding(8).background(
-                            TDColor.warningSoftFill, in: RoundedRectangle(cornerRadius: 6))
+            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(TDColor.windowBackground)
+                .inspector(isPresented: $store.isInspectorPresented) {
+                    Group {
+                        if let item = store.inspection {
+                            InspectorView(item: item, costs: store.snapshot?.costVisible == true) {
+                                store.inspection = nil
+                            }
+                        }
+                    }.inspectorColumnWidth(min: 300, ideal: 340, max: 400)
+                }
+                .overlay(alignment: .bottom) {
+                    if let toast = store.toast {
+                        Text(locale.text(toast)).padding(10).background(.regularMaterial, in: .capsule).padding()
                     }
-                    content
-                }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                if let item = store.inspection {
-                    InspectorView(
-                        item: item,
-                        costs: store.filter.costMode != .hide && store.snapshot?.costVisible == true
-                    ) { store.inspection = nil }.transition(
-                        reduced ? .identity : .offset(x: 12, y: 0).combined(with: .opacity))
-                }
-            }.animation(TDMotion.standard(reduced), value: store.inspection != nil).background(
-                TDColor.windowBackground
-            ).overlay(alignment: .bottom) {
-                if let text = store.toast {
-                    Text(text).font(.caption).padding(10).background(
-                        .regularMaterial, in: RoundedRectangle(cornerRadius: 7)
-                    ).padding()
-                }
-            }.toolbar { toolbar }.toolbarBackground(TDColor.toolbarBackground, for: .windowToolbar)
-        }.navigationTitle("").foregroundStyle(TDColor.primaryText).sheet(isPresented: $custom) {
+                }.toolbar { toolbar }
+        }.navigationTitle("").sheet(isPresented: $custom) {
             CustomRangeSheet(current: store.filter.timeRange) { store.filter.timeRange = $0 }
         }.frame(minWidth: 900, minHeight: 640)
     }
     @ViewBuilder private var content: some View {
         if store.page == .settings {
-            ScrollView { SettingsView(store: store) }
-        } else if store.snapshot == nil, store.cli == .missing {
-            CLIOnboardingView(store: store).frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let s = store.snapshot {
-            if store.page == .sessions {
-                SessionsView(s: s, store: store)
-            } else {
-                ScrollView {
-                    switch store.page {
-                    case .overview: OverviewView(s: s, store: store)
-                    case .models: ModelsView(s: s, store: store)
-                    case .trends: TrendsView(s: s, store: store)
-                    case .blocks: BillingBlocksView(s: s)
-                    default: EmptyView()
-                    }
-                }.id(store.page)
+            SettingsView(store: store)
+        } else if store.page == .sessions, let snapshot = store.snapshot {
+            VStack(alignment: .leading, spacing: 12) {
+                header.padding([.horizontal, .top], 20)
+                SessionsView(s: snapshot, store: store)
             }
-        } else if store.refreshing || store.banner == nil {
-            ProgressView("Reading local usage…").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            Button("Retry connection") { store.retry() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    if let s = store.snapshot {
+                        switch store.page {
+                        case .overview: OverviewView(s: s, store: store)
+                        case .models: ModelsView(s: s, store: store)
+                        case .trends: TrendsView(s: s, store: store)
+                        case .blocks: BillingBlocksView(s: s)
+                        default: EmptyView()
+                        }
+                    } else if store.cli == .missing {
+                        CLIOnboardingView(store: store)
+                    } else if store.refreshing || store.banner == nil {
+                        ProgressView(locale.text("Reading local usage…"))
+                    } else {
+                        ContentUnavailableView {
+                            Label(locale.text("Connection failed"), systemImage: "terminal")
+                        } actions: {
+                            Button(locale.text("Retry connection")) { store.retry() }
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.contentMargins(.all, 20, for: .scrollContent).id(store.page)
         }
     }
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(store.page.rawValue).font(TDTypography.title).tracking(-0.8)
-                if store.page == .settings {
-                    Text("Local preferences and system integration").font(.caption).foregroundStyle(
-                        .secondary)
-                } else {
-                    Label(
-                        (store.snapshot?.rangeLabel ?? "—") + " · "
-                            + (store.filter.agent.map(DashboardProjector.agentName) ?? "All agents"),
-                        systemImage: "calendar"
-                    ).numeric().foregroundStyle(.secondary)
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(store.page.title(locale: locale)).font(.title.bold())
+            if let s = store.snapshot {
+                Label(
+                    TDFormat.dateRange(s.range, locale: locale) + " · "
+                        + (store.filter.agent.map(DashboardProjector.agentName) ?? locale.text("All Agents")),
+                    systemImage: "calendar"
+                ).foregroundStyle(.secondary)
             }
-            Spacer()
-            if store.page != .settings { LivePill(store: store) }
+            if let banner = store.banner {
+                HStack {
+                    Label(locale.text(banner), systemImage: "exclamationmark.triangle")
+                    Spacer()
+                    Button(locale.text("Dismiss")) { store.banner = nil }
+                }.padding(8).background(TDColor.warningSoftFill, in: .rect(cornerRadius: 6))
+            }
         }
     }
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                TokenDeckMark().fill(TDColor.brandAccent).frame(width: 30, height: 30).shadow(
-                    color: TDColor.tokenCacheRead.opacity(0.08), radius: 4, y: 1)
-                Text("TokenDeck").font(.system(size: 20, weight: .semibold)).tracking(-0.7)
-            }.padding(.bottom, 21)
-            caps("Workspace")
-            ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { nav($0) }
-            Divider().padding(.vertical, 12)
-            caps("System")
-            nav(.settings)
-            Spacer()
+        List(selection: $store.page) {
+            Section(locale.text("sidebar.workspace")) {
+                ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { page in
+                    let label = Label(page.title(locale: locale), systemImage: page.symbol)
+                    if page == .blocks, let value = store.snapshot?.activeBlock?.currentPercentOfLimit {
+                        label.badge(Text(percent(value))).tag(page)
+                    } else {
+                        label.tag(page)
+                    }
+                }
+            }
+            Section(locale.text("sidebar.system")) {
+                Label(SectionPage.settings.title(locale: locale), systemImage: SectionPage.settings.symbol).tag(
+                    SectionPage.settings)
+            }
+        }.listStyle(.sidebar).safeAreaInset(edge: .top) {
+            Label {
+                Text("TokenDeck").font(.title2.bold())
+            } icon: {
+                TokenDeckMark().fill(TDColor.brandAccent).frame(width: 26, height: 26)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding()
+        }.safeAreaInset(edge: .bottom) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     LivePill(store: store)
                     Spacer()
                     Age(date: store.lastUpdated)
                 }
-                Label(store.engine, systemImage: "terminal")
+                Label(store.engine(locale: locale), systemImage: "terminal")
                 let agents = store.snapshot?.availableAgents ?? []
                 Label(
-                    agents.count > 2
-                        ? "\(agents.count) agents"
-                        : agents.isEmpty
-                            ? "No agents detected" : agents.map(\.displayName).joined(separator: " · "),
+                    L10n.agentSummary(count: agents.count, singleName: agents.first?.displayName, locale: locale),
                     systemImage: "cpu")
-            }.font(.caption).lineLimit(1).card(10)
-        }.padding(.horizontal, 12).padding(.top, 17).padding(.bottom, 12).background(
-            TDColor.sidebarBackground
-        ).background(.ultraThinMaterial)
-    }
-    private func caps(_ title: String) -> some View {
-        Text(title.uppercased()).font(.system(size: 9, weight: .semibold)).tracking(0.9).foregroundStyle(
-            TDColor.secondaryText
-        ).padding(.leading, 8)
-    }
-    private func nav(_ page: SectionPage) -> some View {
-        Button {
-            store.page = page
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: page.symbol).foregroundStyle(
-                    page == store.page ? TDColor.brandAccent : TDColor.secondaryText
-                ).frame(width: 15)
-                Text(page.rawValue).font(.system(size: 12, weight: page == store.page ? .medium : .regular))
-                Spacer(minLength: 0)
-                if page == .blocks, let block = store.snapshot?.activeBlock {
-                    Tag(percent(block.currentPercentOfLimit), block.color, block.color.opacity(0.1))
-                }
-            }.padding(.horizontal, 8).frame(minHeight: 34).background(
-                page == store.page ? TDColor.activeSurface : .clear, in: RoundedRectangle(cornerRadius: 6)
-            ).overlay(
-                RoundedRectangle(cornerRadius: 6).strokeBorder(
-                    page == store.page ? TDColor.hairlineBorder : .clear)
-            )
-            .contentShape(Rectangle())
-        }.buttonStyle(TactileButtonStyle())
+            }.font(.caption).padding()
+        }
     }
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
-            Segments(
-                options: ranges,
-                selection: Binding(
-                    get: { if case .custom = store.filter.timeRange { nil } else { store.filter.timeRange } },
-                    set: { if let range = $0 { store.filter.timeRange = range } else { custom = true } }
-                ))
-            Spacer()
+            Picker(locale.text("Time range"), selection: $store.presetRange) {
+                ForEach(ranges, id: \.0) { range, title in Text(locale.text(title)).tag(Optional(range)) }
+            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            Button(locale.text("Custom"), systemImage: "calendar") { custom = true }
+                .labelStyle(.titleAndIcon).fixedSize().tint(isCustom ? Color.accentColor : nil)
             AgentPicker(store: store)
             Menu {
-                ForEach(CostMode.allCases, id: \.self) { m in Button(m.label) { store.filter.costMode = m } }
+                ForEach(CostMode.allCases, id: \.self) { mode in
+                    Button(locale.text(mode.label)) { store.filter.costMode = mode }
+                }
             } label: {
-                Text(store.filter.costMode == .hide ? "Hide Cost" : "Cost: \(store.filter.costMode.label)")
-            }.fixedSize()
+                Label(
+                    store.filter.costMode == .hide
+                        ? locale.text("Hide Cost")
+                        : locale.format("Cost: %@", locale.text(store.filter.costMode.label)),
+                    systemImage: "dollarsign.circle")
+            }.labelStyle(.titleAndIcon).fixedSize()
             RefreshButton(store: store)
         }
     }
+    private var isCustom: Bool { if case .custom = store.filter.timeRange { true } else { false } }
 }
 private struct CustomRangeSheet: View {
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) var dismiss
     @State private var start: Date
     @State private var end: Date
@@ -188,15 +167,16 @@ private struct CustomRangeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Heading("Custom date range")
-            DatePicker("Start date", selection: $start, displayedComponents: .date)
-            DatePicker("End date", selection: $end, displayedComponents: .date)
+            DatePicker(locale.text("Start date"), selection: $start, displayedComponents: .date)
+            DatePicker(locale.text("End date"), selection: $end, displayedComponents: .date)
             if invalid {
-                Text("End date must be on or after start date.").foregroundStyle(TDColor.statusExceeds)
+                Text(locale.text("End date must be on or after start date.")).foregroundStyle(
+                    TDColor.statusExceeds)
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Apply range") {
+                Button(locale.text("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(locale.text("Apply range")) {
                     let cal = Calendar.current
                     if let upper = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: end)) {
                         apply(.custom(start: cal.startOfDay(for: start), end: upper))

@@ -14,3 +14,5 @@ Package.resolved
 
 # Local
 *.log
+.agents/
+skills-lock.json

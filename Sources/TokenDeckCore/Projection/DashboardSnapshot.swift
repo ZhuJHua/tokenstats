@@ -32,6 +32,14 @@ public struct AgentSummary: Codable, Equatable, Sendable {
 public struct UsageBucket: Codable, Equatable, Sendable {
     public let date: Date, period: String, usage: UsageAmount, byAgent: [String: UsageAmount]
     public let agentLabel: String, models: [String], provenance: PricingProvenance
+    public var agentCount: Int? = nil
+
+    public func agentSummary(locale: Locale) -> String {
+        // Older snapshots stored only the display label.
+        let count = agentCount ?? Int(agentLabel.split(separator: " ").first ?? "")
+        guard let count else { return agentLabel }
+        return L10n.agentSummary(count: count, singleName: agentLabel, locale: locale)
+    }
 }
 // When sources disagree, a recorded charge wins, then missing pricing, then estimates.
 public enum PricingProvenance: Int, Codable, Sendable { case calculated, estimated, unpriced, stored }

@@ -3,10 +3,17 @@ import SwiftUI
 import TokenDeckCore
 
 struct CostTrendChart: View {
+    @Environment(\.locale) private var locale
     let snapshot: DashboardSnapshot
     @State private var budget = false
     @State private var selected: Date?
-    private func metric(_ n: Double) -> String { snapshot.costVisible ? money(n) : TDFormat.tokens(Int(n)) }
+    private func metric(_ n: Double) -> String { snapshot.costVisible ? locale.money(n) : TDFormat.tokens(Int(n)) }
+    private var tickDates: [Date] {
+        let points = snapshot.trend
+        let count = min(points.count, 5)
+        guard count > 1 else { return points.map(\.date) }
+        return (0..<count).map { points[$0 * (points.count - 1) / (count - 1)].date }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -15,8 +22,13 @@ struct CostTrendChart: View {
                     snapshot.costVisible ? "Daily spend over time" : "Daily token usage")
                 Spacer()
                 if let mean = snapshot.trendAverage {
-                    Button("┄ Avg \(metric(mean))/d") { budget.toggle() }.buttonStyle(.plain).numeric(10)
-                        .help("Show or hide the daily budget")
+                    let average = locale.format("Daily average %@", metric(mean))
+                    if snapshot.dailyBudget != nil {
+                        Button(average) { budget.toggle() }.buttonStyle(.plain).font(.caption.monospacedDigit())
+                            .help(locale.text("Show or hide the daily budget"))
+                    } else {
+                        Text(average).font(.caption.monospacedDigit())
+                    }
                 }
             }
             if snapshot.trend.isEmpty {
@@ -24,25 +36,33 @@ struct CostTrendChart: View {
             } else {
                 Chart {
                     ForEach(snapshot.trend, id: \.date) { pt in
-                        AreaMark(x: .value("Date", pt.date), y: .value("Usage", pt.value))
-                            .interpolationMethod(.catmullRom).foregroundStyle(
-                                LinearGradient(
-                                    colors: [
-                                        TDColor.tokenInput.opacity(0.30), TDColor.tokenInput.opacity(0.015),
-                                    ], startPoint: .top, endPoint: .bottom))
-                        LineMark(x: .value("Date", pt.date), y: .value("Usage", pt.value))
-                            .interpolationMethod(.catmullRom).lineStyle(.init(lineWidth: 2.3))
-                            .foregroundStyle(TDColor.tokenInput)
-                        PointMark(x: .value("Date", pt.date), y: .value("Usage", pt.value)).symbolSize(20)
+                        AreaMark(
+                            x: .value(locale.text("Date"), pt.date), y: .value(locale.text("Usage"), pt.value)
+                        )
+                        .interpolationMethod(.monotone).foregroundStyle(
+                            LinearGradient(
+                                colors: [
+                                    TDColor.tokenInput.opacity(0.30), TDColor.tokenInput.opacity(0.015),
+                                ], startPoint: .top, endPoint: .bottom))
+                        LineMark(
+                            x: .value(locale.text("Date"), pt.date), y: .value(locale.text("Usage"), pt.value)
+                        )
+                        .interpolationMethod(.monotone).lineStyle(.init(lineWidth: 2.3))
+                        .foregroundStyle(TDColor.tokenInput)
+                        PointMark(
+                            x: .value(locale.text("Date"), pt.date), y: .value(locale.text("Usage"), pt.value)
+                        ).symbolSize(20)
                             .foregroundStyle(TDColor.tokenInput)
                     }
                     if let mean = snapshot.trendAverage {
-                        RuleMark(y: .value("Average", mean)).lineStyle(.init(dash: [4, 4])).foregroundStyle(
-                            TDColor.secondaryText.opacity(0.7))
+                        RuleMark(y: .value(locale.text("Average"), mean)).lineStyle(.init(dash: [4, 4]))
+                            .foregroundStyle(
+                                TDColor.secondaryText.opacity(0.7))
                     }
                     if budget, let limit = snapshot.dailyBudget {
-                        RuleMark(y: .value("Budget", limit)).lineStyle(.init(dash: [3, 3])).foregroundStyle(
-                            TDColor.tokenCacheWrite)
+                        RuleMark(y: .value(locale.text("Budget"), limit)).lineStyle(.init(dash: [3, 3]))
+                            .foregroundStyle(
+                                TDColor.tokenCacheWrite)
                     }
                     if let selected,
                         let p = snapshot.trend.min(by: {
@@ -50,32 +70,48 @@ struct CostTrendChart: View {
                                 < abs($1.date.timeIntervalSince(selected))
                         })
                     {
-                        RuleMark(x: .value("Date", p.date)).foregroundStyle(TDColor.secondaryText).annotation(
-                            position: .overlay,
-                            overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
-                        ) {
-                            VStack {
-                                Text(p.date.formatted(date: .abbreviated, time: .omitted))
-                                Text(metric(p.value))
-                                if snapshot.costVisible, let total = p.totalTokens {
-                                    Text("\(TDFormat.tokens(total)) tok")
+                        RuleMark(x: .value(locale.text("Date"), p.date)).foregroundStyle(TDColor.secondaryText)
+                            .annotation(
+                                position: .overlay,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
+                            ) {
+                                VStack {
+                                    Text(TDFormat.fullDate(p.date, locale: locale))
+                                    Text(metric(p.value))
+                                    if snapshot.costVisible, let total = p.totalTokens {
+                                        Text(locale.format("%@ tokens", TDFormat.tokens(total)))
+                                    }
+                                }.font(.caption.monospacedDigit()).padding(6).background(
+                                    .regularMaterial, in: RoundedRectangle(cornerRadius: 7)
+                                ).allowsHitTesting(false)
+                            }
+                    }
+                }.chartYScale(domain: .automatic(includesZero: true)).chartXSelection(value: $selected)
+                    .chartHoverX($selected).chartXAxis {
+                        AxisMarks(values: tickDates) { value in
+                            AxisValueLabel {
+                                if let date = value.as(Date.self) {
+                                    Text(TDFormat.shortDate(date, locale: locale)).font(.caption)
                                 }
-                            }.numeric(10).padding(6).background(
-                                .regularMaterial, in: RoundedRectangle(cornerRadius: 7))
+                            }
                         }
-                    }
-                }.chartXSelection(value: $selected).chartHoverX($selected).chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) {
-                        AxisValueLabel(format: .dateTime.month().day()).font(TDTypography.mono(9))
-                    }
-                }.chartYAxis {
-                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
-                        AxisGridLine(stroke: .init(dash: [2, 4]))
-                        AxisValueLabel { if let n = v.as(Double.self) { Text(metric(n)).numeric(9) } }
-                    }
-                }.frame(height: 123).accessibilityLabel("Daily trend, \(snapshot.trend.count) observations")
+                    }.chartYAxis {
+                        AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
+                            AxisGridLine(stroke: .init(dash: [2, 4]))
+                            AxisValueLabel {
+                                if let n = v.as(Double.self) {
+                                    Text(
+                                        snapshot.costVisible
+                                            ? TDFormat.axisCurrency(n, locale: locale) : TDFormat.tokens(Int(n))
+                                    ).font(.caption)
+                                }
+                            }
+                        }
+                    }.frame(minHeight: 135, maxHeight: .infinity).accessibilityLabel(
+                        locale.format("Daily trend, %d observations", snapshot.trend.count)
+                    )
                     .onExitCommand { selected = nil }
             }
-        }.card()
+        }.dashboardCard()
     }
 }
