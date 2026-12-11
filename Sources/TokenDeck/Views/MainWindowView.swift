@@ -60,7 +60,6 @@ struct MainWindowView: View {
                         case .overview: OverviewView(s: s, store: store)
                         case .models: ModelsView(s: s, store: store)
                         case .trends: TrendsView(s: s, store: store)
-                        case .blocks: BillingBlocksView(s: s)
                         default: EmptyView()
                         }
                     } else if store.cli == .missing {

@@ -44,23 +44,17 @@ struct OverviewView: View {
                         }
                     }
                     Rectangle().fill(TDColor.line).frame(width: 1).accessibilityHidden(true)
-                    Button {
-                        store.page = .blocks
-                    } label: {
-                        metric(locale.text("Current 5h window"), blockValue) {
-                            if let b = s.activeBlock {
-                                Text(
-                                    locale.format(
-                                        "%@ left", TDFormat.duration(minutes: b.remainingMinutes, locale: locale))
-                                        + (s.costVisible
-                                            ? b.costPerHour.map { " · " + locale.format("%@/hr", locale.money($0)) }
-                                                ?? "" : ""))
-                                Rail(fraction: (b.currentPercentOfLimit ?? 0) / 100, color: TDColor.data)
-                            } else {
-                                Text(locale.text("No active block"))
-                            }
+                    metric(
+                        locale.text(s.costVisible ? "Daily Average" : "Daily Avg Tokens"),
+                        dailyAverageValue
+                    ) {
+                        Text(activeDaysText)
+                        if s.costVisible, let peak = s.peakDayCost {
+                            Text(locale.format("Peak %@", locale.money(peak)))
+                        } else if !s.costVisible, let peak = s.peakDayTokens {
+                            Text(locale.format("Peak %@", TDFormat.tokens(peak)))
                         }
-                    }.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }.padding(.vertical, 16).fixedSize(horizontal: false, vertical: true)
                 Divider()
             }
@@ -95,10 +89,17 @@ struct OverviewView: View {
     private var overviewIsDaily: Bool {
         (Calendar.current.dateComponents([.day], from: s.range.lowerBound, to: s.range.upperBound).day ?? 0) <= 90
     }
-    private var blockValue: String {
-        guard let b = s.activeBlock else { return "—" }
-        if let usage = b.currentPercentOfLimit { return percent(usage) }
-        return s.costVisible ? locale.money(b.cost) : TDFormat.tokens(b.totalTokens)
+    private var dailyAverageValue: String {
+        if s.costVisible { return locale.money(s.trendAverage) }
+        guard let avg = s.dailyAvgTokens else { return "—" }
+        return TDFormat.tokens(Int(avg.rounded()))
+    }
+    private var activeDaysText: String {
+        switch s.activeDays {
+        case 0: locale.text("No active days")
+        case 1: locale.text("1 active day")
+        default: locale.format("%d active days", s.activeDays)
+        }
     }
     private func metric(_ title: String, _ value: String, @ViewBuilder note: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 5) {

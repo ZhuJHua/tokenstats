@@ -35,17 +35,6 @@ struct Tag: View {
         .foregroundStyle(ink).background(fill, in: RoundedRectangle(cornerRadius: 5))
     }
 }
-extension BlockSummary {
-    var severity: CCUsageLimitState? {
-        guard let limit, limit > 0 else { return status }
-        if totalTokens > limit { return .exceeds }
-        if let projectedTokens { return projectedTokens > limit ? .warning : .ok }
-        return status
-    }
-    func window(locale: Locale) -> String {
-        TDFormat.shortTime(start, locale: locale) + " – " + TDFormat.shortTime(end, locale: locale)
-    }
-}
 struct Rail: View {
     let fraction: Double, color: Color
     var height: CGFloat = 2

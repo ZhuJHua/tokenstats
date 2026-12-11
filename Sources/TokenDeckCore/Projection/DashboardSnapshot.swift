@@ -55,25 +55,11 @@ public struct UsageRecord: Codable, Equatable, Sendable {
     public let firstActive: Date?, lastActive: Date, daysActive: Int?
     public let usage: UsageAmount, models: [String], modelMix: [ModelSummary]
 }
-public struct BlockSummary: Codable, Equatable, Sendable {
-    public let id: String, start: Date, end: Date, isGap: Bool, isActive: Bool
-    public let entries: Int, models: [String], totalTokens: Int, cost: Double?
-    public let limit: Int?, percentOfLimit: Double?, status: CCUsageLimitState?
-    /// ccusage can report its limit percentage against projected end-of-window usage.
-    /// Use the current percentage for the filled track and projected tokens for its marker.
-    public var currentPercentOfLimit: Double? {
-        guard let limit, limit > 0 else { return nil }
-        return Double(totalTokens) * 100 / Double(limit)
-    }
-    public let elapsedMinutes: Int, remainingMinutes: Int
-    public var durationMinutes: Int { Int(end.timeIntervalSince(start) / 60) }
-    public let tokensPerMinute: Double?, costPerHour: Double?, projectedTokens: Int?, projectedCost: Double?
-}
 public struct ActivityCell: Codable, Equatable, Sendable {
     public let date: Date, tokens: Int, cost: Double?, intensity: Int
 }
 public struct Heatmap: Codable, Equatable, Sendable {
-    public let weeks: [[ActivityCell]], monthLabels: [Int: String], blocks: [ActivityCell]
+    public let weeks: [[ActivityCell]], monthLabels: [Int: String]
 }
 public struct PopoverSummary: Codable, Equatable, Sendable {
     public let today: UsageAmount, last7d: UsageAmount, last30d: UsageAmount
@@ -84,8 +70,9 @@ public struct DashboardSnapshot: Codable, Equatable, Sendable {
     public let range: Range<Date>, rangeLabel: String, availableAgents: [AgentSummary], costVisible: Bool
     public let totals: UsageAmount, costDeltaPercent: Double?, tokenDeltaPercent: Double?, costSparkline: [Double]
     public let estimatedCacheSavings: Double?, activeAgentCount: Int
+    public let activeDays: Int, peakDayCost: Double?, peakDayTokens: Int?, dailyAvgTokens: Double?
     public let overviewBuckets: [UsageBucket], ledger: [UsageBucket], trend: [TrendPoint], trendAverage: Double?, dailyBudget: Double?
     public let models: [ModelSummary], donut: [ModelSummary], heatmap: Heatmap
-    public let sessions: [UsageRecord], projects: [UsageRecord], activeBlock: BlockSummary?, historicalBlocks: [BlockSummary]
+    public let sessions: [UsageRecord], projects: [UsageRecord]
     public let popover: PopoverSummary
 }

@@ -53,32 +53,4 @@ extension DashboardProjector {
             }
         }
     }
-    static func blockSummaries(_ payload: RawUsagePayload, filter: DashboardFilter, showCost: Bool,
-                               now: Date, dates: inout ReportDates) -> [BlockSummary] {
-        guard filter.agent == nil || filter.agent == "claude", let blocks = payload.blocks?.blocks else { return [] }
-        let fallback: Int?
-        switch payload.options.tokenLimit {
-        case .max: fallback = blocks.lazy.filter { !$0.isActive && !$0.isGap }.map(\.totalTokens).max()
-        case .fixed(let n): fallback = n
-        }
-        return blocks.compactMap { block in
-            guard let start = dates.instant(block.startTime), let end = dates.instant(block.endTime) else { return nil }
-            let limit = block.tokenLimitStatus?.limit ?? fallback
-            let status: CCUsageLimitState?
-            if let supplied = block.tokenLimitStatus { status = supplied.status }
-            else if let limit, limit > 0, !block.isGap {
-                if block.totalTokens > limit { status = .exceeds }
-                else if (block.projection?.totalTokens ?? 0) > limit { status = .warning }
-                else { status = .ok }
-            } else { status = nil }
-            let percent = limit.flatMap { $0 > 0 ? 100 * Double(block.totalTokens) / Double($0) : nil }
-            return BlockSummary(id: block.id, start: start, end: end, isGap: block.isGap, isActive: block.isActive,
-                                entries: block.entries, models: block.models, totalTokens: block.totalTokens, cost: showCost ? block.costUSD : nil,
-                                limit: limit, percentOfLimit: block.tokenLimitStatus?.percentUsed ?? percent, status: status,
-                                elapsedMinutes: max(0, Int(min(now, end).timeIntervalSince(start) / 60)),
-                                remainingMinutes: max(0, Int(end.timeIntervalSince(max(now, start)) / 60)),
-                                tokensPerMinute: block.burnRate?.tokensPerMinute, costPerHour: showCost ? block.burnRate?.costPerHour : nil,
-                                projectedTokens: block.projection?.totalTokens ?? block.tokenLimitStatus?.projectedUsage, projectedCost: showCost ? block.projection?.totalCost : nil)
-        }.sorted { $0.start > $1.start }
-    }
 }

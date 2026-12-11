@@ -1,7 +1,7 @@
 import Foundation
 
 public actor CCUsageCLIProvider: UsageDataProvider {
-    public enum Query: String, Sendable { case unified, blocks, instances }
+    public enum Query: String, Sendable { case unified, instances }
     private let resolver: CCUsageExecutableResolver
     private let mode: CCUsageExecutableMode
     private let allowPackageRunners: Bool
@@ -32,7 +32,6 @@ public actor CCUsageCLIProvider: UsageDataProvider {
         var args: [String]
         switch query {
         case .unified: args = ["daily", "--sections", "daily,weekly,monthly,session", "--by-agent", "--breakdown", "--json"]
-        case .blocks: args = ["claude", "blocks", "--json"]
         case .instances: args = ["claude", "daily", "--instances", "--json"]
         }
         if options.offline { args.append("--offline") }
@@ -40,12 +39,6 @@ public actor CCUsageCLIProvider: UsageDataProvider {
         for (flag, value) in [("--timezone", options.timezoneIdentifier), ("--start-of-week", options.startOfWeek),
                               ("--since", options.sinceYYYYMMDD), ("--until", options.untilYYYYMMDD)] {
             if let value { args += [flag, value] }
-        }
-        if query == .blocks {
-            switch options.tokenLimit {
-            case .max: args += ["--token-limit", "max"]
-            case .fixed(let count): args += ["--token-limit", String(count)]
-            }
         }
         return args
     }
@@ -62,12 +55,11 @@ public actor CCUsageCLIProvider: UsageDataProvider {
             catch { return (nil, "\(kind.rawValue): \(error)") }
         }
         async let primary = query(CCUsageUnifiedReport.self, .unified)
-        async let blocks = optional(CCUsageBlocksReport.self, .blocks)
         async let projects = options.includeProjects ? optional(CCUsageInstancesReport.self, .instances) : (nil, nil)
-        let (report, b, p) = try await (primary, blocks, projects)
+        let (report, p) = try await (primary, projects)
         if Task.isCancelled { throw CCUsageError.cancelled }
-        return .init(unified: report, blocks: b.0, instances: p.0, fetchedAt: Date(),
+        return .init(unified: report, instances: p.0, fetchedAt: Date(),
                      cliVersion: version?.command == command ? version?.value : nil, options: options,
-                     warnings: [b.1, p.1].compactMap { $0 })
+                     warnings: [p.1].compactMap { $0 })
     }
 }

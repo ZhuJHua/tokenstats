@@ -31,6 +31,24 @@ import XCTest
             XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
         }
     }
+    func testLegacyCacheWithRemovedBlockFieldsDecodesCleanly() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cache = SnapshotDiskCache(directory: dir), payload = try fixturePayload()
+        try await cache.write(payload, generation: 3)
+        let file = await cache.file
+        var root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var rawPayload = try XCTUnwrap(root["payload"] as? [String: Any])
+        rawPayload["blocks"] = ["blocks": []]
+        var options = try XCTUnwrap(rawPayload["options"] as? [String: Any])
+        options["tokenLimit"] = ["max": [String: Any]()]
+        rawPayload["options"] = options
+        root["payload"] = rawPayload
+        try JSONSerialization.data(withJSONObject: root).write(to: file)
+        let loaded = await SnapshotDiskCache(directory: dir).load()
+        XCTAssertEqual(loaded?.generation, 3)
+        XCTAssertEqual(loaded?.payload, payload)
+    }
     func testSingleFlightAndReplacement() async throws {
         actor Calls {
             var count = 0

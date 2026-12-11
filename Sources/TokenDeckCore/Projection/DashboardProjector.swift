@@ -58,7 +58,6 @@ public enum DashboardProjector {
             for rows in payload.instances?.projects.values ?? [:].values {
                 for row in rows { if let day = dates.period(row.date) { earliest = min(earliest, day) } }
             }
-            for block in payload.blocks?.blocks ?? [] { if let start = dates.instant(block.startTime) { earliest = min(earliest, start) } }
         }
         let range: Range<Date>
         switch filter.timeRange {
@@ -139,7 +138,11 @@ public enum DashboardProjector {
         }
         let averageStart = filter.timeRange == .allTime ? selected.first?.date ?? range.lowerBound : range.lowerBound
         let averageDays = calendar.dateComponents([.day], from: averageStart, to: range.upperBound).day ?? days
-        let blocks = blockSummaries(payload, filter: filter, showCost: showCost, now: now, dates: &dates)
+        let activeSelection = selected.filter { $0.usage.totalTokens > 0 }
+        let activeDays = activeSelection.count
+        let peakDayCost = visible ? activeSelection.compactMap(\.usage.cost).max() : nil
+        let peakDayTokens = activeSelection.map(\.usage.totalTokens).max()
+        let dailyAvgTokens = selected.isEmpty ? nil : Double(sum.totalTokens) / Double(max(1, averageDays))
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
@@ -173,12 +176,11 @@ public enum DashboardProjector {
         return .init(range: range, rangeLabel: label, availableAgents: agents, costVisible: visible, totals: sum,
                      costDeltaPercent: delta(sum.cost, prior.cost), tokenDeltaPercent: delta(Double(sum.totalTokens), Double(prior.totalTokens)),
                      costSparkline: selected.compactMap(\.usage.cost), estimatedCacheSavings: savings, activeAgentCount: activeAgents.count,
+                     activeDays: activeDays, peakDayCost: peakDayCost, peakDayTokens: peakDayTokens, dailyAvgTokens: dailyAvgTokens,
                      overviewBuckets: overview, ledger: ledger, trend: trend,
                      trendAverage: trend.isEmpty ? nil : trend.reduce(0) { $0 + $1.value } / Double(max(1, averageDays)), dailyBudget: visible ? filter.dailyBudget : nil,
-                     models: models, donut: donut, heatmap: CalendarHeatmapBuilder.build(daily: daily, blocks: blocks, now: now, calendar: calendar),
+                     models: models, donut: donut, heatmap: CalendarHeatmapBuilder.build(daily: daily, now: now, calendar: calendar),
                      sessions: sessions(payload.unified.session, range, filter, showCost, &dates), projects: projects(payload.instances, range, filter, showCost, &dates),
-                     activeBlock: blocks.first { $0.isActive && $0.start <= now && now < $0.end },
-                     historicalBlocks: blocks.filter { !$0.isActive && $0.start < range.upperBound && $0.end > range.lowerBound },
                      popover: .init(today: daily[today]?.usage ?? .init(), last7d: total(bars), last30d: total(chronological.filter { (monthStart..<tomorrow).contains($0.date) }),
                                     dailyBars: bars, topModels: Array(models.prefix(4))))
     }

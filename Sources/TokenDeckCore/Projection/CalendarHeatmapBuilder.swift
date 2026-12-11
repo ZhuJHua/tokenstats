@@ -5,7 +5,7 @@ public enum CalendarHeatmapBuilder {
         guard tokens > 0 else { return 0 }
         return min(4, Int(ceil(4 * Double(tokens) / Double(max(1, peak)))))
     }
-    static func build(daily: [Date: UsageBucket], blocks: [BlockSummary], now: Date, calendar: Calendar) -> Heatmap
+    static func build(daily: [Date: UsageBucket], now: Date, calendar: Calendar) -> Heatmap
     {
         let currentWeek = calendar.dateInterval(of: .weekOfYear, for: now)!.start
         let start = calendar.date(byAdding: .day, value: -105, to: currentWeek)!
@@ -24,17 +24,10 @@ public enum CalendarHeatmapBuilder {
             }
             weeks.append(cells)
         }
-        let recent = blocks.filter { !$0.isGap }.prefix(32)
-        let maxBlock = recent.map(\.totalTokens).max() ?? 0
         return .init(
             weeks: weeks,
             monthLabels: monthLabels(
-                for: weeks, calendar: calendar, locale: calendar.locale ?? Locale(identifier: "en_US_POSIX")),
-            blocks: recent.reversed().map {
-                .init(
-                    date: $0.start, tokens: $0.totalTokens, cost: $0.cost,
-                    intensity: level($0.totalTokens, peak: maxBlock))
-            })
+                for: weeks, calendar: calendar, locale: calendar.locale ?? Locale(identifier: "en_US_POSIX")))
     }
     public static func monthLabels(
         for weeks: [[ActivityCell]], calendar: Calendar, locale: Locale, minColumnSpacing: Int = 3

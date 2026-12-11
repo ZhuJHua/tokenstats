@@ -34,7 +34,6 @@ final class RealCCUsageSmokeTests: XCTestCase {
             let payload = try await provider.fetchRawPayload(options: options)
             let fetchMs = Date().timeIntervalSince(started) * 1000
             XCTAssertFalse(payload.unified.daily.isEmpty, "expected real daily rows")
-            XCTAssertNotNil(payload.blocks, "blocks query failed: \(payload.warnings)")
             XCTAssertNotNil(payload.instances, "instances query failed: \(payload.warnings)")
             if costMode == .hide { XCTAssertNil(payload.unified.totals.totalCost) }
 
@@ -50,10 +49,10 @@ final class RealCCUsageSmokeTests: XCTestCase {
             print("""
             [smoke] mode=\(costMode.rawValue) fetch=\(Int(fetchMs))ms avgProjection=\(String(format: "%.2f", projMs))ms \
             daily=\(payload.unified.daily.count) weekly=\(payload.unified.weekly.count) monthly=\(payload.unified.monthly.count) \
-            sessions=\(payload.unified.session.count) blocks=\(payload.blocks?.blocks.count ?? -1) \
+            sessions=\(payload.unified.session.count) \
             projects=\(payload.instances?.projects.count ?? -1) agents=\(snapshot.availableAgents.map(\.id)) \
             allTimeTokens=\(snapshot.totals.totalTokens) cost=\(snapshot.totals.cost.map { String(format: "%.2f", $0) } ?? "hidden") \
-            activeBlock=\(snapshot.activeBlock.map { "\($0.status.map { "\($0)" } ?? "nil") \(Int($0.currentPercentOfLimit ?? 0))%" } ?? "none") \
+            activeDays=\(snapshot.activeDays) dailyAvgTokens=\(snapshot.dailyAvgTokens.map { Int($0.rounded()) } ?? 0) \
             warnings=\(payload.warnings)
             """)
         }

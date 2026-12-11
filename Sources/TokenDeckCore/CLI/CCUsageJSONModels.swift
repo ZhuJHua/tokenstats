@@ -144,78 +144,6 @@ public struct CCUsageTotals: Codable, Equatable, Sendable {
     public var estimatedModels: [String]?
 }
 
-public struct CCUsageBlocksReport: Codable, Equatable, Sendable {
-    public var blocks: [CCUsageBlock]
-
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        blocks = try values.decodeIfPresent([CCUsageBlock].self, forKey: .blocks) ?? []
-    }
-}
-
-public struct CCUsageBlock: Codable, Equatable, Sendable {
-    public var id: String
-    public var startTime: String
-    public var endTime: String
-    public var actualEndTime: String?
-    public var isActive: Bool
-    public var isGap: Bool
-    public var entries: Int
-    public var models: [String]
-    public var tokenCounts: CCUsageBlockTokenCounts
-    public var totalTokens: Int
-    public var costUSD: Double?
-    public var burnRate: CCUsageBurnRate?
-    public var projection: CCUsageProjection?
-    public var tokenLimitStatus: CCUsageTokenLimitStatus?
-    public var usageLimitResetTime: String?
-
-    public init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        id = try values.decode(String.self, forKey: .id)
-        startTime = try values.decode(String.self, forKey: .startTime)
-        endTime = try values.decode(String.self, forKey: .endTime)
-        actualEndTime = try values.decodeIfPresent(String.self, forKey: .actualEndTime)
-        isActive = try values.decode(Bool.self, forKey: .isActive)
-        isGap = try values.decode(Bool.self, forKey: .isGap)
-        entries = try values.decode(Int.self, forKey: .entries)
-        models = try values.decodeIfPresent([String].self, forKey: .models) ?? []
-        tokenCounts = try values.decode(CCUsageBlockTokenCounts.self, forKey: .tokenCounts)
-        totalTokens = try values.decode(Int.self, forKey: .totalTokens)
-        costUSD = try values.decodeIfPresent(Double.self, forKey: .costUSD)
-        burnRate = try values.decodeIfPresent(CCUsageBurnRate.self, forKey: .burnRate)
-        projection = try values.decodeIfPresent(CCUsageProjection.self, forKey: .projection)
-        tokenLimitStatus = try values.decodeIfPresent(CCUsageTokenLimitStatus.self, forKey: .tokenLimitStatus)
-        usageLimitResetTime = try values.decodeIfPresent(String.self, forKey: .usageLimitResetTime)
-    }
-}
-
-public struct CCUsageBlockTokenCounts: Codable, Equatable, Sendable {
-    public var inputTokens: Int
-    public var outputTokens: Int
-    public var cacheCreationInputTokens: Int
-    public var cacheReadInputTokens: Int
-}
-
-public struct CCUsageBurnRate: Codable, Equatable, Sendable {
-    public var tokensPerMinute: Double
-    public var tokensPerMinuteForIndicator: Double?
-    public var costPerHour: Double?
-}
-
-public struct CCUsageProjection: Codable, Equatable, Sendable {
-    public var totalTokens: Int
-    public var totalCost: Double?
-    public var remainingMinutes: Double
-}
-
-public struct CCUsageTokenLimitStatus: Codable, Equatable, Sendable {
-    public var limit: Int
-    public var projectedUsage: Int
-    public var percentUsed: Double
-    public var status: CCUsageLimitState
-}
-
 public struct CCUsageInstancesReport: Codable, Equatable, Sendable {
     public var projects: [String:[CCUsageProjectDailyRow]]
     public var totals: CCUsageTotals
@@ -251,29 +179,5 @@ public struct CCUsageProjectDailyRow: Codable, Equatable, Sendable {
         totalCost = try values.decodeIfPresent(Double.self, forKey: .totalCost)
         modelsUsed = try values.decodeIfPresent([String].self, forKey: .modelsUsed) ?? []
         modelBreakdowns = try values.decodeIfPresent([CCUsageModelBreakdown].self, forKey: .modelBreakdowns) ?? []
-    }
-}
-
-public enum CCUsageLimitState: Codable, Equatable, Sendable {
-    case ok, warning, exceeds, unknown(String)
-
-    public init(from decoder: Decoder) throws {
-        let value = try decoder.singleValueContainer().decode(String.self)
-        switch value.lowercased() {
-        case "ok": self = .ok
-        case "warning": self = .warning
-        case "exceeds": self = .exceeds
-        default: self = .unknown(value)
-        }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch self {
-        case .ok: try container.encode("ok")
-        case .warning: try container.encode("warning")
-        case .exceeds: try container.encode("exceeds")
-        case .unknown(let value): try container.encode(value)
-        }
     }
 }

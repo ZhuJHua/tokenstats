@@ -6,16 +6,16 @@ A native macOS dashboard and menu bar monitor for local AI coding usage, powered
 
 ## Features
 
-- **Overview** shows spend, token volume, cache efficiency, model share, daily activity, and the active Claude billing block.
+- **Overview** shows total spend, token volume, cache efficiency, daily average with active days and peak, usage charts, and model rankings.
 - **Usage & Trends** groups daily, weekly, or monthly usage by token type or coding agent and includes a sortable usage ledger.
-- **Models** compares usage and pricing provenance. **Sessions & Projects** provides searchable records and inspectors with token, model, and service-tier breakdowns where available.
-- **Billing Blocks** tracks five-hour windows, burn rate, projected usage, historical blocks, and gaps. **Settings** controls the executable, polling, cost display, menu bar, Dock, and login behavior.
-- The menu bar popover has its own Today, 7D, and 30D ranges, a seven-day chart, and links to billing and model details. System, Light, and Dark appearances are available.
+- **Models** compares spend, tokens, cache hit rate, and pricing provenance across models.
+- **Sessions & Projects** provides searchable records and inspectors with token, model, and service-tier breakdowns where available. **Settings** controls the executable, polling, cost display, daily budget, menu bar, Dock, and login behavior.
+- The menu bar popover has its own Today, 7D, and 30D ranges, a seven-day chart, and top-model shortcuts. System, Light, and Dark appearances are available.
 - Offline pricing is enabled by default. Token-only mode hides spend throughout the dashboard and menu bar.
 
 ## 中文简介
 
-TokenDeck 是一款原生 macOS 用量仪表盘，通过本机的 `ccusage` 汇总多个 AI 编程工具的令牌用量、费用及缓存命中率。可以在菜单栏查看今天的用量和 Claude 五小时计费窗口，也可以打开主窗口按日期、模型、会话或项目查看明细。默认使用离线价格数据。
+TokenDeck 是一款原生 macOS 用量仪表盘，通过本机的 `ccusage` 汇总多个 AI 编程工具的令牌用量、费用、日均消耗及缓存命中率。可以在菜单栏快速查看今日、近 7 天或近 30 天用量与热门模型，也可以打开主窗口在概览、趋势、模型分布与会话页面按日期、模型、会话或项目查看明细。默认使用离线价格数据。
 
 ## Requirements
 

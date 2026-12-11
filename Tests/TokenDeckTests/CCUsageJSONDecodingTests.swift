@@ -17,24 +17,9 @@ final class CCUsageJSONDecodingTests: XCTestCase {
         XCTAssertNil(report.totals.totalCost)
         XCTAssertNil(report.daily[0].agents[0].totalCost)
         XCTAssertNil(report.daily[0].modelBreakdowns[0].cost)
-        let blocks: CCUsageBlocksReport = try decoded("blocks_no_cost")
-        let active = try XCTUnwrap(blocks.blocks.first(where: \.isActive))
-        XCTAssertNil(active.costUSD)
-        XCTAssertNil(active.tokenLimitStatus)
-        XCTAssertNil(active.projection?.totalCost)
-        XCTAssertNotNil(active.burnRate?.costPerHour)
     }
-    func testBlocksAndInstances() throws {
+    func testInstances() throws {
         let p = try fixturePayload()
-        let blocks = try XCTUnwrap(p.blocks?.blocks)
-        XCTAssertEqual(blocks.count, 10)
-        XCTAssertEqual(blocks.last?.tokenLimitStatus?.status, .warning)
-        let gap = try XCTUnwrap(blocks.first(where: \.isGap))
-        XCTAssertNil(gap.actualEndTime)
-        XCTAssertNil(gap.burnRate)
-        XCTAssertNil(gap.projection)
-        XCTAssertNil(gap.tokenLimitStatus)
-        XCTAssertEqual(gap.costUSD, 0)
         XCTAssertEqual(p.instances?.projects.count, 3)
         XCTAssertEqual(p.instances?.projects["-Users-user-Developer-project-a"]?.first?.date, "2026-10-27")
     }
@@ -42,10 +27,18 @@ final class CCUsageJSONDecodingTests: XCTestCase {
         let model = try JSONDecoder().decode(CCUsageModelBreakdown.self, from: Data(#"{"modelName":"x","inputTokens":1,"outputTokens":1,"cacheReadTokens":1,"cacheCreationTokens":1,"future":{},"estimatedPricing":true,"storedCost":0}"#.utf8))
         XCTAssertEqual(model.storedCost, 0)
         XCTAssertEqual(model.estimatedPricing, true)
-        for (value, expected) in [("EXCEEDS", CCUsageLimitState.exceeds), ("NEW", .unknown("NEW"))] {
-            let data = Data("{\"status\":\"\(value)\",\"limit\":5,\"projectedUsage\":6,\"percentUsed\":120}".utf8)
-            XCTAssertEqual(try JSONDecoder().decode(CCUsageTokenLimitStatus.self, from: data).status, expected)
+    }
+    func testMenuBarLabelStyleLegacyFallbackDecoding() throws {
+        func decodeStyle(_ raw: String) throws -> MenuBarLabelStyle {
+            try JSONDecoder().decode(MenuBarLabelStyle.self, from: Data("\"\(raw)\"".utf8))
         }
-        XCTAssertEqual(try JSONDecoder().decode(CCUsageBlocksReport.self, from: Data("{}".utf8)).blocks, [])
+        XCTAssertEqual(try decodeStyle("Today Cost"), .todayCost)
+        XCTAssertEqual(try decodeStyle("todayCost"), .todayCost)
+        XCTAssertEqual(try decodeStyle("Icon Only"), .iconOnly)
+        XCTAssertEqual(try decodeStyle("iconOnly"), .iconOnly)
+        XCTAssertEqual(try decodeStyle("icon"), .iconOnly)
+        for legacy in ["blockPercent", "5h Block %", "Cost & block", "block", "both", "unknownLegacy"] {
+            XCTAssertEqual(try decodeStyle(legacy), .todayCost, "Expected legacy \(legacy) to decode as .todayCost")
+        }
     }
 }

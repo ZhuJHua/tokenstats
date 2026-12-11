@@ -40,27 +40,6 @@ struct MenuBarPopoverView: View {
                     .foregroundStyle(TDColor.sub)
                 }
                 Divider()
-                Button {
-                    dashboard(.blocks)
-                } label: {
-                    VStack(spacing: 8) {
-                        HStack {
-                            Text(locale.text("5-hour window")).font(.headline)
-                            Spacer()
-                            if let b = s.activeBlock {
-                                Text(
-                                    percent(b.currentPercentOfLimit) + " · "
-                                        + locale.format(
-                                            "%@ left",
-                                            TDFormat.duration(minutes: b.remainingMinutes, locale: locale)))
-                            } else {
-                                Text(locale.text("No active block"))
-                            }
-                        }
-                        Rail(fraction: (s.activeBlock?.currentPercentOfLimit ?? 0) / 100, color: TDColor.data)
-                    }.contentShape(.rect)
-                }.buttonStyle(.plain)
-                Divider()
                 HStack {
                     Text(locale.text(s.costVisible ? "Last 7 days spend" : "Last 7 days")).font(.headline)
                     Spacer()

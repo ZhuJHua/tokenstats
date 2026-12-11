@@ -10,7 +10,7 @@ func decoded<T: Decodable>(_ name: String) throws -> T {
 }
 let fixedNow = Date(timeIntervalSince1970: 1_796_965_200) // 2026-12-11 05:00 UTC
 func fixturePayload() throws -> RawUsagePayload {
-    try .init(unified: decoded("unified_by_agent_breakdown"), blocks: decoded("blocks_token_limit_max"),
+    try .init(unified: decoded("unified_by_agent_breakdown"),
               instances: decoded("claude_daily_instances"), fetchedAt: fixedNow)
 }
 func temporaryDirectory() throws -> URL {

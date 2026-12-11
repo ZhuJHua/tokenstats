@@ -80,7 +80,7 @@ final class LocalizationAndFormattingTests: XCTestCase {
             var cal = calendar
             cal.locale = locale
             for anchor in [date(2026, 12, 11), date(2027, 1, 1), date(2026, 3, 1), date(2026, 9, 2)] {
-                let heatmap = CalendarHeatmapBuilder.build(daily: [:], blocks: [], now: anchor, calendar: cal)
+                let heatmap = CalendarHeatmapBuilder.build(daily: [:], now: anchor, calendar: cal)
                 let labels = CalendarHeatmapBuilder.monthLabels(for: heatmap.weeks, calendar: cal, locale: locale)
                 XCTAssertEqual(labels, heatmap.monthLabels)
                 let indices = labels.keys.sorted()

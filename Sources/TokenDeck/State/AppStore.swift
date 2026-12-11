@@ -7,7 +7,6 @@ enum SectionPage: String, CaseIterable {
     case trends = "Usage & Trends"
     case models = "Models"
     case sessions = "Sessions & Projects"
-    case blocks = "Billing Blocks"
     case settings = "Settings"
     func title(locale: Locale) -> String { L10n.string(rawValue, locale: locale) }
     var symbol: String {
@@ -16,7 +15,6 @@ enum SectionPage: String, CaseIterable {
         case .trends: "chart.bar.xaxis"
         case .models: "square.3.layers.3d"
         case .sessions: "folder"
-        case .blocks: "clock.badge.checkmark"
         case .settings: "gearshape"
         }
     }
@@ -30,12 +28,6 @@ enum ExecutableChoice: String, CaseIterable, Codable {
     case custom = "Custom Path"
     case bunx = "bunx ccusage"
     case npx = "npx -y ccusage"
-}
-enum MenuLabel: String, CaseIterable, Codable {
-    case both = "Cost & block"
-    case icon = "Icon Only"
-    case cost = "Today Cost"
-    case block = "5h Block %"
 }
 enum Appearance: String, CaseIterable, Codable {
     case system = "System"
@@ -51,7 +43,7 @@ enum Appearance: String, CaseIterable, Codable {
 }
 struct Preferences: Codable, Equatable {
     var executable: ExecutableChoice = .auto, path = "", interval = 60, offline = true, cost: CostMode = .auto
-    var limit = 0, menuLabel: MenuLabel = .both, showMenu = true, hideDock = false,
+    var menuLabel: MenuBarLabelStyle = .todayCost, showMenu = true, hideDock = false,
         appearance: Appearance = .system, budget = 30.0
     var language: AppLanguage = .system
     init() {}
@@ -63,8 +55,7 @@ struct Preferences: Codable, Equatable {
         interval = try values.decodeIfPresent(Int.self, forKey: .interval) ?? interval
         offline = try values.decodeIfPresent(Bool.self, forKey: .offline) ?? offline
         cost = try values.decodeIfPresent(CostMode.self, forKey: .cost) ?? cost
-        limit = try values.decodeIfPresent(Int.self, forKey: .limit) ?? limit
-        menuLabel = try values.decodeIfPresent(MenuLabel.self, forKey: .menuLabel) ?? menuLabel
+        menuLabel = try values.decodeIfPresent(MenuBarLabelStyle.self, forKey: .menuLabel) ?? menuLabel
         showMenu = try values.decodeIfPresent(Bool.self, forKey: .showMenu) ?? showMenu
         hideDock = try values.decodeIfPresent(Bool.self, forKey: .hideDock) ?? hideDock
         appearance = try values.decodeIfPresent(Appearance.self, forKey: .appearance) ?? appearance
@@ -92,9 +83,7 @@ struct Preferences: Codable, Equatable {
             if oldValue.budget != prefs.budget { filter.dailyBudget = prefs.budget }
             if oldValue.cost != prefs.cost { filter.costMode = prefs.cost }
             if oldValue.mode != prefs.mode { configureProvider() }
-            if oldValue.mode != prefs.mode || oldValue.offline != prefs.offline
-                || oldValue.limit != prefs.limit
-            {
+            if oldValue.mode != prefs.mode || oldValue.offline != prefs.offline {
                 refresh()
             }
         }
@@ -254,7 +243,6 @@ struct Preferences: Codable, Equatable {
         var options = UsageQueryOptions()
         options.costMode = filter.costMode
         options.offline = prefs.offline
-        options.tokenLimit = prefs.limit > 0 ? .fixed(prefs.limit) : .max
         options.timezoneIdentifier = TimeZone.current.identifier
         guard options != inFlight else { return }
         refreshTask?.cancel()
@@ -390,15 +378,14 @@ struct Preferences: Codable, Equatable {
         }
     }
     var menuText: String {
-        let block = percent(popSnapshot?.activeBlock?.currentPercentOfLimit)
-        let cost = effectiveLocale.money(popSnapshot?.popover.today.cost)
         switch prefs.menuLabel {
-        case .icon: return ""
-        case .block: return block
-        case .both, .cost:
-            guard filter.costMode != .hide, popSnapshot?.costVisible == true else { return block }
-            return prefs.menuLabel == .cost
-                ? cost : [cost, block == "—" ? nil : block].compactMap { $0 }.joined(separator: " · ")
+        case .iconOnly: return ""
+        case .todayCost:
+            guard let popSnapshot else { return "" }
+            guard filter.costMode != .hide, popSnapshot.costVisible else {
+                return TDFormat.tokens(popSnapshot.popover.today.totalTokens)
+            }
+            return effectiveLocale.money(popSnapshot.popover.today.cost)
         }
     }
     func engine(locale: Locale) -> String {

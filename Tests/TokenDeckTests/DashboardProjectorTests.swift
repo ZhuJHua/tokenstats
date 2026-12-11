@@ -134,7 +134,7 @@ final class DashboardProjectorTests: XCTestCase {
         XCTAssertNil(s.estimatedCacheSavings)
         XCTAssertEqual(s.trend[0].value, Double(s.ledger[0].usage.totalTokens))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
-        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "costPerHour", "projectedCost", "costDeltaPercent", "estimatedCacheSavings"]
+        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "peakDayCost", "costDeltaPercent", "estimatedCacheSavings"]
         func inspect(_ value: Any) {
             if let dict = value as? [String: Any] {
                 XCTAssertTrue(Set(dict.keys).isDisjoint(with: forbidden))
@@ -142,6 +142,10 @@ final class DashboardProjectorTests: XCTestCase {
             } else if let array = value as? [Any] { array.forEach(inspect) }
         }
         inspect(json)
+        XCTAssertNil(s.peakDayCost)
+        XCTAssertGreaterThan(s.activeDays, 0)
+        XCTAssertNotNil(s.peakDayTokens)
+        XCTAssertNotNil(s.dailyAvgTokens)
         XCTAssertTrue(s.costSparkline.isEmpty)
         XCTAssertTrue(s.models.contains { $0.provenance == .unpriced })
     }
@@ -168,8 +172,8 @@ final class DashboardProjectorTests: XCTestCase {
             XCTAssertEqual(model.tiers[m.tierBreakdowns![0].tier]?.input, m.tierBreakdowns![0].inputTokens * 2)
         }
     }
-    func testHeatmapBlocksPopover() throws {
-        var p = try fixturePayload()
+    func testHeatmapAndPopover() throws {
+        let p = try fixturePayload()
         let f = DashboardFilter()
         let s = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
         XCTAssertEqual(s.heatmap.weeks.count, 16)
@@ -177,19 +181,53 @@ final class DashboardProjectorTests: XCTestCase {
         let cells = s.heatmap.weeks.flatMap { $0 }
         XCTAssertEqual(cells.map(\.intensity).max(), 4)
         XCTAssertTrue(cells.allSatisfy { ($0.tokens == 0) == ($0.intensity == 0) })
-        XCTAssertEqual(s.activeBlock?.status, .warning)
-        XCTAssertEqual(s.activeBlock?.remainingMinutes, 240)
-        XCTAssertEqual(s.activeBlock?.elapsedMinutes, 60)
-        XCTAssertTrue(s.historicalBlocks.contains { $0.isGap && $0.durationMinutes > 0 })
         XCTAssertEqual(s.popover.dailyBars.map(\.period), ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"])
         XCTAssertEqual(s.popover.last7d, s.totals)
         XCTAssertEqual(s.popover.topModels.count, 4)
         XCTAssertEqual(s.donut.last?.name, "Other")
-        p.blocks = try decoded("blocks_no_cost")
-        for (limit, state) in [(1, CCUsageLimitState.exceeds), (3_000_000, .warning), (200_000_000, .ok)] {
-            p.options.tokenLimit = .fixed(limit)
-            XCTAssertEqual(DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc).activeBlock?.status, state)
-        }
+    }
+    func testDailyAverageActiveDaysAndPeakMetrics() throws {
+        var p = try fixturePayload(), f = DashboardFilter()
+        // Keep 2 active days inside last 7 days + 1 zero-token day so activeDays ignores zero rows.
+        var zeroDay = p.unified.daily[9]
+        zeroDay.period = "2026-12-08"
+        zeroDay.inputTokens = 0
+        zeroDay.outputTokens = 0
+        zeroDay.cacheCreationTokens = 0
+        zeroDay.cacheReadTokens = 0
+        zeroDay.totalTokens = 0
+        zeroDay.totalCost = 0
+        zeroDay.agents = []
+        let dayA = p.unified.daily[10] // 2026-12-10
+        let dayB = p.unified.daily[11] // 2026-12-11
+        p.unified.daily = [zeroDay, dayA, dayB]
+
+        f.timeRange = .last7d
+        f.costMode = .auto
+        let costSnap = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+        XCTAssertEqual(costSnap.activeDays, 2)
+        XCTAssertEqual(try XCTUnwrap(costSnap.peakDayCost), max(dayA.totalCost ?? 0, dayB.totalCost ?? 0), accuracy: 1e-9)
+        XCTAssertEqual(costSnap.peakDayTokens, max(dayA.totalTokens, dayB.totalTokens))
+        XCTAssertEqual(try XCTUnwrap(costSnap.dailyAvgTokens), Double(dayA.totalTokens + dayB.totalTokens) / 7.0, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(costSnap.trendAverage), ((dayA.totalCost ?? 0) + (dayB.totalCost ?? 0)) / 7.0, accuracy: 1e-9)
+
+        f.costMode = .hide
+        let tokenSnap = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+        XCTAssertEqual(tokenSnap.activeDays, 2)
+        XCTAssertNil(tokenSnap.peakDayCost)
+        XCTAssertEqual(tokenSnap.peakDayTokens, max(dayA.totalTokens, dayB.totalTokens))
+        XCTAssertEqual(try XCTUnwrap(tokenSnap.dailyAvgTokens), Double(dayA.totalTokens + dayB.totalTokens) / 7.0, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(tokenSnap.trendAverage), try XCTUnwrap(tokenSnap.dailyAvgTokens), accuracy: 1e-9)
+
+        // Empty selection produces 0 active days and nil averages/peaks.
+        p.unified.daily = []
+        f.timeRange = .today
+        let emptySnap = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+        XCTAssertEqual(emptySnap.activeDays, 0)
+        XCTAssertNil(emptySnap.peakDayCost)
+        XCTAssertNil(emptySnap.peakDayTokens)
+        XCTAssertNil(emptySnap.dailyAvgTokens)
+        XCTAssertNil(emptySnap.trendAverage)
     }
     func testSessionsAndProjects() throws {
         let p = try fixturePayload()

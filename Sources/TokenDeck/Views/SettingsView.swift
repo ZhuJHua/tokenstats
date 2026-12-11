@@ -8,9 +8,7 @@ struct SettingsView: View {
     @State private var login = SMAppService.mainApp.status
     @State private var loginBusy = false
     @State private var loginError: String?
-    @State private var limit = ""
     @State private var path = ""
-    private var validLimit: Int? { limit.isEmpty ? 0 : Int(limit).flatMap { $0 >= 0 ? $0 : nil } }
     var body: some View {
         Form {
             Section(locale.text("Data source")) {
@@ -60,25 +58,11 @@ struct SettingsView: View {
                     Toggle(locale.text("Offline mode (--offline)"), isOn: $store.prefs.offline).labelsHidden()
                 }
             }
-            Section(locale.text("Billing and limits")) {
+            Section(locale.text("Cost and budget")) {
                 row("Default cost mode (--mode)", "Choose how ccusage reports spend.") {
                     Picker(locale.text("Cost"), selection: $store.prefs.cost) {
                         ForEach(CostMode.allCases, id: \.self) { Text(locale.text($0.label)).tag($0) }
                     }.labelsHidden().fixedSize()
-                }
-                row("5h block token limit", "Leave blank or enter 0 for the historical maximum.") {
-                    VStack(alignment: .trailing) {
-                        TextField(locale.text("Historical max"), text: $limit).font(.caption.monospacedDigit())
-                            .frame(width: 128).onChange(
-                                of: limit
-                            ) { if let validLimit { store.prefs.limit = validLimit } }
-                        if validLimit == nil {
-                            Text(locale.text("Enter a positive integer or 0.")).foregroundStyle(
-                                TDColor.statusExceeds
-                            )
-                            .font(.caption)
-                        }
-                    }
                 }
                 row("Daily budget", "USD threshold for the cost trend chart.") {
                     TextField("USD", value: $store.prefs.budget, format: .number).font(.caption.monospacedDigit())
@@ -124,13 +108,9 @@ struct SettingsView: View {
             }
         }.formStyle(.grouped).scrollIndicators(.never).tint(TDColor.ink).toggleStyle(.switch).controlSize(.small).onAppear {
             path = store.prefs.path
-            limit = store.prefs.limit == 0 ? "" : String(store.prefs.limit)
             login = SMAppService.mainApp.status
         }.onChange(of: store.prefs.path) { _, newValue in
             if path != newValue { path = newValue }
-        }.onChange(of: store.prefs.limit) { _, newValue in
-            let formatted = newValue == 0 ? "" : String(newValue)
-            if limit != formatted { limit = formatted }
         }.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in login = SMAppService.mainApp.status
         }
