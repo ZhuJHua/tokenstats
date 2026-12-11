@@ -1,0 +1,16 @@
+# SwiftPM / Xcode
+.build/
+.swiftpm/
+build/
+dist/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+*.xcuserstate
+Package.resolved
+
+# macOS
+.DS_Store
+
+# Local
+*.log
