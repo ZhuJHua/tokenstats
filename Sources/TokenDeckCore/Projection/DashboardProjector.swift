@@ -22,6 +22,7 @@ public enum DashboardProjector {
         var agentTokens: [String: Int] = [:]
         var dayRows: [(Date, CCUsagePeriodRow)] = []
         var daily: [Date: UsageBucket] = [:]
+        var agentIDsByDay: [Date: [String]] = [:]
         var earliest = today
         for row in payload.unified.daily {
             for id in row.metadata?.agents ?? [] { agentTokens[id, default: 0] += 0 }
@@ -30,6 +31,7 @@ public enum DashboardProjector {
             earliest = min(earliest, day)
             if let item = bucket(row, date: day, agent: filter.agent, showCost: showCost) {
                 daily[day] = item
+                agentIDsByDay[day] = filter.agent.map { [$0] } ?? row.metadata?.agents ?? Array(item.byAgent.keys)
                 dayRows.append((day, row))
             }
         }
@@ -43,6 +45,9 @@ public enum DashboardProjector {
         for section in [payload.unified.weekly, payload.unified.monthly] {
             var sectionTokens: [String: Int] = [:]
             for row in section {
+                if filter.timeRange == .allTime, payload.unified.daily.isEmpty, let date = dates.period(row.period) {
+                    earliest = min(earliest, date)
+                }
                 for slice in row.agents { sectionTokens[slice.agent, default: 0] += slice.totalTokens }
                 for id in row.metadata?.agents ?? [] { sectionTokens[id, default: 0] += 0 }
             }
@@ -95,6 +100,30 @@ public enum DashboardProjector {
         }
         func buckets(_ unit: Granularity) -> [UsageBucket] {
             if unit == .daily { return selected }
+            if !payload.unified.daily.isEmpty {
+                let component: Calendar.Component = unit == .weekly ? .weekOfYear : .month
+                let groups = Dictionary(grouping: selected) { calendar.dateInterval(of: component, for: $0.date)!.start }
+                let label = DateFormatter()
+                label.locale = Locale(identifier: "en_US_POSIX")
+                label.calendar = calendar
+                label.timeZone = calendar.timeZone
+                label.dateFormat = unit == .weekly ? "yyyy-MM-dd" : "yyyy-MM"
+                return groups.map { start, days in
+                    var byAgent: [String: UsageAmount] = [:], ids = Set<String>(), models = Set<String>()
+                    var usage = UsageAmount(), provenance = PricingProvenance.calculated
+                    for day in days {
+                        usage.add(day.usage)
+                        for (id, amount) in day.byAgent { byAgent[id, default: .init()].add(amount) }
+                        ids.formUnion(day.byAgent.keys)
+                        ids.formUnion(agentIDsByDay[day.date] ?? [])
+                        models.formUnion(day.models)
+                        if day.provenance.rawValue > provenance.rawValue { provenance = day.provenance }
+                    }
+                    let agents = ids.count == 1 ? agentName(ids.first!) : "\(ids.count) agents"
+                    return UsageBucket(date: start, period: label.string(from: start), usage: usage, byAgent: byAgent,
+                                       agentLabel: agents, models: models.sorted(), provenance: provenance)
+                }.sorted { $0.date < $1.date }
+            }
             let rows = unit == .weekly ? payload.unified.weekly : payload.unified.monthly
             return rows.compactMap { row in
                 guard let date = dates.period(row.period), date < range.upperBound,
@@ -108,6 +137,8 @@ public enum DashboardProjector {
         let trend = selected.compactMap { row -> TrendPoint? in
             (visible ? row.usage.cost : Double(row.usage.totalTokens)).map { .init(date: row.date, value: $0, totalTokens: row.usage.totalTokens) }
         }
+        let averageStart = filter.timeRange == .allTime ? selected.first?.date ?? range.lowerBound : range.lowerBound
+        let averageDays = calendar.dateComponents([.day], from: averageStart, to: range.upperBound).day ?? days
         let blocks = blockSummaries(payload, filter: filter, showCost: showCost, now: now, dates: &dates)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -143,7 +174,7 @@ public enum DashboardProjector {
                      costDeltaPercent: delta(sum.cost, prior.cost), tokenDeltaPercent: delta(Double(sum.totalTokens), Double(prior.totalTokens)),
                      costSparkline: selected.compactMap(\.usage.cost), estimatedCacheSavings: savings, activeAgentCount: activeAgents.count,
                      overviewBuckets: overview, ledger: ledger, trend: trend,
-                     trendAverage: trend.isEmpty ? nil : trend.reduce(0) { $0 + $1.value } / Double(trend.count), dailyBudget: visible ? filter.dailyBudget : nil,
+                     trendAverage: trend.isEmpty ? nil : trend.reduce(0) { $0 + $1.value } / Double(max(1, averageDays)), dailyBudget: visible ? filter.dailyBudget : nil,
                      models: models, donut: donut, heatmap: CalendarHeatmapBuilder.build(daily: daily, blocks: blocks, now: now, calendar: calendar),
                      sessions: sessions(payload.unified.session, range, filter, showCost, &dates), projects: projects(payload.instances, range, filter, showCost, &dates),
                      activeBlock: blocks.first { $0.isActive && $0.start <= now && now < $0.end },

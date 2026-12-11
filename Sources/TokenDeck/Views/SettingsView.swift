@@ -5,6 +5,7 @@ import TokenDeckCore
 struct SettingsView: View {
     @Bindable var store: AppStore
     @State private var login = SMAppService.mainApp.status
+    @State private var loginBusy = false
     @State private var loginError: String?
     @State private var limit = ""
     @State private var path = ""
@@ -89,7 +90,7 @@ struct SettingsView: View {
                         "",
                         isOn: Binding(
                             get: { login == .enabled || login == .requiresApproval }, set: toggleLogin)
-                    ).labelsHidden().disabled(login == .notFound)
+                    ).labelsHidden().disabled(loginBusy || login == .notFound)
                 }
                 row("Global shortcut", "Reserved shortcut (display only)") { Tag("⌥⌘T") }
                 row("Appearance", "") {
@@ -121,7 +122,13 @@ struct SettingsView: View {
         }
     }
     private func toggleLogin(_ enable: Bool) {
+        guard !loginBusy else { return }
+        loginBusy = true
         Task {
+            defer {
+                login = SMAppService.mainApp.status
+                loginBusy = false
+            }
             do {
                 if enable {
                     try SMAppService.mainApp.register()
@@ -130,7 +137,6 @@ struct SettingsView: View {
                 }
                 loginError = nil
             } catch { loginError = error.localizedDescription }
-            login = SMAppService.mainApp.status
         }
     }
     private func choice<T: CaseIterable & Hashable & RawRepresentable>(_ binding: Binding<T>) -> some View

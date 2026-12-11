@@ -12,21 +12,26 @@ if [[ " $* " == *" --regen-icon "* || ! -s Resources/AppIcon.icns ]]; then
     fi
     cp "$scratch/AppIcon.icns" Resources/AppIcon.icns
 fi
-# Host architecture by default; pass --universal for an arm64 + x86_64 binary.
-architectures=(--arch "$(uname -m)")
+# Host architecture by default; pass --universal for an arm64 + x86_64 binary (fails fast if unavailable).
+universal=false
 if [[ " $* " == *" --universal "* ]]; then
+    universal=true
     architectures=(--arch arm64 --arch x86_64)
-fi
-if ! swift build -c release "${architectures[@]}"; then
+else
     architectures=(--arch "$(uname -m)")
-    swift build -c release "${architectures[@]}"
 fi
+swift build -c release "${architectures[@]}"
 bin=$(swift build -c release "${architectures[@]}" --show-bin-path)
+if $universal; then
+    archs=$(lipo -archs "$bin/TokenDeck")
+    [[ $archs == *arm64* && $archs == *x86_64* ]] || { echo "error: universal build missing an architecture: $archs" >&2; exit 1; }
+fi
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/TokenDeck" "$app/Contents/MacOS/TokenDeck"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cp LICENSE "$app/Contents/Resources/LICENSE"
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"

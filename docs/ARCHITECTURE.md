@@ -26,7 +26,7 @@ token_dashboard/
 │   ├── ARCHITECTURE.md                     # This document
 │   └── DESIGN_SPEC.md                      # Visual tokens, typography, layout & chart specs
 ├── scripts/
-│   └── bundle_app.sh                       # Builds release binary & assembles dist/TokenDeck.app
+│   └── bundle_app.sh                       # Builds release binary & assembles build/TokenDeck.app
 ├── Resources/
 │   ├── Info.plist                          # Bundle metadata, LSMinimumSystemVersion 14.0
 │   └── AppIcon.icns                        # macOS app icon
@@ -91,8 +91,8 @@ token_dashboard/
   - `TokenDeckTests` (`.testTarget`, dependencies: `["TokenDeckCore"]`, resources: `[.copy("Fixtures")]`).
 - **macOS `.app` Assembly (`scripts/bundle_app.sh`)**:
   - Raw SwiftPM binaries lack an `.app` bundle identity, which breaks `SMAppService.mainApp`, `UserDefaults` domain stability, app icon display, and `MenuBarExtra` polish.
-  - `scripts/bundle_app.sh` builds `swift build -c release`, assembles `dist/TokenDeck.app/Contents/{MacOS,Resources}`, places the executable strictly at `Contents/MacOS/TokenDeck` (with `CFBundleExecutable = TokenDeck` in `Info.plist`), writes `Info.plist` (`CFBundleIdentifier = com.tokendeck.app`, `CFBundlePackageType = APPL`, `LSMinimumSystemVersion = 14.0`, `NSHighResolutionCapable = true`), copies `AppIcon.icns` into `Contents/Resources/`, and ad-hoc codesigns (`codesign --force --deep --sign - dist/TokenDeck.app`).
-  - **Resource safety (`Bundle.module` quirk)**: SwiftPM 6.0's generated `Bundle.module` accessor searches `Bundle.main.bundleURL/<bundle>` (app root, not `Contents/Resources`) and falls back to an absolute build path. In v1.0, `TokenDeckCore` ships **zero runtime resources** (test fixtures live solely in `TokenDeckTests`), completely avoiding `Bundle.module` relocation failures. Packaging verification must launch a relocated copy of `dist/TokenDeck.app` outside the build tree.
+  - `scripts/bundle_app.sh` builds `swift build -c release`, assembles `build/TokenDeck.app/Contents/{MacOS,Resources}`, places the executable strictly at `Contents/MacOS/TokenDeck` (with `CFBundleExecutable = TokenDeck` in `Info.plist`), writes `Info.plist` (`CFBundleIdentifier = com.tokendeck.app`, `CFBundlePackageType = APPL`, `LSMinimumSystemVersion = 14.0`, `NSHighResolutionCapable = true`), copies `AppIcon.icns` into `Contents/Resources/`, and ad-hoc codesigns (`codesign --force --deep --sign - build/TokenDeck.app`).
+  - **Resource safety (`Bundle.module` quirk)**: SwiftPM 6.0's generated `Bundle.module` accessor searches `Bundle.main.bundleURL/<bundle>` (app root, not `Contents/Resources`) and falls back to an absolute build path. In v1.0, `TokenDeckCore` ships **zero runtime resources** (test fixtures live solely in `TokenDeckTests`), completely avoiding `Bundle.module` relocation failures. Packaging verification must launch a relocated copy of `build/TokenDeck.app` outside the build tree.
   - **Dock vs Menu-Bar-Only Mode & Reachability Guard**: `Info.plist` sets `LSUIElement = false` so launching the `.app` opens the main Dashboard window cleanly. A Settings toggle ("Menu Bar Only / Hide Dock Icon") switches `NSApp.setActivationPolicy(.accessory)` vs `.regular` at runtime. **Reachability invariant**: the app never permits both Dock icon and `MenuBarExtra` to be hidden simultaneously (disabling `showMenuBarExtra` forces `.regular` policy; closing the last window keeps the app alive in the menu bar when `MenuBarExtra` is active). Clicking "Open Dashboard" from the popover calls `NSApp.activate(ignoringOtherApps: true)` and `openWindow(id: "dashboard")`.
 
 ---
@@ -256,7 +256,7 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
 ## 5. Acceptance Criteria & Unit Test Plan
 
 ### Acceptance Criteria (v1.0)
-1. **Build & Test**: `swift build` and `swift test` pass cleanly under Swift 6 strict concurrency with zero warnings; `./scripts/bundle_app.sh` produces a clickable `dist/TokenDeck.app`.
+1. **Build & Test**: `swift build` and `swift test` pass cleanly under Swift 6 strict concurrency with zero warnings; `./scripts/bundle_app.sh` produces a clickable `build/TokenDeck.app`.
 2. **Real-Data Fidelity**: Against live `ccusage v20.x` on local logs, all KPIs, charts, model breakdowns, sessions, projects, and 5h billing blocks render accurately with zero decoding errors across `auto`, `calculate`, `display`, and `hide` (`--no-cost`) modes.
 3. **Responsiveness**: Cold launch shows cached snapshot in `<100 ms`; time-range and agent filter switches update in `<10 ms` in-memory; large `ccusage` JSON outputs (>1 MB) never deadlock subprocess pipes.
 4. **Resilience**: Missing `ccusage` binary shows the friendly onboarding view with working `bunx`/`npx` fallback and custom path picker; CLI timeouts/errors preserve the last valid snapshot with a non-blocking banner.

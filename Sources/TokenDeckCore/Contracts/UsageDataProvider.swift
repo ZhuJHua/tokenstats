@@ -37,4 +37,17 @@ public struct RawUsagePayload: Codable, Equatable, Sendable {
         self.options = options
         self.warnings = warnings
     }
+
+    public func retainingFailedReports(from previous: Self?) -> Self {
+        guard let previous, options.costMode == previous.options.costMode else { return self }
+        var merged = self
+        if blocks == nil, options.tokenLimit == previous.options.tokenLimit,
+           warnings.contains(where: { $0.hasPrefix("blocks:") }) {
+            merged.blocks = previous.blocks
+        }
+        if instances == nil, options.includeProjects, warnings.contains(where: { $0.hasPrefix("instances:") }) {
+            merged.instances = previous.instances
+        }
+        return merged
+    }
 }

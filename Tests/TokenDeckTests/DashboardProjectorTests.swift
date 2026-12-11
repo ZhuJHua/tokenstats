@@ -24,6 +24,68 @@ final class DashboardProjectorTests: XCTestCase {
             XCTAssertEqual(DashboardProjector.project(payload: payload, filter: f, now: fixedNow, calendar: calendar).ledger.map(\.period), ["2026-12"])
         }
     }
+    func testGroupedBucketsContainOnlySelectedDays() throws {
+        let payload = try fixturePayload()
+        var calendar = utc
+        calendar.firstWeekday = 1 // Sunday; the raw CLI fixture uses Monday.
+        for range in [TimeRange.today, .last7d, .last30d, .thisMonth] {
+            for agent in [nil, "codex"] as [String?] {
+                var filter = DashboardFilter()
+                filter.agent = agent
+                filter.timeRange = range
+                let daily = DashboardProjector.project(payload: payload, filter: filter, now: fixedNow, calendar: calendar).ledger
+                for unit in [Granularity.weekly, .monthly] {
+                    filter.granularity = unit
+                    let grouped = DashboardProjector.project(payload: payload, filter: filter, now: fixedNow, calendar: calendar).ledger
+                    let component: Calendar.Component = unit == .weekly ? .weekOfYear : .month
+                    let expected = Dictionary(grouping: daily) { calendar.dateInterval(of: component, for: $0.date)!.start }
+                    XCTAssertEqual(grouped.map(\.date), expected.keys.sorted())
+                    XCTAssertEqual(grouped.reduce(0) { $0 + $1.usage.totalTokens }, daily.reduce(0) { $0 + $1.usage.totalTokens })
+                    for bucket in grouped {
+                        let days = try XCTUnwrap(expected[bucket.date])
+                        XCTAssertEqual(bucket.usage, days.reduce(into: UsageAmount()) { $0.add($1.usage) })
+                        var agents: [String: UsageAmount] = [:]
+                        for day in days {
+                            for (id, usage) in day.byAgent { agents[id, default: .init()].add(usage) }
+                        }
+                        XCTAssertEqual(bucket.byAgent, agents)
+                        XCTAssertEqual(bucket.models, Set(days.flatMap(\.models)).sorted())
+                        XCTAssertEqual(bucket.provenance.rawValue, days.map(\.provenance.rawValue).max())
+                    }
+                    if range == .today { XCTAssertEqual(grouped.first?.period, unit == .weekly ? "2026-12-06" : "2026-12") }
+                }
+            }
+        }
+    }
+    func testSparseTrendUsesCalendarDaysAndLongOverviewUsesDailyData() throws {
+        var p = try fixturePayload(), f = DashboardFilter()
+        p.unified.daily = Array(p.unified.daily.suffix(2))
+        p.unified.daily[0].period = "2026-09-01"
+        for mode in [CostMode.auto, .hide] {
+            f.costMode = mode
+            for (range, days) in [(TimeRange.last7d, 7), (.allTime, 102)] {
+                f.timeRange = range
+                let s = DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc)
+                let total = mode == .hide ? Double(s.totals.totalTokens) : try XCTUnwrap(s.totals.cost)
+                XCTAssertEqual(try XCTUnwrap(s.trendAverage), total / Double(days), accuracy: 1e-9)
+                XCTAssertEqual(s.overviewBuckets.reduce(0) { $0 + $1.usage.totalTokens }, s.totals.totalTokens)
+            }
+        }
+    }
+    func testRawRollupFallbackRequiresAbsentDailySection() throws {
+        var p = try fixturePayload(), f = DashboardFilter()
+        f.timeRange = .today
+        p.unified.daily.removeLast() // An empty selection must not pull in earlier days.
+        for unit in [Granularity.weekly, .monthly] {
+            f.granularity = unit
+            XCTAssertTrue(DashboardProjector.project(payload: p, filter: f, now: fixedNow, calendar: utc).ledger.isEmpty)
+            var sparse = p
+            sparse.unified.daily = []
+            let rows = DashboardProjector.project(payload: sparse, filter: f, now: fixedNow, calendar: utc).ledger
+            let raw = unit == .weekly ? p.unified.weekly : p.unified.monthly
+            XCTAssertEqual(rows.map(\.usage.totalTokens), [try XCTUnwrap(raw.last).totalTokens])
+        }
+    }
     func testDSTAndFractionalOffset() throws {
         var payload = try fixturePayload(), f = DashboardFilter()
         f.timeRange = .today

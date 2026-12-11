@@ -44,7 +44,7 @@ swift run TokenDeck
 open build/TokenDeck.app
 ```
 
-The bundler builds for the host architecture (pass `--universal` for an arm64 + x86_64 binary). It packages the icon and metadata, then ad-hoc signs and verifies the bundle. Pass `--regen-icon` to redraw the icon. Use the bundled app for Launch at Login.
+The bundler builds for the host architecture (pass `--universal` for an arm64 + x86_64 binary; it fails if either slice is missing). It packages the icon and metadata, then ad-hoc signs and verifies the bundle. Pass `--regen-icon` to redraw the icon. Use the bundled app for Launch at Login.
 
 ## Architecture
 

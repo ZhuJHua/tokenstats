@@ -20,7 +20,7 @@ struct CLIOnboardingView: View {
                         NSPasteboard.general.setString(command, forType: .string)
                         copied = command
                     } label: {
-                        Image(systemName: copied == command ? "checkmark" : "document.on.document")
+                        Image(systemName: copied == command ? "checkmark" : "doc.on.doc")
                     }.help("Copy install command")
                 }.padding(8).background(TDColor.controlSurface, in: RoundedRectangle(cornerRadius: 5))
             }

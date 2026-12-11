@@ -21,6 +21,37 @@ import XCTest
             XCTAssertEqual(args.last, "500")
         }
     }
+    func testPartialRefreshRetainsCompatibleReportsAndWarnings() async throws {
+        let prior = try fixturePayload()
+        var incoming = prior
+        incoming.blocks = nil
+        incoming.instances = nil
+        incoming.fetchedAt = fixedNow.addingTimeInterval(60)
+        incoming.warnings = ["blocks: timeout", "instances: invalid JSON"]
+        let merged = incoming.retainingFailedReports(from: prior)
+        var expected = incoming
+        expected.blocks = prior.blocks
+        expected.instances = prior.instances
+        XCTAssertEqual(merged, expected)
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await SnapshotDiskCache(directory: dir).write(merged, generation: 1)
+        let entry = await SnapshotDiskCache(directory: dir).load()
+        XCTAssertEqual(entry?.payload, expected)
+        incoming.options.tokenLimit = .fixed(500)
+        XCTAssertNil(incoming.retainingFailedReports(from: prior).blocks)
+        XCTAssertEqual(incoming.retainingFailedReports(from: prior).instances, prior.instances)
+        incoming.options.costMode = .hide
+        XCTAssertEqual(incoming.retainingFailedReports(from: prior), incoming)
+        incoming.options = prior.options
+        incoming.options.includeProjects = false
+        XCTAssertNil(incoming.retainingFailedReports(from: prior).instances)
+        incoming.warnings = []
+        XCTAssertEqual(incoming.retainingFailedReports(from: prior), incoming)
+        incoming.blocks = prior.blocks
+        incoming.blocks?.blocks = []
+        XCTAssertEqual(incoming.retainingFailedReports(from: prior).blocks?.blocks.count, 0)
+    }
     func testEndToEndAndOptionalFailure() async throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }

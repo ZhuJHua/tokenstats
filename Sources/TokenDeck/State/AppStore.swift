@@ -119,6 +119,7 @@ struct Preferences: Codable, Equatable {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var manualToast = false
     @ObservationIgnored private var inFlight: UsageQueryOptions?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var toastTimer: Task<Void, Never>?
     @ObservationIgnored private var projection: Task<Void, Never>?
@@ -157,6 +158,8 @@ struct Preferences: Codable, Equatable {
     func sleep(_ value: Bool) {
         sleeping = value
         if value, inFlight != nil {
+            refreshTask?.cancel()
+            refreshTask = nil
             refreshGeneration += 1
             let previous = coordinator
             coordinator = RefreshCoordinator(provider: provider)
@@ -182,6 +185,9 @@ struct Preferences: Codable, Equatable {
         }
     }
     private func configureProvider() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        refreshGeneration += 1
         let previous = coordinator
         Task { await previous.cancel() }
         provider = CCUsageCLIProvider(mode: prefs.mode, allowPackageRunners: true)
@@ -202,13 +208,15 @@ struct Preferences: Codable, Equatable {
         options.tokenLimit = prefs.limit > 0 ? .fixed(prefs.limit) : .max
         options.timezoneIdentifier = TimeZone.current.identifier
         guard options != inFlight else { return }
+        refreshTask?.cancel()
         refreshGeneration += 1
         let generation = refreshGeneration
         let provider = provider
         let coordinator = coordinator
         inFlight = options
         refreshing = true
-        Task {
+        refreshTask = Task {
+            guard !Task.isCancelled else { return }
             let status: CCUsageCLIStatus
             if case .ready = cli, let cli { status = cli } else { status = await provider.checkStatus() }
             guard generation == refreshGeneration else { return }
@@ -216,6 +224,7 @@ struct Preferences: Codable, Equatable {
             defer {
                 if generation == refreshGeneration {
                     refreshing = false
+                    refreshTask = nil
                     inFlight = nil
                     manualToast = false
                 }
@@ -232,7 +241,8 @@ struct Preferences: Codable, Equatable {
             let outcome = await coordinator.refresh(options: options)
             guard generation == refreshGeneration else { return }
             switch outcome.result {
-            case .success(let payload):
+            case .success(let incoming):
+                let payload = incoming.retainingFailedReports(from: raw)
                 raw = payload
                 lastUpdated = payload.fetchedAt
                 banner = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")

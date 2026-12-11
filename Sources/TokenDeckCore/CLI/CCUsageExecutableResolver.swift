@@ -1,16 +1,21 @@
 import Foundation
 
 public actor CCUsageExecutableResolver {
+    private let directVersionTimeout: TimeInterval
+    private let versionRunner: CCUsageProcessRunner
     private let home: URL
     private let isExecutable: @Sendable (String) -> Bool
     private let shellProbe: @Sendable (String) async -> String?
     private var probes: [String: Task<String?, Never>] = [:]
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                directVersionTimeout: TimeInterval = 5, versionRunner: CCUsageProcessRunner = .init(),
                 isExecutable: @escaping @Sendable (String) -> Bool = { path in
                     var directory: ObjCBool = false
                     return FileManager.default.fileExists(atPath: path, isDirectory: &directory) && !directory.boolValue && FileManager.default.isExecutableFile(atPath: path)
                 }, shellProbe: (@Sendable (String) async -> String?)? = nil) {
+        self.directVersionTimeout = directVersionTimeout
+        self.versionRunner = versionRunner
         self.home = home
         self.isExecutable = isExecutable
         self.shellProbe = shellProbe ?? { name in
@@ -24,10 +29,18 @@ public actor CCUsageExecutableResolver {
     private func find(_ name: String) async -> String? {
         let dirs = ["/opt/homebrew/bin", "/usr/local/bin"] + [".bun/bin", ".npm-global/bin", ".volta/bin", ".local/bin", ".nix-profile/bin"].map { home.appendingPathComponent($0).path }
         if let path = dirs.lazy.map({ "\($0)/\(name)" }).first(where: isExecutable) { return path }
-        let probe = probes[name] ?? Task { await shellProbe(name) }
-        probes[name] = probe
-        guard let path = await probe.value, path.hasPrefix("/"), isExecutable(path) else { return nil }
-        return path
+        while !Task.isCancelled {
+            let probe = probes[name] ?? Task { await shellProbe(name) }
+            probes[name] = probe
+            let path = await withTaskCancellationHandler { await probe.value } onCancel: { probe.cancel() }
+            if probe.isCancelled {
+                if probes[name] == probe { probes[name] = nil }
+                continue  // An uncancelled caller sharing this probe retries detection.
+            }
+            guard let path, path.hasPrefix("/"), isExecutable(path) else { return nil }
+            return path
+        }
+        return nil
     }
 
     public func resolve(_ mode: CCUsageExecutableMode = .autoDetect, allowPackageRunners: Bool = false) async throws -> ResolvedCommand {
@@ -41,6 +54,7 @@ public actor CCUsageExecutableResolver {
         case .npx: names = ["npx"]
         }
         for name in names {
+            try Task.checkCancellation()
             if let path = await find(name) {
                 let prefix = name == "bunx" ? ["ccusage"] : name == "npx" ? ["-y", "ccusage"] : []
                 return .init(executableURL: URL(fileURLWithPath: path), prefixArguments: prefix,
@@ -51,7 +65,8 @@ public actor CCUsageExecutableResolver {
     }
 
     public func probeVersion(_ command: ResolvedCommand) async throws -> String {
-        let data = try await CCUsageProcessRunner().run(command, arguments: ["--version"], timeout: 5)
+        let timeout = command.isPackageRunner ? versionRunner.packageTimeout : directVersionTimeout
+        let data = try await versionRunner.run(command, arguments: ["--version"], timeout: timeout)
         let text = String(decoding: data, as: UTF8.self)
         guard let range = text.range(of: #"\b\d+\.\d+\.\d+(?:[-+][\w.-]+)?\b"#, options: .regularExpression) else {
             throw CCUsageError.launchFailed("Unrecognized version: \(text.prefix(128))")

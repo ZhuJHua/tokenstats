@@ -3,14 +3,15 @@ import TokenDeckCore
 
 struct CalendarHeatmapView: View {
     let heatmap: Heatmap, showBlocks: Bool
+    private var displayingBlocks: Bool { showBlocks && !heatmap.blocks.isEmpty }
     private let weekdays = ["Mo", "", "We", "", "Fr", "", ""]
     private let shades = [0.0, 0.28, 0.50, 0.75, 1.0]
     private func cell(_ c: ActivityCell) -> some View {
         RoundedRectangle(cornerRadius: 2).fill(TDColor.controlSurface).overlay(
             RoundedRectangle(cornerRadius: 2).fill(
                 TDColor.tokenCacheRead.opacity(shades[min(shades.count - 1, max(0, c.intensity))]))
-        ).frame(width: showBlocks ? nil : 10, height: 10).help(
-            "\(c.date.formatted(date: .abbreviated,time: showBlocks ? .shortened : .omitted))\n\(TDFormat.tokens(c.tokens)) tokens\(c.cost.map { " · " + money($0) } ?? "")"
+        ).frame(width: displayingBlocks ? nil : 10, height: 10).help(
+            "\(c.date.formatted(date: .abbreviated,time: displayingBlocks ? .shortened : .omitted))\n\(TDFormat.tokens(c.tokens)) tokens\(c.cost.map { " · " + money($0) } ?? "")"
         )
     }
     var body: some View {
@@ -18,12 +19,12 @@ struct CalendarHeatmapView: View {
             HStack {
                 Heading(
                     "Activity heatmap",
-                    showBlocks && !heatmap.blocks.isEmpty
+                    displayingBlocks
                         ? "Recent billing block activity" : "Daily activity intensity")
                 Spacer()
                 Image(systemName: "waveform.path.ecg")
             }
-            if showBlocks && !heatmap.blocks.isEmpty {
+            if displayingBlocks {
                 HStack(spacing: 3) { ForEach(heatmap.blocks, id: \.date) { cell($0) } }
             } else {
                 HStack(alignment: .bottom, spacing: 3) {

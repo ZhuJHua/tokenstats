@@ -33,6 +33,20 @@ import XCTest
             catch { XCTAssertEqual(error as? CCUsageError, .notInstalled) }
         }
     }
+    func testPackageVersionProbeAllowsColdStart() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = try script("sleep 0.2; echo ccusage 20.1.3", in: dir)
+        var runner = CCUsageProcessRunner()
+        runner.packageTimeout = 1.5
+        let resolver = CCUsageExecutableResolver(directVersionTimeout: 0.05, versionRunner: runner)
+        let direct = ResolvedCommand(executableURL: url, displayName: "ccusage")
+        do { _ = try await resolver.probeVersion(direct); XCTFail("Expected direct timeout") }
+        catch { XCTAssertEqual(error as? CCUsageError, .timeout) }
+        let package = ResolvedCommand(executableURL: url, displayName: "bunx ccusage", isPackageRunner: true)
+        let version = try await resolver.probeVersion(package)
+        XCTAssertEqual(version, "20.1.3")
+    }
     func testLoginProbeRunsOnce() async throws {
         actor Counter { var value = 0; func increment() { value += 1 } }
         let counter = Counter()
