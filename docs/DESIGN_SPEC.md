@@ -1,8 +1,17 @@
 # TokenDeck — Native macOS SwiftUI Design Specification
 
-> **Source of Truth**: Extracted directly from the OpenDesign interactive prototype (`tokendeck`: `index.html`, `styles.css`, `data.js`, `app.js`).  
-> **Target Platform**: macOS 14.0+ (Sonoma / Sequoia), native SwiftUI + Apple Swift Charts (`NavigationSplitView` + `MenuBarExtra(.window)`).  
-> **Aesthetic Direction**: Native macOS Precision Telemetry — Apple HIG translucency, `1pt` hairline structure, monospaced tabular numerals, and calm high-density legibility in both Dark and Light modes.
+## Scheme B · Quiet monochrome Swiss editorial
+
+The current app follows `style.css` and `app.js` from the Scheme B prototype. The original design notes below are retained for historical reference.
+
+| Role | Light | Dark |
+| --- | --- | --- |
+| Canvas / paper | `#FAFAFA` / `#FFFFFF` | `#0A0A0C` / `#131316` |
+| Ink / secondary / muted | `#09090B` / `#52525B` / `#A1A1AA` | `#FAFAFA` / `#A1A1AA` / `#63636B` |
+| Axis / data / mid / cache | `#77777F` / `#18181B` / `#A4A4AB` / `#D4D4D8` | `#A1A1AA` / `#F4F4F5` / `#74747C` / `#3F3F46` |
+| Line / track / selection | `#E4E4E7` / `#EFEFF1` / `#E3E3E6` | white at 9% / `#232327` / `#343439` |
+
+Use flat paper, 10 pt corners, hairline rules and tabular figures for charts and ledgers. Reserve the status tint for errors and exceeded limits. On macOS 26 and later, custom floating controls use native Liquid Glass alongside native window chrome. On macOS 14–15 they use regular material, a one-pixel specular rim and a subtle shadow.
 
 ---
 

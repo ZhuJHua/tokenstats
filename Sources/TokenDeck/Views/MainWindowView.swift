@@ -6,14 +6,14 @@ struct MainWindowView: View {
     @Environment(\.locale) private var locale
     @State private var custom = false
     private let ranges: [(TimeRange, String)] = [
-        (.today, "Today"), (.last7d, "7D"), (.last30d, "30D"), (.thisMonth, "Month"), (.allTime, "All"),
+        (.today, "Today"), (.last7d, "7D"), (.last30d, "30D"), (.allTime, "All"),
     ]
     var body: some View {
         NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 178, ideal: 210, max: 240)
+            sidebar.navigationSplitViewColumnWidth(min: 178, ideal: 184, max: 240)
         } detail: {
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(TDColor.windowBackground)
+                .background(TDColor.canvas)
                 .inspector(isPresented: $store.isInspectorPresented) {
                     Group {
                         if let item = store.inspection {
@@ -27,14 +27,20 @@ struct MainWindowView: View {
                     if let toast = store.toast {
                         Text(locale.text(toast)).padding(10).background(.regularMaterial, in: .capsule).padding()
                     }
-                }.toolbar { toolbar }
-        }.navigationTitle("").sheet(isPresented: $custom) {
+                }.toolbar { if store.page != .settings { toolbar } }
+        }.tint(TDColor.ink).foregroundStyle(TDColor.ink).navigationTitle("").sheet(isPresented: $custom) {
             CustomRangeSheet(current: store.filter.timeRange) { store.filter.timeRange = $0 }
         }.frame(minWidth: 900, minHeight: 640)
     }
     @ViewBuilder private var content: some View {
         if store.page == .settings {
-            SettingsView(store: store)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(store.page.title(locale: locale)).font(.largeTitle.weight(.semibold)).padding(.horizontal, 32)
+                    .padding(.top, 24)
+                Text(locale.text("TokenDeck preferences")).font(.caption.monospaced()).foregroundStyle(TDColor.sub)
+                    .padding(.horizontal, 32)
+                SettingsView(store: store)
+            }
         } else if store.page == .sessions, let snapshot = store.snapshot {
             VStack(alignment: .leading, spacing: 12) {
                 header.padding([.horizontal, .top], 20)
@@ -42,7 +48,7 @@ struct MainWindowView: View {
             }
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 20) {
                     header
                     if let s = store.snapshot {
                         switch store.page {
@@ -64,18 +70,17 @@ struct MainWindowView: View {
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            }.contentMargins(.all, 20, for: .scrollContent).id(store.page)
+            }.contentMargins(.horizontal, 32, for: .scrollContent).contentMargins(
+                .vertical, 24, for: .scrollContent
+            ).scrollIndicators(.hidden).id(store.page)
         }
     }
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(store.page.title(locale: locale)).font(.title.bold())
+            Text(store.page.title(locale: locale)).font(.largeTitle.weight(.semibold))
             if let s = store.snapshot {
-                Label(
-                    TDFormat.dateRange(s.range, locale: locale) + " · "
-                        + (store.filter.agent.map(DashboardProjector.agentName) ?? locale.text("All Agents")),
-                    systemImage: "calendar"
-                ).foregroundStyle(.secondary)
+                Text(TDFormat.dateRange(s.range, locale: locale)).font(.caption.monospaced()).foregroundStyle(
+                    TDColor.sub)
             }
             if let banner = store.banner {
                 VStack(alignment: .leading, spacing: 4) {
@@ -88,70 +93,69 @@ struct MainWindowView: View {
                         Text(detail).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(3)
                             .textSelection(.enabled).help(detail)
                     }
-                }.padding(8).background(TDColor.warningSoftFill, in: .rect(cornerRadius: 6))
+                }.padding(8).background(TDColor.track, in: .rect(cornerRadius: 6))
             }
         }
     }
     private var sidebar: some View {
-        List(selection: $store.page) {
-            Section(locale.text("sidebar.workspace")) {
-                ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { page in
-                    let label = Label(page.title(locale: locale), systemImage: page.symbol)
-                    if page == .blocks, let value = store.snapshot?.activeBlock?.currentPercentOfLimit {
-                        label.badge(Text(percent(value))).tag(page)
-                    } else {
-                        label.tag(page)
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 8) {
+                TokenDeckMark().fill(TDColor.ink).frame(width: 25, height: 25)
+                Text(verbatim: "TokenDeck").font(.title2.weight(.semibold))
+            }.padding(.horizontal, 8)
+            VStack(spacing: 4) {
+                ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { page in nav(page) }
+            }
+            Spacer()
+            VStack(alignment: .leading, spacing: 8) {
+                nav(.settings)
+                HStack(spacing: 6) {
+                    Circle().fill(syncError ? TDColor.statusExceeds : TDColor.axis).frame(width: 5, height: 5)
+                    TimelineView(.periodic(from: .now, by: 1)) { tick in
+                        Text("ccusage · " + syncText(now: tick.date)).font(.caption2.monospacedDigit())
+                            .foregroundStyle(TDColor.sub)
                     }
-                }
+                }.padding(.horizontal, 8)
             }
-            Section(locale.text("sidebar.system")) {
-                Label(SectionPage.settings.title(locale: locale), systemImage: SectionPage.settings.symbol).tag(
-                    SectionPage.settings)
-            }
-        }.listStyle(.sidebar).safeAreaInset(edge: .top) {
-            Label {
-                Text("TokenDeck").font(.title2.bold())
-            } icon: {
-                TokenDeckMark().fill(TDColor.brandAccent).frame(width: 26, height: 26)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding()
-        }.safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    LivePill(store: store)
-                    Spacer()
-                    Age(date: store.lastUpdated)
-                }
-                Label(store.engine(locale: locale), systemImage: "terminal")
-                let agents = store.snapshot?.availableAgents ?? []
-                Label(
-                    L10n.agentSummary(count: agents.count, singleName: agents.first?.displayName, locale: locale),
-                    systemImage: "cpu")
-            }.font(.caption).padding()
-        }
+        }.padding(.horizontal, 12).padding(.vertical, 20)
+    }
+    private func nav(_ page: SectionPage) -> some View {
+        Button {
+            store.page = page
+        } label: {
+            Label(page.title(locale: locale), systemImage: page.symbol).padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(store.page == page ? TDColor.active : .clear, in: .rect(cornerRadius: 6))
+        }.buttonStyle(.plain).accessibilityAddTraits(store.page == page ? .isSelected : [])
+    }
+    private var syncError: Bool {
+        if case .error = store.cli { return true }
+        return store.cli == .missing || store.banner != nil
+    }
+    private func syncText(now: Date) -> String {
+        if store.refreshing { return locale.text("Syncing…") }
+        if syncError { return locale.text("Last sync issue") }
+        guard let date = store.lastUpdated else { return locale.text("Waiting") }
+        if now.timeIntervalSince(date) < 60 { return locale.text("Just synced") }
+        return locale.format("Synced %@", TDFormat.age(since: date, now: now, locale: locale))
     }
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
             Picker(locale.text("Time range"), selection: $store.presetRange) {
                 ForEach(ranges, id: \.0) { range, title in Text(locale.text(title)).tag(Optional(range)) }
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
-            Button(locale.text("Custom"), systemImage: "calendar") { custom = true }
-                .labelStyle(.titleAndIcon).fixedSize().tint(isCustom ? Color.accentColor : nil)
-            AgentPicker(store: store)
             Menu {
-                ForEach(CostMode.allCases, id: \.self) { mode in
-                    Button(locale.text(mode.label)) { store.filter.costMode = mode }
-                }
+                Button(locale.text("Month")) { store.filter.timeRange = .thisMonth }
+                Button(locale.text("Custom…")) { custom = true }
             } label: {
                 Label(
-                    store.filter.costMode == .hide
-                        ? locale.text("Hide Cost")
-                        : locale.format("Cost: %@", locale.text(store.filter.costMode.label)),
-                    systemImage: "dollarsign.circle")
-            }.labelStyle(.titleAndIcon).fixedSize()
+                    locale.text(store.filter.timeRange == .thisMonth ? "Month" : "Custom…"), systemImage: "calendar"
+                )
+            }
+            AgentPicker(store: store)
             RefreshButton(store: store)
         }
     }
-    private var isCustom: Bool { if case .custom = store.filter.timeRange { true } else { false } }
 }
 private struct CustomRangeSheet: View {
     @Environment(\.locale) private var locale

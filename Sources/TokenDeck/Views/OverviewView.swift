@@ -1,139 +1,105 @@
-import Charts
 import SwiftUI
 import TokenDeckCore
 
 struct OverviewView: View {
     @Environment(\.locale) private var locale
     let s: DashboardSnapshot, store: AppStore
+    @SceneStorage("overview.chartMode") private var mode = ChartMode.cost
+    @ScaledMetric(relativeTo: .largeTitle) private var metricSize: CGFloat = 36
+    private var displayedMode: ChartMode { !s.costVisible && mode == .cost ? .tokens : mode }
+    private var rangeTitle: String {
+        switch store.filter.timeRange {
+        case .today: "Today"
+        case .last7d: "7D"
+        case .last30d: "30D"
+        case .thisMonth: "Month"
+        case .allTime: "All"
+        case .custom: "Custom"
+        }
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    KPICardView(
-                        title: "Total Cost", symbol: "dollarsign.circle",
-                        value: s.costVisible ? locale.money(s.totals.cost) : "Hidden",
-                        footer: s.costVisible
-                            ? s.costDeltaPercent.map {
-                                locale.format("%@ vs previous period", TDFormat.percent($0))
-                            }
-                                ?? "No prior comparison" : "Spend hidden"
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(spacing: 0) {
+                Divider()
+                EditorialRow(
+                    columns: [.flexible(1.09), .fixed(1), .flexible(1), .fixed(1), .flexible(1)], spacing: 16,
+                    centerVertically: false
+                ) {
+                    metric(
+                        locale.text("Total Cost") + " · " + locale.text(rangeTitle),
+                        s.costVisible ? locale.money(s.totals.cost) : locale.text("Hidden")
                     ) {
-                        if s.costVisible {
-                            Chart(Array(s.costSparkline.enumerated()), id: \.offset) { i, c in
-                                LineMark(x: .value(locale.text("Period"), i), y: .value(locale.text("Cost"), c))
-                                    .foregroundStyle(
-                                        TDColor.tokenCacheRead
-                                    ).lineStyle(.init(lineWidth: 1.7))
-                            }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 20).accessibilityHidden(true)
+                        Text(
+                            s.costVisible
+                                ? s.costDeltaPercent.map {
+                                    locale.format(
+                                        "%@ vs previous period", ($0 > 0 ? "+" : "") + TDFormat.percent($0))
+                                } ?? locale.text("Current period total") : locale.text("Spend hidden"))
+                    }
+                    Rectangle().fill(TDColor.line).frame(width: 1).accessibilityHidden(true)
+                    metric(locale.text("Total Tokens"), TDFormat.tokens(s.totals.totalTokens)) {
+                        Text(locale.format("Cache hit %@", TDFormat.percent(s.totals.cacheHitPercent)))
+                        if s.costVisible, let saved = s.estimatedCacheSavings {
+                            Text(locale.format("Saved ~%@", locale.money(saved)))
                         }
                     }
-                    KPICardView(
-                        title: "Total Tokens", symbol: "cube", value: TDFormat.tokens(s.totals.totalTokens),
-                        footer: locale.format("Across %d active agents", s.activeAgentCount)
-                    ) {
-                        GeometryReader { g in
-                            HStack(spacing: 2) {
-                                ForEach(s.totals.split, id: \.0) { _, n, c in
-                                    Rectangle().fill(c).frame(
-                                        width: max(0, g.size.width - 6) * Double(n)
-                                            / Double(max(1, s.totals.split.reduce(0) { $0 + $1.1 })))
-                                }
-                            }
-                        }.frame(height: 5).help(
-                            s.totals.split.map {
-                                "\(locale.text($0.0)): \($0.1.formatted(.number.locale(locale)))"
-                            }.joined(separator: "\n"))
-                    }
-                    KPICardView(
-                        title: "Cache Efficiency", symbol: "bolt.fill",
-                        value: TDFormat.percent(s.totals.cacheHitPercent), footer: "Cache request hit rate"
-                    ) {
-                        Tag(
-                            s.estimatedCacheSavings.map { locale.format("Estimated savings %@", locale.money($0)) }
-                                ?? "Cache hit rate",
-                            TDColor.brandAccent, TDColor.accentSoftFill)
-                    }
+                    Rectangle().fill(TDColor.line).frame(width: 1).accessibilityHidden(true)
                     Button {
                         store.page = .blocks
                     } label: {
-                        KPICardView(
-                            title: "Active 5h Block", symbol: "clock",
-                            value: percent(s.activeBlock?.currentPercentOfLimit),
-                            footer: s.activeBlock.map {
-                                locale.format(
-                                    "%@ left", TDFormat.duration(minutes: $0.remainingMinutes, locale: locale))
-                            } ?? "No active block"
-                        ) {
+                        metric(locale.text("Current 5h window"), blockValue) {
                             if let b = s.activeBlock {
-                                StatusPill(block: b)
-                                Rail(fraction: (b.currentPercentOfLimit ?? 0) / 100, color: b.color)
+                                Text(
+                                    locale.format(
+                                        "%@ left", TDFormat.duration(minutes: b.remainingMinutes, locale: locale))
+                                        + (s.costVisible
+                                            ? b.costPerHour.map { " · " + locale.format("%@/hr", locale.money($0)) }
+                                                ?? "" : ""))
+                                Rail(fraction: (b.currentPercentOfLimit ?? 0) / 100, color: TDColor.data)
+                            } else {
+                                Text(locale.text("No active block"))
                             }
                         }
-                    }.buttonStyle(TactileButtonStyle())
+                    }.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(.vertical, 16).fixedSize(horizontal: false, vertical: true)
+                Divider()
+            }
+            VStack(spacing: 16) {
+                HStack {
+                    Heading("Usage analysis")
+                    Spacer()
+                    Segments(
+                        options: s.costVisible ? [(.cost, "Cost"), (.tokens, "Token"), (.trend, "Trend")] : [(.tokens, "Token"), (.trend, "Trend")],
+                        selection: Binding(get: { displayedMode }, set: { mode = $0 }), title: "Chart mode")
                 }
+                UsageChart(buckets: s.overviewBuckets, mode: displayedMode, costs: s.costVisible)
+                    .dashboardCard()
             }
-            ChartPair(fraction: 0.58) {
-                TokenStackedChart(buckets: s.overviewBuckets, costVisible: s.costVisible).dashboardCard()
-                ModelDonutChart(snapshot: s) { store.inspection = .model($0) }
+            VStack(spacing: 12) {
+                HStack {
+                    Heading(s.costVisible ? "Cost by model" : "Tokens by model")
+                    Spacer()
+                    Button { store.page = .models } label: {
+                        HStack(spacing: 4) { Text(locale.text("View all")); Image(systemName: "arrow.right").accessibilityHidden(true) }
+                    }
+                        .buttonStyle(.plain).font(.caption)
+                }
+                ModelRanking(models: s.models, costs: s.costVisible) { store.inspection = .model($0) }
             }
-            ChartPair(fraction: 0.55) {
-                CostTrendChart(snapshot: s)
-                CalendarHeatmapView(heatmap: s.heatmap, showBlocks: store.filter.timeRange == .today)
-            }
-            HStack {
-                Label(locale.format("Powered by %@", store.engine(locale: locale)), systemImage: "terminal")
-                Spacer()
-                Text(locale.format("%d session records", s.sessions.count)).font(.caption.monospacedDigit())
-            }.font(.caption).foregroundStyle(.secondary)
         }
     }
-}
-func burn(_ b: BlockSummary, _ costs: Bool, locale: Locale) -> String {
-    [
-        costs ? b.costPerHour.map { locale.format("%@/hr", locale.money($0)) } : nil,
-        b.tokensPerMinute.map { locale.format("%@ tok/min", TDFormat.tokens(Int($0))) },
-    ].compactMap { $0 }.joined(separator: " · ")
-}
-
-/// Measure both cards at their actual column widths, stacking vertically when narrow.
-private struct ChartPair: Layout {
-    let fraction: CGFloat
-    private let minColumnWidth: CGFloat = 220
-    private func isStacked(_ width: CGFloat) -> Bool {
-        max(0, width - TDSpacing.gap) * min(fraction, 1 - fraction) < minColumnWidth
+    private var blockValue: String {
+        guard let b = s.activeBlock else { return "—" }
+        if let usage = b.currentPercentOfLimit { return percent(usage) }
+        return s.costVisible ? locale.money(b.cost) : TDFormat.tokens(b.totalTokens)
     }
-    private func proposals(_ width: CGFloat) -> [ProposedViewSize] {
-        if isStacked(width) { return [ProposedViewSize(width: width, height: nil), ProposedViewSize(width: width, height: nil)] }
-        let available = max(0, width - TDSpacing.gap)
-        return [fraction, 1 - fraction].map { ProposedViewSize(width: available * $0, height: nil) }
-    }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 760
-        let heights = zip(subviews, proposals(width)).map { $0.sizeThatFits($1).height }
-        if isStacked(width) {
-            let total = heights.reduce(0, +) + TDSpacing.gap * CGFloat(max(0, heights.count - 1))
-            return CGSize(width: width, height: total)
-        }
-        return CGSize(width: width, height: heights.max() ?? 0)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        if isStacked(bounds.width) {
-            var y = bounds.minY
-            for view in subviews {
-                let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-                view.place(
-                    at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
-                    proposal: ProposedViewSize(width: bounds.width, height: size.height))
-                y += size.height + TDSpacing.gap
-            }
-            return
-        }
-        var x = bounds.minX
-        for (view, size) in zip(subviews, proposals(bounds.width)) {
-            view.place(
-                at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
-                proposal: ProposedViewSize(width: size.width, height: bounds.height))
-            x += (size.width ?? 0) + TDSpacing.gap
-        }
+    private func metric(_ title: String, _ value: String, @ViewBuilder note: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.callout)
+            Text(value).font(.system(size: metricSize, weight: .medium).monospacedDigit()).tracking(-1.4).foregroundStyle(
+                TDColor.ink
+            ).lineLimit(1).minimumScaleFactor(0.65)
+            note().font(.caption.monospacedDigit())
+        }.foregroundStyle(TDColor.sub).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

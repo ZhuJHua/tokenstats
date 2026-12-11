@@ -14,51 +14,36 @@ struct InspectorView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(locale.text(kind)).font(.caption.bold()).tracking(0.9)
+                    Heading("Inspector")
                     Spacer()
-                    Button(locale.text("Close inspector"), systemImage: "xmark", action: close).labelStyle(
-                        .iconOnly
-                    ).buttonStyle(.plain)
-                        .accessibilityLabel(locale.text("Close inspector")).keyboardShortcut(.cancelAction)
+                    Button(locale.text("Close inspector"), systemImage: "xmark", action: close)
+                        .labelStyle(.iconOnly).tdGlassButtonStyle().keyboardShortcut(.cancelAction)
                 }
-                Text(title).font(.title2.bold())
-                Text(locale.text(subtitle)).font(.caption.monospacedDigit()).textSelection(.enabled)
-                Divider()
-                Heading("Total usage")
-                Text(TDFormat.tokens(usage.totalTokens) + (costs ? " · " + locale.money(usage.cost) : "")).font(
-                    .title.bold().monospacedDigit())
-                Divider()
-                Heading("Token breakdown")
-                ForEach(usage.split, id: \.0) { label, n, c in
-                    HStack {
-                        Text(locale.text(label))
-                        Spacer()
-                        Text(n.formatted(.number.locale(locale))).font(.caption.monospacedDigit())
-                    }
-                    Rail(fraction: Double(n) / Double(max(1, usage.totalTokens)), color: c)
-                }
-                Divider()
+                Text(title).font(.headline.monospaced()).textSelection(.enabled)
+                Text(locale.text(subtitle)).font(.caption).foregroundStyle(TDColor.sub)
+                detail("Total tokens", TDFormat.tokens(usage.totalTokens))
+                if costs { detail("Total Cost", locale.money(usage.cost)) }
+                detail("Input", TDFormat.tokens(usage.input))
+                detail("Output", TDFormat.tokens(usage.output))
+                detail("Cache reads", TDFormat.tokens(usage.cacheRead))
+                detail("Cache write", TDFormat.tokens(usage.cacheWrite))
                 switch item {
                 case .model(let m):
-                    Heading("Pricing provenance")
-                    ProvenancePill(value: m.provenance)
-                    if costs {
-                        Heading("Effective cost per million tokens")
-                        Text(locale.money(m.dollarsPerMillion)).font(.caption.monospacedDigit())
-                    }
+                    detail("Pricing provenance", locale.text(String(describing: m.provenance).capitalized))
+                    if costs { detail("Effective cost per million tokens", locale.money(m.dollarsPerMillion)) }
                     tiers(m)
                 case .record(let row):
                     let r = row.record
-                    Heading("Working directory")
-                    Text(r.path ?? locale.text("Unavailable")).font(.caption.monospacedDigit()).textSelection(
-                        .enabled)
-                    Heading("Activity span")
-                    Text(
+                    detail("Project", r.name)
+                    detail("Agent", DashboardProjector.agentName(r.agent))
+                    detail("Last active", TDFormat.fullDate(r.lastActive, locale: locale))
+                    detail("Working directory", r.path ?? locale.text("Unavailable"))
+                    detail(
+                        "Activity span",
                         r.firstActive.map {
                             TDFormat.duration(
                                 minutes: max(0, Int(r.lastActive.timeIntervalSince($0) / 60)), locale: locale)
-                        } ?? locale.text("Unavailable")
-                    ).font(.caption.monospacedDigit())
+                        } ?? locale.text("Unavailable"))
                     Divider()
                     Heading("Model mix")
                     ForEach(r.modelMix, id: \.name) { m in
@@ -82,10 +67,14 @@ struct InspectorView: View {
             }
         }
     }
-    private var kind: String {
-        switch item {
-        case .model: "MODEL INSPECTOR"
-        case .record: "SESSION & PROJECT INSPECTOR"
+    private func detail(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(locale.text(label)).foregroundStyle(TDColor.sub)
+                Spacer()
+                Text(value).font(.caption.monospaced()).multilineTextAlignment(.trailing).textSelection(.enabled)
+            }
+            Divider()
         }
     }
     private var title: String {

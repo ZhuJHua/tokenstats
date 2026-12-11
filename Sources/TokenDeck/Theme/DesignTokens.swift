@@ -13,42 +13,25 @@ enum TDColor {
                     blue: CGFloat(n & 255) / 255, alpha: night ? da : la)
             })
     }
-    static let windowBackground = Color(nsColor: .windowBackgroundColor)
-    static let cardSurface = Color(nsColor: .controlBackgroundColor)
-    static let popoverSurface = Color(nsColor: .windowBackgroundColor)
-    static let controlSurface = Color(nsColor: .quaternarySystemFill)
-    static let activeBlockInset = controlSurface
-    static let hairlineBorder = Color(nsColor: .separatorColor).opacity(0.6)
-    static let elevatedBorder = hairlineBorder
-    static let primaryText = Color.primary, secondaryText = Color.secondary
-    static let tertiaryText = Color(nsColor: .tertiaryLabelColor)
-    static let brandAccent = pair(0x7FE7BA, 0x12724E), accentSoftFill = pair(0x34D399, 0x10B981, 0.1, 0.1)
-    static let tokenInput = pair(0x3B82F6, 0x007AFF), tokenOutput = pair(0xE87954, 0xD95D39),
-        tokenCacheRead = pair(0x34D399, 0x10B981)
-    static let tokenCacheWrite = pair(0xF59E0B, 0xD97706), modelCodex = pair(0xA58AF2, 0x7C5CE6),
-        statusExceeds = pair(0xEF4444, 0xDC2626)
-    static let warningSoftFill = pair(0xF59E0B, 0xD97706, 0.1, 0.12),
-        dangerSoftFill = pair(0xEF4444, 0xDC2626, 0.1, 0.1)
-    static let modelPalette: [Color] = [
-        .blue, .green, .orange, .purple, .pink, .teal, pair(0xFACC15, 0xAC7900), .indigo,
-    ]
-    static func modelColor(for model: ModelSummary) -> Color {
-        model.name == "Other" ? tertiaryText : modelPalette[model.colorIndex % modelPalette.count]
-    }
-    static func agentColor(_ id: String) -> Color {
-        switch id.lowercased() {
-        case "claude": .orange
-        case "codex": .green
-        case "antigravity": .purple
-        case "gemini": .blue
-        case "opencode": .pink
-        case "copilot": .teal
-        default: .indigo
-        }
-    }
+    static let canvas = pair(0x0A0A0C, 0xFAFAFA)
+    static let paper = pair(0x131316, 0xFFFFFF)
+    static let line = pair(0xFFFFFF, 0xE4E4E7, 0.09)
+    static let ink = pair(0xFAFAFA, 0x09090B)
+    static let sub = pair(0xA1A1AA, 0x52525B)
+    static let mute = pair(0x63636B, 0xA1A1AA)
+    static let axis = pair(0xA1A1AA, 0x77777F)
+    static let data = pair(0xF4F4F5, 0x18181B)
+    static let mid = pair(0x74747C, 0xA4A4AB)
+    static let cache = pair(0x3F3F46, 0xD4D4D8)
+    static let track = pair(0x232327, 0xEFEFF1)
+    static let active = pair(0x343439, 0xE3E3E6)
+    static let statusExceeds = pair(0xED8888, 0xA33434)
 }
-enum TDRadius { static let card: CGFloat = 10, control: CGFloat = 5, row: CGFloat = 6, tooltip: CGFloat = 7 }
-enum TDSpacing { static let content: CGFloat = 18, card: CGFloat = 15, gap: CGFloat = 12 }
+enum TDRadius { static let small: CGFloat = 6, card: CGFloat = 10, panel: CGFloat = 16, large: CGFloat = 22 }
+enum TDSpacing {
+    static let xs: CGFloat = 4, small: CGFloat = 8, gap: CGFloat = 12, card: CGFloat = 16
+    static let inset: CGFloat = 20, section: CGFloat = 24, content: CGFloat = 32, large: CGFloat = 40
+}
 enum TDMotion {
     static func standard(_ reduced: Bool) -> Animation? { reduced ? nil : .easeOut(duration: 0.18) }
 }

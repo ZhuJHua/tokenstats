@@ -13,16 +13,6 @@ struct SettingsView: View {
     private var validLimit: Int? { limit.isEmpty ? 0 : Int(limit).flatMap { $0 >= 0 ? $0 : nil } }
     var body: some View {
         Form {
-            Section(locale.text("General")) {
-                Picker(locale.text("Language"), selection: $store.prefs.language) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.title(locale: locale)).tag(language)
-                    }
-                }
-                Picker(locale.text("Appearance"), selection: $store.prefs.appearance) {
-                    ForEach(Appearance.allCases, id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
-                }.pickerStyle(.segmented)
-            }
             Section(locale.text("Data source")) {
                 if let message = store.toast ?? store.banner {
                     VStack(alignment: .leading, spacing: 2) {
@@ -66,11 +56,11 @@ struct SettingsView: View {
                         options: [(30, "30s"), (60, "1m"), (300, "5m"), (0, "Manual")],
                         selection: $store.prefs.interval, title: "Refresh interval")
                 }
-            }
-            Section(locale.text("CLI options & limits")) {
                 row("Offline mode (--offline)", "Use the CLI’s bundled pricing snapshot.") {
                     Toggle(locale.text("Offline mode (--offline)"), isOn: $store.prefs.offline).labelsHidden()
                 }
+            }
+            Section(locale.text("Billing and limits")) {
                 row("Default cost mode (--mode)", "Choose how ccusage reports spend.") {
                     Picker(locale.text("Cost"), selection: $store.prefs.cost) {
                         ForEach(CostMode.allCases, id: \.self) { Text(locale.text($0.label)).tag($0) }
@@ -95,9 +85,19 @@ struct SettingsView: View {
                         .frame(width: 95)
                 }
             }
-            Section(locale.text("Menu bar & system")) {
+            Section(locale.text("Appearance and language")) {
+                Picker(locale.text("Language"), selection: $store.prefs.language) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.title(locale: locale)).tag(language)
+                    }
+                }
+                Picker(locale.text("Appearance"), selection: $store.prefs.appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
+                }.pickerStyle(.segmented)
+            }
+            Section(locale.text("System preferences")) {
                 row("Menu bar label", "") {
-                    TokenDeckMark().frame(width: 18, height: 18)
+                    TokenDeckMark().fill(TDColor.ink).frame(width: 18, height: 18)
                     Text(store.menuText).font(.caption.monospacedDigit())
                     choice($store.prefs.menuLabel, title: "Menu bar label")
                 }
@@ -122,7 +122,7 @@ struct SettingsView: View {
                 }
                 row("Global shortcut", "Reserved shortcut (display only)") { Tag("⌥⌘T") }
             }
-        }.formStyle(.grouped).toggleStyle(.switch).controlSize(.small).onAppear {
+        }.formStyle(.grouped).tint(TDColor.ink).toggleStyle(.switch).controlSize(.small).onAppear {
             path = store.prefs.path
             limit = store.prefs.limit == 0 ? "" : String(store.prefs.limit)
             login = SMAppService.mainApp.status

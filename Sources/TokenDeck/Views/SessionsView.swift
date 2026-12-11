@@ -74,6 +74,6 @@ struct SessionsView: View {
                 Text(s.costVisible ? locale.money($0.record.usage.cost) : locale.text("Hidden")).font(
                     .caption.monospacedDigit())
             }
-        }.frame(minHeight: 400, maxHeight: .infinity)
+        }.tableStyle(.inset(alternatesRowBackgrounds: false)).frame(minHeight: 400, maxHeight: .infinity)
     }
 }

@@ -16,149 +16,88 @@ struct MenuBarPopoverView: View {
         AppDelegate.dashboard(open)
     }
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    TokenDeckMark().fill(TDColor.brandAccent).frame(width: 22, height: 22)
-                    Text("TokenDeck").font(.headline)
-                    Spacer()
-                    Segments(
-                        options: [(.today, "Today"), (.last7d, "7D"), (.last30d, "30D")],
-                        selection: $store.popRange, title: "Time range")
-                    AgentPicker(store: store, compact: true)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) {
+                TokenDeckMark().fill(TDColor.ink).frame(width: 18, height: 18)
+                Text(verbatim: "TokenDeck").font(.headline)
+                Spacer()
+                Segments(
+                    options: [(.today, "Today"), (.last7d, "7D"), (.last30d, "30D")], selection: $store.popRange,
+                    title: "Time range")
+            }
+            if store.cli == .missing {
+                Text(locale.text("ccusage not found"))
+                Button(locale.text("Setup…")) { dashboard(store.snapshot == nil ? .overview : .settings) }
+            }
+            if let s = store.popSnapshot {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(s.costVisible ? locale.money(s.totals.cost) : TDFormat.tokens(s.totals.totalTokens))
+                        .font(.system(size: heroSize, weight: .medium, design: .monospaced)).tracking(-2)
+                    Text(
+                        locale.format("%@ tokens", TDFormat.tokens(s.totals.totalTokens)) + " · "
+                            + locale.format("Cache hit %@", TDFormat.percent(s.totals.cacheHitPercent))
+                    )
+                    .foregroundStyle(TDColor.sub)
                 }
                 Divider()
-                if store.cli == .missing {
-                    ContentUnavailableView {
-                        Label(locale.text("ccusage not found"), systemImage: "terminal")
-                    } actions: {
-                        Button(locale.text("Setup…")) { dashboard(store.snapshot == nil ? .overview : .settings) }
-                    }
-                }
-                if let s = store.popSnapshot {
-                    hero(s)
-                    Button {
-                        dashboard(.blocks)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 7) {
-                            HStack {
-                                Label(locale.text("Active 5h block"), systemImage: "clock").font(.headline)
-                                Spacer()
-                                if let b = s.activeBlock { StatusPill(block: b) }
-                            }
+                Button {
+                    dashboard(.blocks)
+                } label: {
+                    VStack(spacing: 8) {
+                        HStack {
+                            Text(locale.text("5-hour window")).font(.headline)
+                            Spacer()
                             if let b = s.activeBlock {
-                                HStack {
-                                    Text(percent(b.currentPercentOfLimit)).font(.headline.monospacedDigit())
-                                    Spacer()
-                                    Text(
-                                        locale.format(
+                                Text(
+                                    percent(b.currentPercentOfLimit) + " · "
+                                        + locale.format(
                                             "%@ left",
-                                            TDFormat.duration(minutes: b.remainingMinutes, locale: locale))
-                                    ).font(.caption.monospacedDigit())
-                                }
-                                Rail(fraction: (b.currentPercentOfLimit ?? 0) / 100, color: b.color)
-                                Text(burn(b, s.costVisible, locale: locale)).font(.caption.monospacedDigit())
+                                            TDFormat.duration(minutes: b.remainingMinutes, locale: locale)))
                             } else {
-                                Text(locale.text("No active block")).foregroundStyle(.secondary)
+                                Text(locale.text("No active block"))
                             }
-                        }.padding(11).background(
-                            TDColor.activeBlockInset, in: RoundedRectangle(cornerRadius: 8)
-                        ).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(TDColor.hairlineBorder))
+                        }
+                        Rail(fraction: (s.activeBlock?.currentPercentOfLimit ?? 0) / 100, color: TDColor.data)
+                    }.contentShape(.rect)
+                }.buttonStyle(.plain)
+                Divider()
+                HStack {
+                    Text(locale.text(s.costVisible ? "Last 7 days spend" : "Last 7 days")).font(.headline)
+                    Spacer()
+                    Text(
+                        s.costVisible
+                            ? locale.money(s.popover.last7d.cost) : TDFormat.tokens(s.popover.last7d.totalTokens))
+                }
+                UsageChart(buckets: s.popover.dailyBars, mode: .cost, costs: s.costVisible, mini: true)
+                Divider()
+                Text(locale.text("Top 3 models")).font(.headline)
+                if s.popover.topModels.isEmpty { Text(locale.text("No usage in this period.")) }
+                ForEach(s.popover.topModels.prefix(3), id: \.name) { m in
+                    Button {
+                        dashboard(.models, model: m)
+                    } label: {
+                        HStack {
+                            Text(L10n.modelDisplayName(m.name, locale: locale)).lineLimit(1)
+                            Spacer()
+                            Text(s.costVisible ? locale.money(m.usage.cost) : TDFormat.tokens(m.usage.totalTokens))
+                        }.font(.caption.monospaced()).contentShape(.rect)
                     }.buttonStyle(.plain)
-                    HStack {
-                        Text(locale.text("Last 7 days")).font(.headline)
-                        Spacer()
-                        Text(
-                            s.costVisible
-                                ? locale.money(s.popover.last7d.cost)
-                                : TDFormat.tokens(s.popover.last7d.totalTokens)
-                        ).font(.caption.monospacedDigit())
-                    }
-                    TokenStackedChart(
-                        buckets: s.popover.dailyBars, costVisible: s.costVisible, mini: true, height: 68)
-                    HStack {
-                        Text(locale.text("Top models")).font(.headline)
-                        Spacer()
-                        Text(locale.text(s.costVisible ? "Cost share" : "Tokens")).font(.caption).foregroundStyle(
-                            .secondary)
-                    }
-                    if s.popover.topModels.isEmpty { EmptyState() }
-                    ForEach(s.popover.topModels, id: \.name) { m in
-                        let fraction = (s.costVisible ? m.costShare : m.tokenShare) ?? 0
-                        Button {
-                            dashboard(.models, model: m)
-                        } label: {
-                            VStack(spacing: 5) {
-                                HStack {
-                                    Circle().fill(TDColor.modelColor(for: m)).frame(width: 7, height: 7)
-                                    Text(L10n.modelDisplayName(m.name, locale: locale)).font(.caption).lineLimit(1)
-                                    Spacer()
-                                    Text(
-                                        s.costVisible
-                                            ? locale.money(m.usage.cost) : TDFormat.tokens(m.usage.totalTokens)
-                                    ).font(.caption.monospacedDigit())
-                                    Text(percent(100 * fraction)).font(.caption.monospacedDigit())
-                                }
-                                Rail(fraction: fraction, color: TDColor.modelColor(for: m), height: 3)
-                            }
-                        }.buttonStyle(.plain)
-                    }
-                } else if store.refreshing {
-                    ProgressView(locale.text("Reading local usage…"))
-                } else if let banner = store.banner, store.cli != .missing {
-                    ContentUnavailableView {
-                        Label(locale.text(banner), systemImage: "exclamationmark.triangle")
-                    } actions: {
-                        Button(locale.text("Retry connection")) { store.retry() }
-                    }
                 }
-            }.padding(.horizontal, 18).padding(.vertical, 17)
+            } else if store.refreshing {
+                ProgressView(locale.text("Reading local usage…"))
+            } else if let banner = store.banner, store.cli != .missing {
+                Text(locale.text(banner))
+                Button(locale.text("Retry connection")) { store.retry() }
+            }
             Divider()
-            HStack(spacing: 6) {
-                LivePill(store: store)
-                Age(date: store.lastUpdated)
-                RefreshButton(store: store).keyboardShortcut("r")
-                Spacer(minLength: 0)
-                Button(locale.text("Open Dashboard ⌘D")) { dashboard() }.keyboardShortcut("d")
-                Button {
-                    dashboard(.settings)
-                } label: {
-                    Label(locale.text("Settings"), systemImage: "gearshape").labelStyle(.iconOnly)
-                }.keyboardShortcut(",").help(locale.text("Settings"))
-                Divider().frame(height: 15)
-                Button {
-                    NSApp.terminate(nil)
-                } label: {
-                    Label(locale.text("Quit TokenDeck"), systemImage: "power").labelStyle(.iconOnly)
-                }.keyboardShortcut("q").help(locale.text("Quit TokenDeck"))
-            }.controlSize(.small).padding(.horizontal, 15).padding(.vertical, 10)
-        }.frame(width: 400).background(TDColor.popoverSurface).background(.regularMaterial)
+            HStack(spacing: 12) {
+                Button(locale.text("Open window"), systemImage: "macwindow") { dashboard() }.keyboardShortcut("d")
+                Spacer()
+                Button(locale.text("Settings")) { dashboard(.settings) }.keyboardShortcut(",")
+                Button(locale.text("Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+            }.buttonStyle(.plain)
+        }.font(.caption.monospacedDigit()).foregroundStyle(TDColor.ink).padding(20).frame(width: 320)
+            .background { if #unavailable(macOS 26) { Rectangle().fill(.regularMaterial) } }
     }
-    private func hero(_ s: DashboardSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(
-                locale.format(
-                    s.costVisible ? "%@ cost" : "%@ tokens",
-                    locale.text(
-                        store.popRange == .today
-                            ? "Today" : store.popRange == .last7d ? "Last 7 days" : "Last 30 days"))
-            ).font(.caption.bold()).tracking(0.9)
-            Text(s.costVisible ? locale.money(s.totals.cost) : TDFormat.tokens(s.totals.totalTokens)).font(
-                .largeTitle.bold().monospacedDigit()
-            ).tracking(-1.8)
-            HStack {
-                Label {
-                    Text(locale.format("%@ tokens", TDFormat.tokens(s.totals.totalTokens)))
-                } icon: {
-                    Image(systemName: "cube")
-                }
-                Label {
-                    Text(locale.format("%@ cache hits", TDFormat.percent(s.totals.cacheHitPercent)))
-                } icon: {
-                    Image(systemName: "bolt.fill")
-                }
-            }.font(.caption.monospacedDigit()).padding(4).background(
-                TDColor.controlSurface, in: RoundedRectangle(cornerRadius: 5))
-        }
-    }
+    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 40
 }

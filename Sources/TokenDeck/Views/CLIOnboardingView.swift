@@ -27,10 +27,10 @@ struct CLIOnboardingView: View {
                             systemImage: copied == command ? "checkmark" : "doc.on.doc"
                         ).labelStyle(.iconOnly)
                     }.help(locale.text("Copy install command"))
-                }.padding(8).background(TDColor.controlSurface, in: RoundedRectangle(cornerRadius: 5))
+                }.padding(8).background(TDColor.track, in: RoundedRectangle(cornerRadius: 5))
             }
             HStack {
-                Button(locale.text("Retry Detection")) { store.retry() }.buttonStyle(.borderedProminent)
+                Button(locale.text("Retry Detection")) { store.retry() }.buttonStyle(.bordered)
                 Button(locale.text("Use bunx / npx Fallback")) {
                     store.prefs.executable = .auto
                     store.retry()

@@ -12,17 +12,16 @@ struct BillingBlocksView: View {
                 EmptyState("No active 5-hour block.").dashboardCard()
             }
             LazyVStack(alignment: .leading, spacing: 10) {
-                Heading("Historical blocks & gaps", "Completed windows in the selected period")
+                Heading("Past windows")
                 if s.historicalBlocks.isEmpty { EmptyState("No completed blocks in this period.") }
                 ForEach(s.historicalBlocks, id: \.id) { b in
                     Divider()
                     if b.isGap {
                         Text(
                             locale.format(
-                                "Gap · %@ inactive", TDFormat.duration(minutes: b.durationMinutes, locale: locale))
+                                "Gap · %@", TDFormat.duration(minutes: b.durationMinutes, locale: locale))
                         ).font(.caption.monospacedDigit())
-                            .padding(6).background(
-                                TDColor.windowBackground, in: RoundedRectangle(cornerRadius: 4))
+                            .foregroundStyle(TDColor.axis)
                     } else {
                         HStack {
                             VStack(alignment: .leading) {
@@ -38,13 +37,13 @@ struct BillingBlocksView: View {
                                 ).font(.caption.monospacedDigit())
                                 Rail(
                                     fraction: (b.currentPercentOfLimit ?? 0) / 100,
-                                    color: TDColor.tokenCacheRead)
+                                    color: TDColor.mid)
                             }.frame(maxWidth: .infinity)
                             if s.costVisible { Text(locale.money(b.cost)).font(.body.monospacedDigit()) }
                         }
                     }
                 }
-            }.dashboardCard()
+            }
         }
     }
 }

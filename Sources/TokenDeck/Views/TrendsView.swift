@@ -4,21 +4,7 @@ import TokenDeckCore
 private struct LedgerRow: Identifiable {
     let bucket: UsageBucket
     var id: String { bucket.period }
-    var models: Int { bucket.models.count }
     var price: Double { bucket.usage.cost ?? -1 }
-    var pricing: Int { bucket.provenance.rawValue }
-}
-private struct ModelList: View {
-    @Environment(\.locale) private var locale
-    let models: [String]
-    @State private var show = false
-    var body: some View {
-        Button("\(models.count)") { show.toggle() }.buttonStyle(.plain).font(.caption.monospacedDigit()).onHover {
-            show = $0
-        }
-        .accessibilityLabel(locale.format("Show %d models", models.count))
-        .popover(isPresented: $show) { Text(models.joined(separator: "\n")).padding(10) }
-    }
 }
 struct TrendsView: View {
     @Environment(\.locale) private var locale
@@ -31,19 +17,27 @@ struct TrendsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Segments(
-                    options: [(.daily, "Daily"), (.weekly, "Weekly"), (.monthly, "Monthly")],
-                    selection: $store.filter.granularity, title: "Period")
+                Heading(s.costVisible ? "Spend over time" : "Token usage")
                 Spacer()
-                Toggle(locale.text("Group by agent"), isOn: $byAgent).toggleStyle(.switch).controlSize(.small)
+                Segments(
+                    options: [(.daily, "Day"), (.weekly, "Week"), (.monthly, "Grain month")],
+                    selection: $store.filter.granularity, title: "Group by")
             }
-            TokenStackedChart(
-                buckets: s.ledger, costVisible: s.costVisible, byAgent: byAgent,
-                monthly: store.filter.granularity == .monthly, height: 230,
-                title: locale.format("%@ token usage", locale.text(store.filter.granularity.rawValue.capitalized))
-            ).dashboardCard()
+            let agents = Set(s.ledger.flatMap { $0.byAgent.keys }).sorted()
+            VStack(alignment: .leading, spacing: 16) {
+                if byAgent && !agents.isEmpty {
+                    ForEach(agents, id: \.self) { agent in
+                        Text(DashboardProjector.agentName(agent)).font(.headline)
+                        trend(agent: agent)
+                    }
+                } else {
+                    trend(agent: nil)
+                }
+            }.dashboardCard().contextMenu {
+                Toggle(locale.text("Group by agent"), isOn: $byAgent)
+            }
             VStack(alignment: .leading) {
-                Heading("Usage ledger").padding(12)
+                Heading("Usage ledger").padding(.vertical, 8)
                 if rows.isEmpty {
                     EmptyState()
                 } else {
@@ -56,10 +50,15 @@ struct TrendsView: View {
                         }.padding(8)
                     }
                 }
-            }.dashboardCard(0)
+            }
         }.onChange(of: s.rangeLabel) { page = 0 }.onChange(of: s.ledger.count) {
             page = min(page, max(0, (rows.count - 1) / 35))
         }
+    }
+    private func trend(agent: String?) -> some View {
+        UsageChart(
+            buckets: s.ledger, mode: .trend, costs: s.costVisible, monthly: store.filter.granularity == .monthly,
+            agent: agent, dailyBudget: agent == nil && store.filter.granularity == .daily ? s.dailyBudget : nil)
     }
     private var ledger: some View {
         let multiYear =
@@ -76,26 +75,19 @@ struct TrendsView: View {
                             : TDFormat.shortDate($0.bucket.date, locale: locale)
                 ).font(.caption.monospacedDigit())
             }.width(min: 80, ideal: multiYear ? 115 : 90)
-            TableColumn(locale.text("Agent"), value: \.bucket.agentLabel) { row in
-                Tag(row.bucket.agentSummary(locale: locale))
-            }
-            TableColumn(locale.text("Model count"), value: \.models) { ModelList(models: $0.bucket.models) }
-            TableColumn(locale.text("Input"), value: \.bucket.usage.input) { CountCell($0.bucket.usage.input) }
-            TableColumn(locale.text("Output"), value: \.bucket.usage.output) { CountCell($0.bucket.usage.output) }
-            TableColumn(locale.text("Cache create"), value: \.bucket.usage.cacheWrite) {
-                CountCell($0.bucket.usage.cacheWrite)
-            }
-            TableColumn(locale.text("Cache read"), value: \.bucket.usage.cacheRead) {
-                CountCell($0.bucket.usage.cacheRead)
-            }
             TableColumn(locale.text("Total tokens"), value: \.bucket.usage.totalTokens) {
                 CountCell($0.bucket.usage.totalTokens)
             }
+            TableColumn(locale.text("Cache hit"), value: \.bucket.usage.cacheHitPercent) {
+                Text(TDFormat.percent($0.bucket.usage.cacheHitPercent)).frame(
+                    maxWidth: .infinity, alignment: .trailing)
+            }
             TableColumn(locale.text("Cost (USD)"), value: \.price) {
                 Text(s.costVisible ? locale.money($0.bucket.usage.cost) : locale.text("Hidden")).font(
-                    .caption.monospacedDigit())
+                    .caption.monospacedDigit()
+                ).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            TableColumn(locale.text("Pricing"), value: \.pricing) { ProvenancePill(value: $0.bucket.provenance) }
-        }.frame(height: CGFloat(min(12, rows.count) * 28 + 40))
+        }.font(.caption.monospaced()).tableStyle(.inset(alternatesRowBackgrounds: false)).frame(
+            height: CGFloat(min(12, rows.count) * 28 + 40))
     }
 }
