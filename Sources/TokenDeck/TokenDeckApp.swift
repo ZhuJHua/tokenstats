@@ -8,7 +8,7 @@ import TokenDeckCore
         Window("TokenDeck", id: "dashboard") {
             MainWindowView(store: store).environment(\.locale, store.effectiveLocale).preferredColorScheme(
                 store.prefs.appearance.scheme)
-        }.defaultSize(width: 1220, height: 780).windowToolbarStyle(.unified).commands {
+        }.defaultSize(width: 1220, height: 780).windowToolbarStyle(.unified(showsTitle: false)).commands {
             DashboardCommands(store: store)
         }
         MenuBarExtra(isInserted: $store.prefs.showMenu) {

@@ -10,7 +10,7 @@ struct MainWindowView: View {
     ]
     var body: some View {
         NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 178, ideal: 184, max: 240)
+            sidebar.navigationSplitViewColumnWidth(min: 186, ideal: 196, max: 240)
         } detail: {
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(TDColor.canvas)
@@ -27,23 +27,28 @@ struct MainWindowView: View {
                     if let toast = store.toast {
                         Text(locale.text(toast)).padding(10).background(.regularMaterial, in: .capsule).padding()
                     }
-                }.toolbar { if store.page != .settings { toolbar } }
-        }.tint(TDColor.ink).foregroundStyle(TDColor.ink).navigationTitle("").sheet(isPresented: $custom) {
+                }
+                .toolbar { if store.page != .settings { toolbar } }
+                .tdHiddenWindowToolbarBackground()
+        }
+        .tint(TDColor.ink).foregroundStyle(TDColor.ink).navigationTitle("")
+        .tdHiddenWindowToolbarBackground()
+        .sheet(isPresented: $custom) {
             CustomRangeSheet(current: store.filter.timeRange) { store.filter.timeRange = $0 }
         }.frame(minWidth: 900, minHeight: 640)
     }
     @ViewBuilder private var content: some View {
         if store.page == .settings {
             VStack(alignment: .leading, spacing: 0) {
-                Text(store.page.title(locale: locale)).font(.largeTitle.weight(.semibold)).padding(.horizontal, 32)
-                    .padding(.top, 24)
+                Text(store.page.title(locale: locale)).font(.largeTitle.weight(.semibold))
+                    .padding(.horizontal, 32).padding(.top, 12)
                 Text(locale.text("TokenDeck preferences")).font(.caption.monospaced()).foregroundStyle(TDColor.sub)
-                    .padding(.horizontal, 32)
+                    .padding(.horizontal, 32).padding(.top, 4)
                 SettingsView(store: store)
             }
         } else if store.page == .sessions, let snapshot = store.snapshot {
             VStack(alignment: .leading, spacing: 12) {
-                header.padding([.horizontal, .top], 20)
+                header.padding(.horizontal, 32).padding(.top, 12)
                 SessionsView(s: snapshot, store: store)
             }
         } else {
@@ -70,9 +75,12 @@ struct MainWindowView: View {
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            }.contentMargins(.horizontal, 32, for: .scrollContent).contentMargins(
-                .vertical, 24, for: .scrollContent
-            ).scrollIndicators(.hidden).id(store.page)
+            }
+            .contentMargins(.horizontal, 32, for: .scrollContent)
+            .contentMargins(.top, 12, for: .scrollContent)
+            .contentMargins(.bottom, 28, for: .scrollContent)
+            .scrollIndicators(.never)
+            .id(store.page)
         }
     }
     private var header: some View {
@@ -97,36 +105,62 @@ struct MainWindowView: View {
             }
         }
     }
+    private var sidebarSelection: Binding<SectionPage?> {
+        Binding(
+            get: { store.page == .settings ? nil : store.page },
+            set: { if let page = $0 { store.page = page } }
+        )
+    }
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 8) {
-                TokenDeckMark().fill(TDColor.ink).frame(width: 25, height: 25)
-                Text(verbatim: "TokenDeck").font(.title2.weight(.semibold))
-            }.padding(.horizontal, 8)
-            VStack(spacing: 4) {
-                ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { page in nav(page) }
+        List(selection: sidebarSelection) {
+            ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { page in
+                Label(page.title(locale: locale), systemImage: page.symbol)
+                    .tag(page)
             }
-            Spacer()
+        }
+        .listStyle(.sidebar)
+        .scrollIndicators(.never)
+        .safeAreaInset(edge: .top, spacing: 6) {
+            HStack(spacing: 8) {
+                TokenDeckMark().fill(TDColor.ink).frame(width: 22, height: 22)
+                Text(verbatim: "TokenDeck").font(.title2.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                nav(.settings)
+                Button {
+                    store.page = .settings
+                } label: {
+                    Label(SectionPage.settings.title(locale: locale), systemImage: SectionPage.settings.symbol)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            store.page == .settings ? TDColor.sidebarSelected : .clear,
+                            in: .rect(cornerRadius: 8)
+                        )
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(store.page == .settings ? .isSelected : [])
                 HStack(spacing: 6) {
                     Circle().fill(syncError ? TDColor.statusExceeds : TDColor.axis).frame(width: 5, height: 5)
                     TimelineView(.periodic(from: .now, by: 1)) { tick in
                         Text("ccusage · " + syncText(now: tick.date)).font(.caption2.monospacedDigit())
                             .foregroundStyle(TDColor.sub)
+                            .lineLimit(1)
                     }
-                }.padding(.horizontal, 8)
+                }
+                .padding(.horizontal, 10)
             }
-        }.padding(.horizontal, 12).padding(.vertical, 20)
-    }
-    private func nav(_ page: SectionPage) -> some View {
-        Button {
-            store.page = page
-        } label: {
-            Label(page.title(locale: locale), systemImage: page.symbol).padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(store.page == page ? TDColor.active : .clear, in: .rect(cornerRadius: 6))
-        }.buttonStyle(.plain).accessibilityAddTraits(store.page == page ? .isSelected : [])
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+            .padding(.bottom, 14)
+        }
     }
     private var syncError: Bool {
         if case .error = store.cli { return true }
@@ -140,19 +174,55 @@ struct MainWindowView: View {
         return locale.format("Synced %@", TDFormat.age(since: date, now: now, locale: locale))
     }
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.flexible)
+        } else {
+            ToolbarItem(placement: .automatic) { Spacer() }
+        }
+        #else
+        ToolbarItem(placement: .automatic) { Spacer() }
+        #endif
+        ToolbarItem(placement: .primaryAction) {
             Picker(locale.text("Time range"), selection: $store.presetRange) {
                 ForEach(ranges, id: \.0) { range, title in Text(locale.text(title)).tag(Optional(range)) }
-            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
+        ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button(locale.text("Month")) { store.filter.timeRange = .thisMonth }
-                Button(locale.text("Custom…")) { custom = true }
+                Button {
+                    store.filter.timeRange = .thisMonth
+                } label: {
+                    if store.filter.timeRange == .thisMonth {
+                        Label(locale.text("Month"), systemImage: "checkmark")
+                    } else {
+                        Text(locale.text("Month"))
+                    }
+                }
+                Button {
+                    custom = true
+                } label: {
+                    if case .custom = store.filter.timeRange {
+                        Label(locale.text("Custom…"), systemImage: "checkmark")
+                    } else {
+                        Text(locale.text("Custom…"))
+                    }
+                }
             } label: {
                 Label(
-                    locale.text(store.filter.timeRange == .thisMonth ? "Month" : "Custom…"), systemImage: "calendar"
+                    locale.text(store.filter.timeRange == .thisMonth ? "Month" : "Custom…"),
+                    systemImage: "calendar"
                 )
             }
+            .help(locale.text("Custom date range"))
+        }
+        ToolbarItem(placement: .primaryAction) {
             AgentPicker(store: store)
+        }
+        ToolbarItem(placement: .primaryAction) {
             RefreshButton(store: store)
         }
     }

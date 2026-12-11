@@ -56,7 +56,7 @@ struct InspectorView: View {
                     }
                 }
             }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        }.onExitCommand(perform: close)
+        }.scrollIndicators(.never).onExitCommand(perform: close)
     }
     private func tiers(_ m: ModelSummary) -> some View {
         ForEach(m.tiers.keys.sorted(), id: \.self) { tier in

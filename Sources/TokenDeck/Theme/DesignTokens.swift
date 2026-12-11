@@ -25,6 +25,7 @@ enum TDColor {
     static let cache = pair(0x3F3F46, 0xD4D4D8)
     static let track = pair(0x232327, 0xEFEFF1)
     static let active = pair(0x343439, 0xE3E3E6)
+    static let sidebarSelected = pair(0xFFFFFF, 0x09090B, 0.14, 0.10)
     static let statusExceeds = pair(0xED8888, 0xA33434)
 }
 enum TDRadius { static let small: CGFloat = 6, card: CGFloat = 10, panel: CGFloat = 16, large: CGFloat = 22 }

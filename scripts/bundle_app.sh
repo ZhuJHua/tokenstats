@@ -20,7 +20,11 @@ if [[ " $* " == *" --universal "* ]]; then
 else
     architectures=(--arch "$(uname -m)")
 fi
-swift build -c release "${architectures[@]}"
+sdk_flags=()
+if sdk_ver=$(xcrun --sdk macosx --show-sdk-version 2>/dev/null) && [[ -n "$sdk_ver" ]]; then
+    sdk_flags=(-Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$sdk_ver")
+fi
+swift build -c release "${architectures[@]}" "${sdk_flags[@]}"
 bin=$(swift build -c release "${architectures[@]}" --show-bin-path)
 if $universal; then
     archs=$(lipo -archs "$bin/TokenDeck")

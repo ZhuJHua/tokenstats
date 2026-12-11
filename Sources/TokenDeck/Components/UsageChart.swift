@@ -38,13 +38,20 @@ struct UsageChart: View {
         let peak = values.max() ?? 0
         let mean = average ?? values.reduce(0, +) / Double(max(1, values.count))
         let singlePoint = values.count == 1
+        let hoveredBucket = selected.flatMap { period in buckets.first { $0.period == period } }
         VStack(alignment: .leading, spacing: 12) {
             if !mini {
                 HStack {
                     swatch(mode == .tokens ? "Direct tokens" : dollars ? "Cost" : "Tokens", TDColor.data)
                     if mode == .tokens { swatch("Cache reads", TDColor.cache) }
-                    Spacer()
-                    if mode == .trend {
+                    Spacer(minLength: 12)
+                    if let hoveredBucket {
+                        hoverReadout(for: hoveredBucket, compact: false)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(TDColor.track, in: .capsule)
+                            .fixedSize()
+                    } else if mode == .trend {
                         let label = locale.format("Mean %@", values.isEmpty ? "—" : formatted(mean))
                         if dailyBudget != nil && dollars {
                             Button(label) { showBudget.toggle() }.buttonStyle(.plain).help(
@@ -55,7 +62,10 @@ struct UsageChart: View {
                     } else {
                         Text(locale.text(dollars ? "USD" : "Tokens"))
                     }
-                }.font(.caption.monospacedDigit()).foregroundStyle(TDColor.sub)
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(TDColor.sub)
+                .frame(minHeight: 20)
             }
             if buckets.isEmpty {
                 EmptyState()
@@ -76,22 +86,11 @@ struct UsageChart: View {
                             }
                         }
                     }
-                    if let selected, let b = buckets.first(where: { $0.period == selected }) {
-                        RuleMark(x: .value(locale.text("Period"), selected)).foregroundStyle(TDColor.mid)
-                            .annotation(
-                                position: .overlay,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
-                            ) {
-                                VStack(alignment: .leading) {
-                                    Text(date(b))
-                                    if let amount = usage(b) {
-                                        Text(
-                                            (costs ? locale.money(amount.cost) + " · " : "")
-                                                + locale.format("%@ tokens", TDFormat.tokens(amount.totalTokens)))
-                                    }
-                                }.font(.caption.monospaced()).padding(8).tdGlass(in: .rect(cornerRadius: 10))
-                                    .allowsHitTesting(false)
-                            }
+                    if let hoveredBucket {
+                        RuleMark(x: .value(locale.text("Period"), hoveredBucket.period))
+                            .foregroundStyle(TDColor.mid.opacity(0.6))
+                            .lineStyle(.init(lineWidth: 1, dash: [3, 3]))
+                            .zIndex(-1)
                     }
                 }.chartXScale(domain: buckets.map(\.period)).chartXSelection(value: $selected).chartHoverX(
                     $selected
@@ -119,9 +118,40 @@ struct UsageChart: View {
                             .foregroundStyle(TDColor.axis)
                         }
                     }
-                }.frame(height: mini ? 68 : 174)
+                }
+                .overlay(alignment: .top) {
+                    if mini, let hoveredBucket {
+                        hoverReadout(for: hoveredBucket, compact: true)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .tdGlass(in: Capsule())
+                            .fixedSize()
+                            .allowsHitTesting(false)
+                            .padding(.top, 2)
+                    }
+                }
+                .frame(height: mini ? 68 : 174)
             }
         }
+    }
+    @ViewBuilder private func hoverReadout(for b: UsageBucket, compact: Bool) -> some View {
+        HStack(spacing: 5) {
+            Text(date(b)).foregroundStyle(TDColor.sub)
+            if let amount = usage(b) {
+                if compact {
+                    Text(
+                        dollars ? locale.money(amount.cost) : TDFormat.tokens(amount.totalTokens)
+                    ).foregroundStyle(TDColor.ink).fontWeight(.medium)
+                } else {
+                    Text(
+                        (costs ? locale.money(amount.cost) + " · " : "")
+                            + locale.format("%@ tokens", TDFormat.tokens(amount.totalTokens))
+                    ).foregroundStyle(TDColor.ink).fontWeight(.medium)
+                }
+            }
+        }
+        .font(.caption.monospacedDigit())
+        .lineLimit(1)
     }
     private func swatch(_ key: String, _ color: Color) -> some View {
         HStack(spacing: 5) {

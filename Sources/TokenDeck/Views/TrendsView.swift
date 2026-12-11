@@ -88,7 +88,7 @@ struct TrendsView: View {
                     .caption.monospacedDigit()
                 ).frame(maxWidth: .infinity, alignment: .trailing)
             }
-        }.font(.caption.monospaced()).tableStyle(.inset(alternatesRowBackgrounds: false)).frame(
-            height: CGFloat(min(12, rows.count) * 28 + 40))
+        }.font(.caption.monospaced()).tableStyle(.inset(alternatesRowBackgrounds: false)).scrollIndicators(.never)
+            .frame(height: CGFloat(min(12, rows.count) * 28 + 40))
     }
 }

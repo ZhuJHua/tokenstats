@@ -33,7 +33,7 @@ struct SessionsView: View {
                 TextField(locale.text("Search sessions"), text: $store.sessionSearchText).textFieldStyle(
                     .roundedBorder
                 ).focused($focused).frame(maxWidth: 245)
-            }.padding(.horizontal, 20)
+            }.padding(.horizontal, 32)
             if store.records.isEmpty {
                 EmptyState("No matching sessions. Change your search or time range.").dashboardCard()
             } else {
@@ -74,6 +74,7 @@ struct SessionsView: View {
                 Text(s.costVisible ? locale.money($0.record.usage.cost) : locale.text("Hidden")).font(
                     .caption.monospacedDigit())
             }
-        }.tableStyle(.inset(alternatesRowBackgrounds: false)).frame(minHeight: 400, maxHeight: .infinity)
+        }.tableStyle(.inset(alternatesRowBackgrounds: false)).scrollIndicators(.never).frame(
+            minHeight: 400, maxHeight: .infinity)
     }
 }

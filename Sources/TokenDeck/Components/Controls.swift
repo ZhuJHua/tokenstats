@@ -96,18 +96,42 @@ struct Segments<T: Hashable>: View {
 struct AgentPicker: View {
     @Environment(\.locale) private var locale
     @Bindable var store: AppStore
+    private var selectedLabel: String {
+        store.filter.agent.map(DashboardProjector.agentName) ?? locale.text("All Agents")
+    }
     var body: some View {
         Menu {
-            Button(locale.text("All Agents")) { store.filter.agent = nil }
+            Button {
+                store.filter.agent = nil
+            } label: {
+                if store.filter.agent == nil {
+                    Label(locale.text("All Agents"), systemImage: "checkmark")
+                } else {
+                    Text(locale.text("All Agents"))
+                }
+            }
             ForEach(store.snapshot?.availableAgents ?? [], id: \.id) { a in
-                Button(a.displayName) { store.filter.agent = a.id }
+                Button {
+                    store.filter.agent = a.id
+                } label: {
+                    if store.filter.agent == a.id {
+                        Label(a.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(a.displayName)
+                    }
+                }
             }
         } label: {
-            Label(
-                store.filter.agent.map(DashboardProjector.agentName)
-                    ?? locale.text("All Agents"),
-                systemImage: "cpu")
-        }.labelStyle(.titleAndIcon).fixedSize()
+            HStack(spacing: 5) {
+                Image(systemName: "cpu")
+                Text(selectedLabel).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            }
+            .fixedSize()
+        }
+        .fixedSize()
+        .help(selectedLabel)
+        .accessibilityLabel(locale.text("Agent"))
+        .accessibilityValue(selectedLabel)
     }
 }
 struct CountCell: View {

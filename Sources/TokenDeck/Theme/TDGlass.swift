@@ -22,6 +22,14 @@ extension View {
         buttonStyle(.bordered)
         #endif
     }
+
+    @ViewBuilder func tdHiddenWindowToolbarBackground() -> some View {
+        if #available(macOS 15.0, *) {
+            toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            toolbarBackground(.hidden, for: .windowToolbar)
+        }
+    }
 }
 
 private struct MaterialRim<S: InsettableShape>: ViewModifier {
