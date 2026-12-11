@@ -34,6 +34,14 @@ final class LocalizationAndFormattingTests: XCTestCase {
         XCTAssertEqual(L10n.modelDisplayName("gpt-5", locale: zh), "gpt-5")
     }
 
+    func testSystemLanguageResolution() {
+        XCTAssertEqual(AppLanguage.resolveSystemCode(preferredLanguages: ["zh-Hans-CN", "en-US"]), "zh-Hans")
+        XCTAssertEqual(AppLanguage.resolveSystemCode(preferredLanguages: ["fr-FR", "zh-Hans-CN"]), "zh-Hans")
+        XCTAssertEqual(AppLanguage.resolveSystemCode(preferredLanguages: ["en-US", "zh-Hans-CN"]), "en")
+        XCTAssertEqual(AppLanguage.resolveSystemCode(preferredLanguages: ["de-DE", "ja-JP"]), "en")
+        XCTAssertEqual(AppLanguage.resolveSystemCode(preferredLanguages: ["zh-Hant-TW", "en-US"]), "en")
+    }
+
     func testDatesAndNumbers() {
         let start = date(2026, 12, 5)
         let end = date(2026, 12, 12)

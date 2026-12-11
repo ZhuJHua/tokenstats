@@ -95,19 +95,39 @@ func burn(_ b: BlockSummary, _ costs: Bool, locale: Locale) -> String {
     ].compactMap { $0 }.joined(separator: " · ")
 }
 
-/// Measure both cards at their actual column widths so a wrapped legend can grow the row.
+/// Measure both cards at their actual column widths, stacking vertically when narrow.
 private struct ChartPair: Layout {
     let fraction: CGFloat
+    private let minColumnWidth: CGFloat = 220
+    private func isStacked(_ width: CGFloat) -> Bool {
+        max(0, width - TDSpacing.gap) * min(fraction, 1 - fraction) < minColumnWidth
+    }
     private func proposals(_ width: CGFloat) -> [ProposedViewSize] {
+        if isStacked(width) { return [ProposedViewSize(width: width, height: nil), ProposedViewSize(width: width, height: nil)] }
         let available = max(0, width - TDSpacing.gap)
         return [fraction, 1 - fraction].map { ProposedViewSize(width: available * $0, height: nil) }
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 760
         let heights = zip(subviews, proposals(width)).map { $0.sizeThatFits($1).height }
+        if isStacked(width) {
+            let total = heights.reduce(0, +) + TDSpacing.gap * CGFloat(max(0, heights.count - 1))
+            return CGSize(width: width, height: total)
+        }
         return CGSize(width: width, height: heights.max() ?? 0)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if isStacked(bounds.width) {
+            var y = bounds.minY
+            for view in subviews {
+                let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+                view.place(
+                    at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                    proposal: ProposedViewSize(width: bounds.width, height: size.height))
+                y += size.height + TDSpacing.gap
+            }
+            return
+        }
         var x = bounds.minX
         for (view, size) in zip(subviews, proposals(bounds.width)) {
             view.place(

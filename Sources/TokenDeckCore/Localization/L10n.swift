@@ -7,15 +7,15 @@ public enum L10n {
         let main = Bundle.main
         let anchor = Bundle(for: BundleAnchor.self)
         let name = "TokenDeck_TokenDeckCore.bundle"
-        if main.path(forResource: "en", ofType: "lproj") != nil { return main }
         for directory in [main.resourceURL, main.bundleURL].compactMap({ $0 }) {
             if let bundle = Bundle(url: directory.appendingPathComponent(name)) { return bundle }
         }
-        if anchor.path(forResource: "en", ofType: "lproj") != nil { return anchor }
         let parent = anchor.bundleURL.deletingLastPathComponent()
         for directory in [anchor.bundleURL, parent, parent.deletingLastPathComponent()] {
             if let bundle = Bundle(url: directory.appendingPathComponent(name)) { return bundle }
         }
+        if main.path(forResource: "en", ofType: "lproj") != nil { return main }
+        if anchor.path(forResource: "en", ofType: "lproj") != nil { return anchor }
         return main
     }()
     private static let languages: [String: Bundle] = ["en", "zh-Hans"].reduce(into: [:]) { result, code in

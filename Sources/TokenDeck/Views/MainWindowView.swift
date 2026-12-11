@@ -78,10 +78,16 @@ struct MainWindowView: View {
                 ).foregroundStyle(.secondary)
             }
             if let banner = store.banner {
-                HStack {
-                    Label(locale.text(banner), systemImage: "exclamationmark.triangle")
-                    Spacer()
-                    Button(locale.text("Dismiss")) { store.banner = nil }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Label(locale.text(banner), systemImage: "exclamationmark.triangle")
+                        Spacer()
+                        Button(locale.text("Dismiss")) { store.dismissBanner() }
+                    }
+                    if let detail = store.bannerDetail {
+                        Text(detail).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(3)
+                            .textSelection(.enabled).help(detail)
+                    }
                 }.padding(8).background(TDColor.warningSoftFill, in: .rect(cornerRadius: 6))
             }
         }

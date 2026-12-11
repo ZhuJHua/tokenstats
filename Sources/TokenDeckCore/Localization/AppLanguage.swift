@@ -3,9 +3,12 @@ import Foundation
 public enum AppLanguage: String, CaseIterable, Codable, Sendable, Identifiable {
     case system, zhHans, en
     public var id: Self { self }
+    public static func resolveSystemCode(preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+        Bundle.preferredLocalizations(from: ["en", "zh-Hans"], forPreferences: preferredLanguages).first ?? "en"
+    }
     public var resolvedCode: String {
         switch self {
-        case .system: Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") == true ? "zh-Hans" : "en"
+        case .system: Self.resolveSystemCode()
         case .zhHans: "zh-Hans"
         case .en: "en"
         }

@@ -25,7 +25,13 @@ struct SettingsView: View {
             }
             Section(locale.text("Data source")) {
                 if let message = store.toast ?? store.banner {
-                    Text(locale.text(message)).font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(locale.text(message)).font(.caption).foregroundStyle(.secondary)
+                        if store.toast == nil, let detail = store.bannerDetail {
+                            Text(detail).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(3)
+                                .textSelection(.enabled).help(detail)
+                        }
+                    }
                 }
                 row("Executable mode", "Auto-detect searches local installations and package runners.") {
                     choice($store.prefs.executable, title: "Executable mode")
@@ -120,13 +126,18 @@ struct SettingsView: View {
             path = store.prefs.path
             limit = store.prefs.limit == 0 ? "" : String(store.prefs.limit)
             login = SMAppService.mainApp.status
+        }.onChange(of: store.prefs.path) { _, newValue in
+            if path != newValue { path = newValue }
+        }.onChange(of: store.prefs.limit) { _, newValue in
+            let formatted = newValue == 0 ? "" : String(newValue)
+            if limit != formatted { limit = formatted }
         }.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in login = SMAppService.mainApp.status
         }
     }
     private var resolvedPath: String {
         if case .ready(let command, _) = store.cli { return command.executableURL.path }
-        return locale.text(store.banner ?? "Detecting executable")
+        return store.bannerDetail ?? locale.text(store.banner ?? "Detecting executable")
     }
     private var loginMessage: String {
         if let loginError { return loginError }

@@ -144,7 +144,12 @@ struct Preferences: Codable, Equatable {
     var searchFocus = 0
     var inspection: Inspection?
     var banner: String?
+    var bannerDetail: String?
     var toast: String?
+    func dismissBanner() {
+        banner = nil
+        bannerDetail = nil
+    }
     private(set) var raw: RawUsagePayload?
     private(set) var snapshot: DashboardSnapshot?
     private(set) var popSnapshot: DashboardSnapshot?
@@ -271,9 +276,11 @@ struct Preferences: Codable, Equatable {
             switch status {
             case .missing:
                 banner = "ccusage CLI not found"
+                bannerDetail = nil
                 return
-            case .error:
+            case .error(_, let diagnostic):
                 banner = "Connection failed"
+                bannerDetail = diagnostic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : diagnostic
                 return
             case .ready: break
             }
@@ -285,21 +292,37 @@ struct Preferences: Codable, Equatable {
                 raw = payload
                 lastUpdated = payload.fetchedAt
                 banner = payload.warnings.isEmpty ? nil : "Some reports could not be refreshed"
+                bannerDetail = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")
                 project()
                 if manualToast { notify("Usage refreshed via ccusage") }
                 do { try await cache.write(payload, generation: generation) } catch {
-                    if generation == refreshGeneration { banner = "Could not save the usage cache" }
+                    if generation == refreshGeneration {
+                        banner = "Could not save the usage cache"
+                        bannerDetail = error.localizedDescription
+                    }
                 }
             case .failure(let error):
                 if error as? CCUsageError == .notInstalled { cli = .missing }
                 switch error as? CCUsageError {
-                case .notInstalled: banner = "ccusage CLI not found"
-                case .timeout: banner = "ccusage timed out"
-                case .outputLimitExceeded: banner = "The ccusage report exceeded the output limit"
-                case .invalidJSON: banner = "ccusage returned an unreadable report"
-                case .launchFailed: banner = "Could not start ccusage"
+                case .notInstalled:
+                    banner = "ccusage CLI not found"
+                    bannerDetail = nil
+                case .timeout:
+                    banner = "ccusage timed out"
+                    bannerDetail = String(describing: error)
+                case .outputLimitExceeded:
+                    banner = "The ccusage report exceeded the output limit"
+                    bannerDetail = String(describing: error)
+                case .invalidJSON:
+                    banner = "ccusage returned an unreadable report"
+                    bannerDetail = String(describing: error)
+                case .launchFailed:
+                    banner = "Could not start ccusage"
+                    bannerDetail = String(describing: error)
                 case .cancelled: break
-                default: banner = "Could not read usage from ccusage"
+                default:
+                    banner = "Could not read usage from ccusage"
+                    bannerDetail = String(describing: error)
                 }
             }
         }
