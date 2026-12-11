@@ -85,14 +85,21 @@ struct MenuBarPopoverView: View {
                 }
             } else if store.refreshing {
                 ProgressView(locale.text("Reading local usage…"))
-            } else if let banner = store.banner, store.cli != .missing {
-                Text(locale.text(banner))
-                Button(locale.text("Retry connection")) { store.retry() }
+            }
+            if let banner = store.banner, store.cli != .missing, store.popSnapshot != nil || !store.refreshing {
+                // Shown alongside retained figures too, so stale numbers never hide a failed refresh.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Circle().fill(TDColor.statusExceeds).frame(width: 5, height: 5).accessibilityHidden(true)
+                    Text(locale.text(banner)).foregroundStyle(TDColor.sub).lineLimit(2)
+                    Spacer()
+                    Button(locale.text("Retry connection")) { store.retry() }.buttonStyle(.plain)
+                }
             }
             Divider()
             HStack(spacing: 12) {
                 Button(locale.text("Open window"), systemImage: "macwindow") { dashboard() }.keyboardShortcut("d")
                 Spacer()
+                RefreshButton(store: store).disabled(store.refreshing)
                 Button(locale.text("Settings")) { dashboard(.settings) }.keyboardShortcut(",")
                 Button(locale.text("Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.buttonStyle(.plain)

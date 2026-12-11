@@ -11,6 +11,8 @@ struct UsageChart: View {
     var monthly = false
     var agent: String?
     var dailyBudget: Double?
+    /// Calendar-day average from the projector (daily buckets only); falls back to the mean of plotted buckets.
+    var average: Double?
     @State private var selected: String?
     @State private var showBudget = false
     private var dollars: Bool { costs && mode != .tokens }
@@ -34,7 +36,8 @@ struct UsageChart: View {
     var body: some View {
         let values = buckets.compactMap(value)
         let peak = values.max() ?? 0
-        let mean = values.reduce(0, +) / Double(max(1, values.count))
+        let mean = average ?? values.reduce(0, +) / Double(max(1, values.count))
+        let singlePoint = values.count == 1
         VStack(alignment: .leading, spacing: 12) {
             if !mini {
                 HStack {
@@ -59,7 +62,7 @@ struct UsageChart: View {
             } else {
                 Chart {
                     ForEach(buckets, id: \.period) { b in
-                        marks(b, peak: peak)
+                        marks(b, peak: peak, singlePoint: singlePoint)
                     }
                     if mode == .trend && !values.isEmpty {
                         RuleMark(y: .value(locale.text("Mean"), mean)).foregroundStyle(TDColor.mid).lineStyle(
@@ -93,6 +96,7 @@ struct UsageChart: View {
                 }.chartXScale(domain: buckets.map(\.period)).chartXSelection(value: $selected).chartHoverX(
                     $selected
                 )
+                .onExitCommand { selected = nil }
                 .chartXAxis {
                     AxisMarks(values: ticks) { v in
                         AxisValueLabel {
@@ -125,7 +129,7 @@ struct UsageChart: View {
             Text(locale.text(key))
         }
     }
-    @ChartContentBuilder private func marks(_ b: UsageBucket, peak: Double) -> some ChartContent {
+    @ChartContentBuilder private func marks(_ b: UsageBucket, peak: Double, singlePoint: Bool) -> some ChartContent {
         let x = PlottableValue.value(locale.text("Period"), b.period)
         if mode == .tokens {
             let direct = b.usage.input + b.usage.output + b.usage.cacheWrite
@@ -144,7 +148,7 @@ struct UsageChart: View {
                 LineMark(x: x, y: .value(locale.text("Amount"), n)).foregroundStyle(TDColor.data).lineStyle(
                     .init(lineWidth: 2)
                 )
-                .symbol { if buckets.count == 1 { Circle().fill(TDColor.data).frame(width: 5, height: 5) } }
+                .symbol { if singlePoint { Circle().fill(TDColor.data).frame(width: 5, height: 5) } }
                 .accessibilityLabel(date(b)).accessibilityValue(formatted(n))
             } else {
                 BarMark(x: x, y: .value(locale.text("Amount"), n), width: .ratio(mini ? 0.78 : 0.52))

@@ -122,7 +122,12 @@ struct Preferences: Codable, Equatable {
     private(set) var records: [RecordRow] = []
     var effectiveLocale: Locale { prefs.language.effectiveLocale }
     var presetRange: TimeRange? {
-        get { if case .custom = filter.timeRange { nil } else { filter.timeRange } }
+        get {
+            switch filter.timeRange {
+            case .custom, .thisMonth: nil  // Not segments; reachable from the toolbar's Custom… menu.
+            default: filter.timeRange
+            }
+        }
         set { if let newValue { filter.timeRange = newValue } }
     }
     var sessionSearchText: String {

@@ -72,7 +72,10 @@ struct OverviewView: View {
                         options: s.costVisible ? [(.cost, "Cost"), (.tokens, "Token"), (.trend, "Trend")] : [(.tokens, "Token"), (.trend, "Trend")],
                         selection: Binding(get: { displayedMode }, set: { mode = $0 }), title: "Chart mode")
                 }
-                UsageChart(buckets: s.overviewBuckets, mode: displayedMode, costs: s.costVisible)
+                UsageChart(
+                    buckets: s.overviewBuckets, mode: displayedMode, costs: s.costVisible,
+                    average: overviewIsDaily ? s.trendAverage : nil
+                )
                     .dashboardCard()
             }
             VStack(spacing: 12) {
@@ -87,6 +90,10 @@ struct OverviewView: View {
                 ModelRanking(models: s.models, costs: s.costVisible) { store.inspection = .model($0) }
             }
         }
+    }
+    /// Mirrors `DashboardProjector`: overview buckets are daily for ranges up to 90 days, weekly beyond.
+    private var overviewIsDaily: Bool {
+        (Calendar.current.dateComponents([.day], from: s.range.lowerBound, to: s.range.upperBound).day ?? 0) <= 90
     }
     private var blockValue: String {
         guard let b = s.activeBlock else { return "—" }

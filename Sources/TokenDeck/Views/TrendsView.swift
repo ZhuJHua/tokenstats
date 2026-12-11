@@ -56,9 +56,10 @@ struct TrendsView: View {
         }
     }
     private func trend(agent: String?) -> some View {
-        UsageChart(
+        let daily = agent == nil && store.filter.granularity == .daily
+        return UsageChart(
             buckets: s.ledger, mode: .trend, costs: s.costVisible, monthly: store.filter.granularity == .monthly,
-            agent: agent, dailyBudget: agent == nil && store.filter.granularity == .daily ? s.dailyBudget : nil)
+            agent: agent, dailyBudget: daily ? s.dailyBudget : nil, average: daily ? s.trendAverage : nil)
     }
     private var ledger: some View {
         let multiYear =

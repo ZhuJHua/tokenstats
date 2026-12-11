@@ -28,7 +28,13 @@ struct BlockProgressCard: View {
                 }
             }.frame(height: 2).padding(.vertical, 8)
             HStack {
-                Text(locale.format("Projected %@", percent(projection.map { $0 * 100 })))
+                if let projection {
+                    Text(locale.format("Projected %@", percent(projection * 100)))
+                } else if let projected = b.projectedTokens {
+                    Text(locale.format("Projected %@ tokens", TDFormat.tokens(projected)))
+                } else {
+                    Text(locale.format("Projected %@", "—"))
+                }
                 Spacer()
                 Text(locale.format("%@ left", TDFormat.duration(minutes: b.remainingMinutes, locale: locale)))
             }

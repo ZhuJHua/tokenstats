@@ -1,16 +1,26 @@
 import SwiftUI
 
 extension View {
+    /// Native Liquid Glass on macOS 26+ when built with the macOS 26 SDK (Swift 6.2+);
+    /// material + specular rim on macOS 14–15 or older toolchains (Xcode 16).
     @ViewBuilder func tdGlass<S: InsettableShape>(in shape: S = Capsule(), interactive: Bool = false) -> some View {
+        #if compiler(>=6.2)
         if #available(macOS 26, *) {
             glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
         } else {
             modifier(MaterialRim(shape: shape))
         }
+        #else
+        modifier(MaterialRim(shape: shape))
+        #endif
     }
 
     @ViewBuilder func tdGlassButtonStyle() -> some View {
+        #if compiler(>=6.2)
         if #available(macOS 26, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
+        #else
+        buttonStyle(.bordered)
+        #endif
     }
 }
 
@@ -34,6 +44,10 @@ struct TDGlassContainer<Content: View>: View {
     var spacing: CGFloat? = nil
     @ViewBuilder var content: () -> Content
     var body: some View {
+        #if compiler(>=6.2)
         if #available(macOS 26, *) { GlassEffectContainer(spacing: spacing, content: content) } else { content() }
+        #else
+        content()
+        #endif
     }
 }
