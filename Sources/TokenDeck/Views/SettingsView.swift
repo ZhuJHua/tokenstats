@@ -138,6 +138,35 @@ struct SettingsView: View {
                     .frame(width: 96).textFieldStyle(.roundedBorder).focused($budgetFocused).onSubmit(commitBudget)
             }.frame(minHeight: 48)
         }
+        Hairline()
+        pricing
+    }
+
+    private var pricing: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(locale.text("Pricing & models"))
+                Group {
+                    if let date = store.pricingSyncedAt {
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text(locale.format("Synced %d models · %@", store.pricingModelCount,
+                                               TDFormat.age(since: date, now: context.date, locale: locale)))
+                        }
+                    } else {
+                        Text(locale.text("Built-in snapshot"))
+                    }
+                }.font(.system(size: 12)).foregroundStyle(TDColor.secondary)
+                if let error = store.pricingError {
+                    Text(error).font(.system(size: 12)).foregroundStyle(TDColor.warning)
+                }
+            }.padding(.vertical, 10)
+            Spacer()
+            if store.refreshingPricing {
+                ProgressView().controlSize(.mini).accessibilityLabel(locale.text("Refresh pricing & models"))
+            }
+            Button(locale.text("Refresh pricing & models"), action: store.refreshPricingCatalog)
+                .buttonStyle(.plain).foregroundStyle(TDColor.accent).disabled(store.refreshingPricing)
+        }.frame(minHeight: 48)
     }
 
     @ViewBuilder private var appearance: some View {

@@ -310,3 +310,15 @@
 "%@ Tokens" = "%@ Token";
 "Cache %@" = "缓存 %@";
 "Popular models" = "热门模型";
+
+"Built-in (ccusage)" = "内置 (ccusage)";
+"Built-in ccusage v%@" = "内置 ccusage v%@";
+"%@ (fallback)" = "%@（备用）";
+"Pricing & models" = "价格表与模型";
+"Synced %d models · %@" = "已同步 %d 个模型 · %@";
+"Built-in snapshot" = "内置快照";
+"Refresh pricing & models" = "刷新价格表与模型";
+"Pricing & models refreshed" = "已刷新价格表与模型";
+"Could not reach %@" = "无法连接到 %@";
+"Invalid pricing data from %@" = "%@ 返回的价格数据无效";
+"Could not save pricing data" = "无法保存价格数据";

@@ -15,6 +15,7 @@ enum Inspection {
     case record(RecordRow)
 }
 enum ExecutableChoice: String, CaseIterable, Codable {
+    case bundled = "Built-in (ccusage)"
     case auto = "Auto-detect (ccusage)"
     case custom = "Custom Path"
     case bunx = "bunx ccusage"
@@ -33,7 +34,7 @@ enum Appearance: String, CaseIterable, Codable {
     }
 }
 struct Preferences: Codable, Equatable {
-    var executable: ExecutableChoice = .auto, path = "", interval = 60, offline = true, cost: CostMode = .auto
+    var executable: ExecutableChoice = .bundled, path = "", interval = 60, offline = true, cost: CostMode = .auto
     var menuLabel: MenuBarLabelStyle = .todayCost, showMenu = true, hideDock = false,
         appearance: Appearance = .system, budget = 30.0
     var language: AppLanguage = .system
@@ -54,6 +55,7 @@ struct Preferences: Codable, Equatable {
     }
     var mode: CCUsageExecutableMode {
         switch executable {
+        case .bundled: .bundled
         case .auto: .autoDetect
         case .custom: .customPath(path)
         case .bunx: .bunx
@@ -173,6 +175,11 @@ struct Preferences: Codable, Equatable {
     @ObservationIgnored private var watcher: LogDirectoryWatcher?
     @ObservationIgnored private var provider: CCUsageCLIProvider
     @ObservationIgnored private var coordinator: RefreshCoordinator
+    private(set) var pricingSyncedAt: Date?
+    private(set) var pricingModelCount = 0
+    private(set) var refreshingPricing = false
+    private(set) var pricingError: String?
+    private let pricingStore = PricingCatalogStore()
     private let cache: SnapshotDiskCache
     init(cache: SnapshotDiskCache = .init()) {
         self.cache = cache
@@ -182,7 +189,7 @@ struct Preferences: Codable, Equatable {
             } ?? Preferences()
         if !p.showMenu { p.hideDock = false }
         prefs = p
-        let provider = CCUsageCLIProvider(mode: p.mode, allowPackageRunners: true)
+        let provider = CCUsageCLIProvider(mode: p.mode, allowPackageRunners: true, pricingStore: pricingStore)
         self.provider = provider
         coordinator = RefreshCoordinator(provider: provider)
         filter.costMode = p.cost
@@ -197,11 +204,39 @@ struct Preferences: Codable, Equatable {
             lastUpdated = entry.payload.fetchedAt
             project()
         }
+        if let catalog = await pricingStore.load() { applyPricing(catalog) }
         ready = true
         watcher = LogDirectoryWatcher { [weak self] in Task { @MainActor in self?.refresh() } }
         schedule()
         refresh()
     }
+    private func applyPricing(_ catalog: PricingCatalog) {
+        pricingSyncedAt = catalog.syncedAt
+        pricingModelCount = catalog.modelCount
+    }
+
+    func refreshPricingCatalog() {
+        guard !refreshingPricing else { return }
+        refreshingPricing = true
+        pricingError = nil
+        Task {
+            defer { refreshingPricing = false }
+            do {
+                applyPricing(try await pricingStore.refresh())
+                notify("Pricing & models refreshed")
+                // An in-flight query may already have read the previous catalog.
+                if inFlight != nil { configureProvider() }
+                refresh(manual: false)
+            } catch PricingCatalogError.request(let source, _) {
+                pricingError = effectiveLocale.format("Could not reach %@", source)
+            } catch PricingCatalogError.invalidData(let source) {
+                pricingError = effectiveLocale.format("Invalid pricing data from %@", source)
+            } catch {
+                pricingError = effectiveLocale.text("Could not save pricing data")
+            }
+        }
+    }
+
     func sleep(_ value: Bool) {
         sleeping = value
         if value, inFlight != nil {
@@ -237,7 +272,7 @@ struct Preferences: Codable, Equatable {
         refreshGeneration += 1
         let previous = coordinator
         Task { await previous.cancel() }
-        provider = CCUsageCLIProvider(mode: prefs.mode, allowPackageRunners: true)
+        provider = CCUsageCLIProvider(mode: prefs.mode, allowPackageRunners: true, pricingStore: pricingStore)
         coordinator = RefreshCoordinator(provider: provider)
         inFlight = nil
         cli = nil
@@ -416,10 +451,13 @@ struct Preferences: Codable, Equatable {
     }
     func engine(locale: Locale) -> String {
         switch cli {
-        case .ready(let cmd, let v): "\(cmd.isPackageRunner ? cmd.displayName : "ccusage") v\(v)"
-        case .missing: locale.text("Not installed")
-        case .error: locale.text("Connection failed")
-        case nil: raw?.cliVersion ?? locale.text("Detecting ccusage…")
+        case .ready(let cmd, let v):
+            if cmd.isBundled { return locale.format("Built-in ccusage v%@", v) }
+            let label = "\(cmd.isPackageRunner ? cmd.displayName : "ccusage") v\(v)"
+            return prefs.executable == .bundled ? locale.format("%@ (fallback)", label) : label
+        case .missing: return locale.text("Not installed")
+        case .error: return locale.text("Connection failed")
+        case nil: return raw?.cliVersion ?? locale.text("Detecting ccusage…")
         }
     }
 }

@@ -2,6 +2,34 @@ import XCTest
 @testable import TokenDeckCore
 
 @MainActor final class ExecutableResolverTests: XCTestCase {
+    func testBundledDefaultAndExplicitAutoDetection() async throws {
+        let url = URL(fileURLWithPath: "/TokenDeck.app/Contents/MacOS/ccusage")
+        let resolver = CCUsageExecutableResolver(
+            isExecutable: { $0 == url.path || $0 == "/usr/local/bin/ccusage" },
+            shellProbe: { _ in nil }, bundledExecutableURL: url)
+        let builtIn = try await resolver.resolve()
+        XCTAssertEqual(builtIn, ResolvedCommand(executableURL: url, displayName: "ccusage", isBundled: true))
+        let system = try await resolver.resolve(.autoDetect)
+        XCTAssertFalse(system.isBundled)
+        XCTAssertEqual(system.executableURL.path, "/usr/local/bin/ccusage")
+    }
+
+    func testUnbundledFallback() async throws {
+        let system = CCUsageExecutableResolver(isExecutable: { $0 == "/usr/local/bin/ccusage" },
+                                               shellProbe: { _ in nil }, bundledExecutableURL: nil)
+        let direct = try await system.resolve(.bundled)
+        XCTAssertEqual(direct.executableURL.path, "/usr/local/bin/ccusage")
+        XCTAssertFalse(direct.isBundled)
+        let runners = CCUsageExecutableResolver(isExecutable: { $0 == "/opt/homebrew/bin/bunx" },
+                                                shellProbe: { _ in nil }, bundledExecutableURL: nil)
+        do { _ = try await runners.resolve(); XCTFail() }
+        catch { XCTAssertEqual(error as? CCUsageError, .notInstalled) }
+        let bun = try await runners.resolve(allowPackageRunners: true)
+        XCTAssertFalse(bun.isBundled)
+        XCTAssertTrue(bun.isPackageRunner)
+        XCTAssertEqual(bun.prefixArguments, ["ccusage"])
+    }
+
     func testPrioritiesAndPrefixArguments() async throws {
         func resolver(_ paths: Set<String>) -> CCUsageExecutableResolver {
             .init(home: URL(fileURLWithPath: "/test"), isExecutable: { paths.contains($0) }, shellProbe: { _ in nil })

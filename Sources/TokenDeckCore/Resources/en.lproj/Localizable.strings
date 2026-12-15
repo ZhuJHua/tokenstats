@@ -310,3 +310,15 @@
 "%@ Tokens" = "%@ Tokens";
 "Cache %@" = "Cache %@";
 "Popular models" = "Top models";
+
+"Built-in (ccusage)" = "Built-in (ccusage)";
+"Built-in ccusage v%@" = "Built-in ccusage v%@";
+"%@ (fallback)" = "%@ (fallback)";
+"Pricing & models" = "Pricing & models";
+"Synced %d models · %@" = "Synced %d models · %@";
+"Built-in snapshot" = "Built-in snapshot";
+"Refresh pricing & models" = "Refresh pricing & models";
+"Pricing & models refreshed" = "Pricing & models refreshed";
+"Could not reach %@" = "Could not reach %@";
+"Invalid pricing data from %@" = "Invalid pricing data from %@";
+"Could not save pricing data" = "Could not save pricing data";

@@ -4,6 +4,7 @@ public actor CCUsageExecutableResolver {
     private let directVersionTimeout: TimeInterval
     private let versionRunner: CCUsageProcessRunner
     private let home: URL
+    private let bundledExecutableURL: URL?
     private let isExecutable: @Sendable (String) -> Bool
     private let shellProbe: @Sendable (String) async -> String?
     private var probes: [String: Task<String?, Never>] = [:]
@@ -13,7 +14,9 @@ public actor CCUsageExecutableResolver {
                 isExecutable: @escaping @Sendable (String) -> Bool = { path in
                     var directory: ObjCBool = false
                     return FileManager.default.fileExists(atPath: path, isDirectory: &directory) && !directory.boolValue && FileManager.default.isExecutableFile(atPath: path)
-                }, shellProbe: (@Sendable (String) async -> String?)? = nil) {
+                }, shellProbe: (@Sendable (String) async -> String?)? = nil,
+                bundledExecutableURL: URL? = Bundle.main.url(forAuxiliaryExecutable: "ccusage")) {
+        self.bundledExecutableURL = bundledExecutableURL
         self.directVersionTimeout = directVersionTimeout
         self.versionRunner = versionRunner
         self.home = home
@@ -43,12 +46,18 @@ public actor CCUsageExecutableResolver {
         return nil
     }
 
-    public func resolve(_ mode: CCUsageExecutableMode = .autoDetect, allowPackageRunners: Bool = false) async throws -> ResolvedCommand {
+    public func resolve(_ mode: CCUsageExecutableMode = .bundled, allowPackageRunners: Bool = false) async throws -> ResolvedCommand {
         let names: [String]
         switch mode {
         case .customPath(let path):
             guard path.hasPrefix("/"), isExecutable(path) else { throw CCUsageError.notInstalled }
             return .init(executableURL: URL(fileURLWithPath: path), prefixArguments: [], displayName: path, isPackageRunner: false)
+        case .bundled:
+            if let url = bundledExecutableURL {
+                guard isExecutable(url.path) else { throw CCUsageError.notInstalled }
+                return .init(executableURL: url, displayName: "ccusage", isBundled: true)
+            }
+            fallthrough
         case .autoDetect: names = allowPackageRunners ? ["ccusage", "bunx", "npx"] : ["ccusage"]
         case .bunx: names = ["bunx"]
         case .npx: names = ["npx"]

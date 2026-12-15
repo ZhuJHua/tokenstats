@@ -11,40 +11,36 @@ A native macOS dashboard and menu bar monitor for local AI coding usage, powered
 - **Models** compares spend, tokens, cache hit rate, and pricing provenance across models.
 - **Sessions & Projects** provides searchable records and inspectors with token, model, and service-tier breakdowns where available. **Settings** controls the executable, polling, cost display, daily budget, menu bar, Dock, and login behavior.
 - The menu bar popover has its own Today, 7D, and 30D ranges, a seven-day chart, and top-model shortcuts. System, Light, and Dark appearances are available.
+- **Settings → Cost and budget → Refresh pricing & models** downloads the LiteLLM and models.dev catalogs on demand. TokenDeck adds prices only for models that ccusage reports as unpriced. Your own `ccusage.json` overrides take priority.
 - Offline pricing is enabled by default. Token-only mode hides spend throughout the dashboard and menu bar.
 
 ## 中文简介
 
 TokenDeck 是一款原生 macOS 用量仪表盘，通过本机的 `ccusage` 汇总多个 AI 编程工具的令牌用量、费用、日均消耗及缓存命中率。可以在菜单栏快速查看今日、近 7 天或近 30 天用量与热门模型，也可以打开主窗口在概览、趋势、模型分布与会话页面按日期、模型、会话或项目查看明细。默认使用离线价格数据。
 
-## Requirements
+在「设置」的「费用与预算」中点击「刷新价格表与模型」，即可从 LiteLLM 和 models.dev 同步价格。TokenDeck 只为 ccusage 缺少价格的模型补充报价，优先保留用户在 `ccusage.json` 中设置的价格。同步成功后会立即重新计算用量，任一来源出错时会保留上次的价格表。
 
-- macOS 14 Sonoma or later.
-- Xcode 16 or later with a Swift 6 toolchain to build from source.
-- A local `ccusage` installation with multi-section JSON reporting (developed against v20). Install it through npm, Bun, or Homebrew. Auto-detection also searches for the `bunx` and `npx` runners. For fully offline use, install the CLI or populate the runner’s package cache first.
+## Requirements / 系统要求
 
-```sh
-npm i -g ccusage
-# or
-bun i -g ccusage
-# or, with the ccusage formula available
-brew install ccusage
-```
+- Apple Silicon (`arm64`), macOS 14 Sonoma or later. TokenDeck.app includes native `ccusage v20.1.3` and needs no separate CLI, Node.js, or Bun installation.
+- Building from source requires Xcode 16 or later with Swift 6.
 
-## Quick start
+需要搭载 Apple Silicon（`arm64`）的 Mac 和 macOS 14 或更高版本。应用内置原生 `ccusage v20.1.3`，无需另装命令行工具、Node.js 或 Bun。从源码构建需要 Xcode 16 或更高版本及 Swift 6。
 
-From the repository root, run the development executable or build a Finder-launchable app.
+## Quick start / 快速开始
 
-```sh
-swift run TokenDeck
-```
+Run these commands from the repository root. 在仓库根目录执行以下命令。
 
 ```sh
 ./scripts/bundle_app.sh
 open build/TokenDeck.app
 ```
 
-The bundler builds for the host architecture (pass `--universal` for an arm64 + x86_64 binary; it fails if either slice is missing). It packages the icon and metadata, then ad-hoc signs and verifies the bundle. Pass `--regen-icon` to redraw the icon. Use the bundled app for Launch at Login.
+The bundler fetches the pinned macOS arm64 package from npm and verifies SHA-256 checksums for both the archive and executable. It reuses the verified copy in `build/vendor/` offline. No CLI binaries are committed. The script signs the CLI first and the app last, then verifies the bundle. Signing is ad hoc by default. Set `CODESIGN_IDENTITY` for hardened runtime and timestamped signing. Pass `--regen-icon` to redraw the icon.
+
+For development, `swift run TokenDeck` runs without the bundled CLI and falls back to a system `ccusage`, then `bunx` or `npx`. You can also select a custom executable in Settings. Use the packaged app for Launch at Login.
+
+首次打包时，脚本会从 npm 下载指定版本，分别校验压缩包和可执行文件的 SHA-256，再依次签名命令行工具与应用并验证签名。后续可离线复用 `build/vendor/` 中通过校验的缓存，仓库不提交命令行工具二进制文件。开发时运行 `swift run TokenDeck` 会依次查找本机的 `ccusage`、`bunx` 和 `npx`，也可在设置中指定路径。
 
 ## Architecture
 
@@ -90,9 +86,17 @@ swift test
 
 The standard suite uses local fixtures and subprocess stubs. To exercise an installed CLI against your local usage history, run `TOKENDECK_REAL_SMOKE=1 swift test --filter RealCCUsageSmokeTests`.
 
-## Privacy
+## Privacy / 隐私
 
-Usage processing and snapshot storage are local. TokenDeck has no telemetry or account requirement. Its raw snapshot cache is at `~/Library/Caches/TokenDeck/snapshot_cache_v1.json`. Offline mode passes `--offline` to ccusage for pricing. Package runners may contact their registries to obtain a missing CLI package.
+Usage logs and reports stay on your Mac. TokenDeck has no telemetry or account requirement. Normal refreshes use `--offline` by default. A manual pricing refresh contacts GitHub (LiteLLM) and models.dev for public catalogs without sending usage logs or model names. Package runners may contact their registries. Turning off offline mode allows ccusage to fetch prices.
+
+用量日志和报告保留在本机，无需账号，也不收集遥测数据。常规刷新默认使用 `--offline`。手动刷新价格表时，应用会从 GitHub（LiteLLM）和 models.dev 下载公开数据，不会上传用量日志或模型名称。包运行器可能访问软件源，关闭离线模式后 ccusage 也可联网获取价格。
+
+| Local data / 本地数据 | Path / 路径 |
+| --- | --- |
+| Usage snapshot / 用量快照 | `~/Library/Caches/TokenDeck/snapshot_cache_v1.json` |
+| Pricing catalog / 价格表 | `~/Library/Application Support/TokenDeck/pricing_catalog_v1.json` |
+| Merged user config and missing prices / 用户配置与补充价格 | `~/Library/Caches/TokenDeck/merged_ccusage_config.json` |
 
 ## Roadmap
 
@@ -102,6 +106,8 @@ Version 2 is planned to add a native Swift engine for reading agent JSONL logs a
 
 TokenDeck is released under the [MIT License](LICENSE).
 
-## Acknowledgements
+## Acknowledgements / 致谢
 
-Usage parsing, pricing, and multi-agent reports are provided by [ccusage](https://github.com/ryoppippi/ccusage).
+TokenDeck includes [ccusage](https://github.com/ryoppippi/ccusage) v20.1.3 by ryoppippi (Copyright © 2025 ryoppippi, MIT License) for local usage parsing and pricing. The license ships at `Contents/Resources/THIRD_PARTY_LICENSES/ccusage-LICENSE`. Additional pricing comes from [LiteLLM](https://github.com/BerriAI/litellm) and [models.dev](https://models.dev).
+
+感谢 ryoppippi 开发并以 MIT 许可证发布的 ccusage。应用随附其许可证原文。感谢 LiteLLM 和 models.dev 提供补充价格数据。
