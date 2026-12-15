@@ -38,7 +38,7 @@ struct TrendsView: View {
                         let hasOther = rows.contains { $0.agent == nil && ($0.usage.totalTokens > 0 || $0.cost > 0) }
                         let legend = ChartLegend(
                             labels: agents.map(DashboardProjector.agentName) + (hasOther ? [locale.text("Other")] : []),
-                            colors: agents.indices.map(TDColor.agent) + (hasOther ? [TDColor.agent(agents.count)] : []))
+                            colors: agents.indices.map(TDColor.agent) + (hasOther ? [TDColor.tertiary] : []))
                         ViewThatFits(in: .horizontal) {
                             legend.fixedSize()
                             ScrollView(.horizontal) { legend }.scrollIndicators(.never)

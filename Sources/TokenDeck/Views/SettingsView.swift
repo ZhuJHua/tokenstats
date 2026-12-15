@@ -24,6 +24,7 @@ struct SettingsView: View {
         }.scrollIndicators(.never).background(TDColor.canvas).foregroundStyle(TDColor.ink)
             .tint(TDColor.accent).labeledContentStyle(SettingLabel()).toggleStyle(.switch).monospacedDigit()
             .onAppear {
+                store.reprojectIfDayChanged()
                 path = store.prefs.path
                 budgetDraft = store.prefs.budget
                 login = SMAppService.mainApp.status
@@ -37,7 +38,9 @@ struct SettingsView: View {
             .onChange(of: pathFocused) { if !pathFocused { commitPath() } }
             .onChange(of: budgetFocused) { if !budgetFocused { commitBudget() } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
-                _ in login = SMAppService.mainApp.status
+                _ in
+                store.reprojectIfDayChanged()
+                login = SMAppService.mainApp.status
             }
     }
 
@@ -123,7 +126,9 @@ struct SettingsView: View {
             Hairline()
             HStack {
                 Text(locale.text("Daily budget"))
-                if let today = store.globalTodayCost, store.prefs.budget > 0 {
+                if let today = store.globalTodayCost, let day = store.globalTodayDate,
+                    DashboardProjector.calendar().isDateInToday(day), store.prefs.budget > 0
+                {
                     Text(locale.format("Used today %@", TDFormat.percent(today * 100 / store.prefs.budget)))
                         .foregroundStyle(TDColor.secondary).font(.system(size: 12))
                 }

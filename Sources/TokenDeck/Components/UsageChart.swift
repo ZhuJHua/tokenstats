@@ -104,11 +104,11 @@ private struct PeriodBar {
         let calendar = DashboardProjector.calendar()
         var byDay: [Date: PeriodBar] = [:]
         for sample in samples { byDay[calendar.startOfDay(for: sample.date)] = sample }
-        var day = axis.domain.lowerBound
+        var day = calendar.startOfDay(for: axis.domain.lowerBound)
         var series: [PeriodBar] = []
         while day < axis.domain.upperBound {
             series.append(byDay[day] ?? PeriodBar(emptyDay: day))
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day), next > day else { break }
+            guard let next = calendar.dateInterval(of: .day, for: day)?.end, next > day else { break }
             day = next
         }
         return series
@@ -189,7 +189,7 @@ private struct PeriodPlot: View {
     }
 
     private func shade(_ index: Int, highlighted: Bool) -> Color {
-        if !agents.isEmpty { return TDColor.agent(index) }
+        if !agents.isEmpty { return index < agents.count ? TDColor.agent(index) : TDColor.tertiary }
         if mode == .tokens { return [TDColor.accent, TDColor.cache, TDColor.tertiary][index] }
         return highlighted ? TDColor.accent : TDColor.bar
     }

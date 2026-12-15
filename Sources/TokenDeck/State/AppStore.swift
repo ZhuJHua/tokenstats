@@ -154,6 +154,7 @@ struct Preferences: Codable, Equatable {
     private(set) var raw: RawUsagePayload?
     private(set) var snapshot: DashboardSnapshot?
     private(set) var globalTodayCost: Double?
+    private(set) var globalTodayDate: Date?
     private(set) var popSnapshot: DashboardSnapshot?
     private(set) var cli: CCUsageCLIStatus?
     private(set) var refreshing = false
@@ -338,6 +339,11 @@ struct Preferences: Codable, Equatable {
             } catch {}
         }
     }
+    func reprojectIfDayChanged() {
+        guard let date = globalTodayDate, !DashboardProjector.calendar().isDateInToday(date) else { return }
+        project()
+    }
+
     private func project() {
         guard let raw else { return }
         projectionGeneration += 1
@@ -373,6 +379,7 @@ struct Preferences: Codable, Equatable {
             records = rows
             snapshot = main
             globalTodayCost = todayCost
+            globalTodayDate = DashboardProjector.calendar().startOfDay(for: now)
             switch inspection {
             case .record(let row): inspection = rows.first { $0.id == row.id }.map(Inspection.record)
             case .model(let model):
