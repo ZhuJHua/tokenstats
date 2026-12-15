@@ -65,6 +65,15 @@ extension UsageAmount {
     }
 }
 
+extension DashboardSnapshot {
+    package var resolvedTotalCost: Double? {
+        if !models.isEmpty && models.allSatisfy(\.isFullyUnpriced) && (totals.cost ?? 0) <= 0 { return nil }
+        let active = overviewBuckets.filter { $0.usage.totalTokens > 0 }
+        if !active.isEmpty && active.allSatisfy({ $0.resolvedChartCost == nil }) { return nil }
+        return totals.cost
+    }
+}
+
 extension PopoverSummary {
     package var resolvedWeekCost: Double? {
         let active = dailyBars.filter { $0.usage.totalTokens > 0 }

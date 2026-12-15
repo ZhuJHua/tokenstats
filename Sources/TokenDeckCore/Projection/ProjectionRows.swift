@@ -53,8 +53,12 @@ struct ModelAccumulator {
             var model = models.removeValue(forKey: name) ?? ModelSummary(name: name)
             model.usage.add(row.amount(cost: showCost ? row.cost : nil))
             let provenance = row.provenance
-            if provenance == .unpriced { model.hasUnpricedUsage = true }
-            else { model.hasPricedUsage = true }
+            if provenance == .unpriced {
+                model.hasUnpricedUsage = true
+                if (row.cost ?? 0) > 0 { model.hasPricedUsage = true }
+            } else {
+                model.hasPricedUsage = true
+            }
             if provenance.rawValue > model.provenance.rawValue { model.provenance = provenance }
             for tier in row.tierBreakdowns ?? [] { model.tiers[tier.tier, default: .init()].add(tier.amount(cost: nil)) }
             models[name] = model

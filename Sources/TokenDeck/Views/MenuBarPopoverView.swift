@@ -44,11 +44,12 @@ struct MenuBarPopoverView: View {
 
     private func hero(_ s: DashboardSnapshot) -> some View {
         let costs = store.costs(s)
-        let prefix = costs ? locale.format("%@ Tokens", TDFormat.tokens(s.totals.totalTokens)) + " · " : ""
+        let tokens = TDFormat.tokens(s.totals.totalTokens)
+        let value = costs ? locale.money(s.resolvedTotalCost) : tokens
+        let prefix = costs ? locale.format("%@ Tokens", tokens) + " · " : ""
         return VStack(alignment: .leading, spacing: 3) {
-            Text(s.totals.metric(costs: costs, locale: locale)).readout(34)
-                .accessibilityLabel(
-                    locale.text(costs ? "Cost" : "Tokens") + " " + s.totals.metric(costs: costs, locale: locale))
+            Text(value).readout(34)
+                .accessibilityLabel(locale.text(costs ? "Cost" : "Tokens") + " " + value)
             HStack {
                 Text(prefix + locale.format("Cache %@", TDFormat.percent(s.totals.cacheHitPercent)))
                     .foregroundStyle(TDColor.secondary)

@@ -216,9 +216,43 @@ final class DashboardProjectorTests: XCTestCase {
         let unknown = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
         XCTAssertTrue(UsageBucket.chartCostSegments(unknown.ledger).isEmpty)
         XCTAssertNil(unknown.popover.resolvedWeekCost)
+        XCTAssertNil(unknown.resolvedTotalCost)
         payload.unified.daily = []
         let inactive = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
         XCTAssertEqual(inactive.popover.resolvedWeekCost, 0)
+    }
+
+    func testSingleMissingPriceBreakdownPreservesKnownSpend() throws {
+        var row = try XCTUnwrap(fixturePayload().unified.daily.flatMap(\.modelBreakdowns).first)
+        row.storedCost = nil
+        row.missingPricing = true
+        row.cost = 3
+        var accumulator = ModelAccumulator()
+        accumulator.add([row], showCost: true)
+        let model = try XCTUnwrap(accumulator.models[row.modelName])
+        XCTAssertTrue(model.hasUnpricedUsage)
+        XCTAssertTrue(model.hasPricedUsage)
+        XCTAssertTrue(model.isPartiallyPriced)
+        XCTAssertFalse(model.isFullyUnpriced)
+        XCTAssertEqual(model.usage.cost, 3)
+    }
+
+    func testResolvedTotalCostDistinguishesUnpricedFromFreeAndPaidUsage() throws {
+        var payload = try fixturePayload()
+        var day = try XCTUnwrap(payload.unified.daily.last)
+        var row = try XCTUnwrap(day.modelBreakdowns.first)
+        row.storedCost = nil
+        for (missing, cost, expected) in [(true, 0.0, nil as Double?), (false, 0.0, 0.0), (false, 3.0, 3.0)] {
+            row.missingPricing = missing
+            row.cost = cost
+            day.totalCost = cost
+            day.modelBreakdowns = [row]
+            payload.unified.daily = [day]
+            let snapshot = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
+            XCTAssertEqual(snapshot.totals.cost, cost)
+            XCTAssertEqual(snapshot.resolvedTotalCost, expected)
+            XCTAssertEqual(snapshot.popover.resolvedWeekCost, expected)
+        }
     }
 
     func testPricingCoverageIsIndependentOfStoredAndFreePrices() throws {

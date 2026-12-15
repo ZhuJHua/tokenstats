@@ -199,6 +199,7 @@ private struct PeriodPlot: View {
                         let period = periods[point.index]
                         if let bar = axis.bar(at: period.date, plotWidth: plotWidth) {
                             curve(period, cost: point.cost, segmentIndex: segmentIndex,
+                                  isSingleton: costSegments[segmentIndex].count == 1,
                                   at: bar.start.addingTimeInterval(bar.duration / 2), focused: focus?.date == period.date)
                         }
                     }
@@ -282,7 +283,7 @@ private struct PeriodPlot: View {
 
     @ChartContentBuilder
     private func curve(
-        _ period: PeriodBar, cost: Double, segmentIndex: Int, at day: Date, focused: Bool
+        _ period: PeriodBar, cost: Double, segmentIndex: Int, isSingleton: Bool, at day: Date, focused: Bool
     ) -> some ChartContent {
         let x = PlottableValue.value(locale.text("Date"), day)
         let y = PlottableValue.value(locale.text("Cost"), scale.scaledCost(cost))
@@ -296,7 +297,7 @@ private struct PeriodPlot: View {
         LineMark(x: x, y: y, series: series).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.2))
             .foregroundStyle(TDColor.accent).accessibilityLabel(axis.unit.date(period.date, locale: locale))
             .accessibilityValue(locale.money(cost))
-        if focused || period.date == costPeak || (periods.count < 32 && cost > 0) {
+        if isSingleton || focused || period.date == costPeak || (periods.count < 32 && cost > 0) {
             let size: CGFloat = focused ? 10 : period.date == costPeak ? 9 : 6
             PointMark(x: x, y: y).symbol {
                 Circle().fill(focused ? TDColor.surface : TDColor.accent)
