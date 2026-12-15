@@ -8,7 +8,7 @@ import TokenDeckCore
         Window("TokenDeck", id: "dashboard") {
             MainWindowView(store: store).environment(\.locale, store.effectiveLocale).preferredColorScheme(
                 store.prefs.appearance.scheme)
-        }.defaultSize(width: 1220, height: 780).windowToolbarStyle(.unified(showsTitle: false)).commands {
+        }.defaultSize(width: 1140, height: 720).windowToolbarStyle(.unified(showsTitle: false)).commands {
             DashboardCommands(store: store)
         }
         MenuBarExtra(isInserted: $store.prefs.showMenu) {
@@ -19,7 +19,8 @@ import TokenDeckCore
             if !store.menuText.isEmpty { Text(store.menuText).font(.caption.monospacedDigit()) }
         }.menuBarExtraStyle(.window)
         Settings {
-            SettingsView(store: store).frame(width: 620, height: 560).environment(\.locale, store.effectiveLocale)
+            SettingsView(store: store).padding(.top, 18).background(TDColor.canvas).frame(width: 620, height: 560)
+                .environment(\.locale, store.effectiveLocale)
                 .preferredColorScheme(store.prefs.appearance.scheme)
         }
     }

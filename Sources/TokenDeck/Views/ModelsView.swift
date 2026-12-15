@@ -1,115 +1,95 @@
-import Charts
 import SwiftUI
 import TokenDeckCore
+
+extension ModelSummary {
+    fileprivate var cost: Double { usage.cost ?? -1 }
+    fileprivate var spendShare: Double { costShare ?? 0 }
+}
 
 struct ModelsView: View {
     let s: DashboardSnapshot
     @Bindable var store: AppStore
     @Environment(\.locale) private var locale
+    @State private var order = KeyPathComparator(\ModelSummary.cost, order: .reverse)
     private var costs: Bool { store.costs(s) }
 
     var body: some View {
         let byCost = store.ranksByCost(s)
-        let distribution = s.modelDistribution(byCost: byCost)
-        VStack(spacing: 16) {
-            if !distribution.donut.isEmpty {
-                HStack(spacing: 32) {
-                    ModelDonut(slices: distribution.donut, modelCount: s.models.count, byCost: byCost) {
-                        store.inspection = .model($0)
+        let models = s.modelDistribution(byCost: byCost).ranked
+        VStack(spacing: 24) {
+            VStack(spacing: 12) {
+                HStack {
+                    Heading("Model distribution")
+                    Spacer()
+                    if store.canRankByCost(s) {
+                        Segments(
+                            options: [(false, "By cost"), (true, "By tokens")],
+                            selection: $store.rankModelsByTokens, title: "Rank by")
+                    } else {
+                        Text(locale.text("Tokens")).foregroundStyle(TDColor.secondary)
                     }
-                    VStack(alignment: .leading, spacing: 11) {
-                        HStack {
-                            Heading(byCost ? "Cost by model" : "Tokens by model", "chart.pie")
-                            Spacer()
-                            if store.canRankByCost(s) {
-                                Segments(
-                                    options: [(false, "Cost"), (true, "Tokens")],
-                                    selection: $store.rankModelsByTokens,
-                                    title: "Chart mode")
+                }
+                if models.isEmpty {
+                    EmptyState()
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(models.enumerated()), id: \.element.name) { i, model in
+                                bar(model, i, byCost, models.first?.fraction(byCost: byCost) ?? 0)
                             }
                         }
-                        ForEach(distribution.donut, id: \.name) { model in
-                            Button {
-                                store.inspection = .model(model)
-                            } label: {
-                                HStack {
-                                    Circle().fill(TDColor.model(model.colorIndex)).frame(width: 10, height: 10)
-                                    Text(L10n.modelDisplayName(model.name, locale: locale))
-                                    Spacer()
-                                    Text(TDFormat.percent(model.fraction(byCost: byCost) * 100)).bold()
-                                }.contentShape(.rect)
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                }.panel(24)
-            }
-            LazyVStack(alignment: .leading, spacing: 12) {
-                Heading(byCost ? "Ranked by cost" : "Ranked by total tokens", "list.number")
-                ModelRanking(models: distribution.ranked, costs: costs, byCost: byCost, store: store)
-            }.panel()
-        }
-    }
-}
-
-extension ModelSummary {
-    func fraction(byCost: Bool) -> Double { byCost ? costShare ?? 0 : tokenShare }
-}
-
-private struct ModelDonut: View {
-    let slices: [ModelSummary]
-    let modelCount: Int
-    let byCost: Bool
-    let inspect: (ModelSummary) -> Void
-    @Environment(\.locale) private var locale
-    @State private var angle: Double?
-
-    private var hoveredModel: ModelSummary? {
-        guard let angle else { return nil }
-        var end = 0.0
-        var last: ModelSummary?
-        for model in slices where model.fraction(byCost: byCost) > 0 {
-            end += model.fraction(byCost: byCost)
-            if angle <= end { return model }
-            last = model
-        }
-        // The final positive slice may end a few ulps short of one.
-        return last
-    }
-
-    var body: some View {
-        let hovered = hoveredModel
-        Chart(slices, id: \.name) { model in
-            SectorMark(
-                angle: .value(locale.text("Share"), model.fraction(byCost: byCost)),
-                innerRadius: .ratio(0.72), angularInset: 1.5
-            )
-            .cornerRadius(5).foregroundStyle(TDColor.model(model.colorIndex))
-            .opacity(hovered == nil || hovered?.name == model.name ? 1 : 0.36)
-            .accessibilityLabel(L10n.modelDisplayName(model.name, locale: locale))
-        }
-        .chartAngleSelection(value: $angle)
-        .onHover { if !$0 { angle = nil } }
-        .onTapGesture {
-            if let hovered { inspect(hovered) }
-        }
-        .frame(width: 200, height: 200).overlay {
-            VStack(spacing: 4) {
-                if let hovered {
-                    Text(L10n.modelDisplayName(hovered.name, locale: locale))
-                        .font(.callout.bold()).multilineTextAlignment(.center)
-                        .lineLimit(3).minimumScaleFactor(0.75)
-                    Text(TDFormat.percent(hovered.fraction(byCost: byCost) * 100)).readout()
-                    Text(
-                        byCost
-                            ? locale.money(hovered.usage.cost)
-                            : locale.format("%@ tokens", TDFormat.tokens(hovered.usage.totalTokens))
-                    )
-                    .font(.caption).foregroundStyle(TDColor.sub)
-                } else {
-                    Text(modelCount.formatted()).readout()
-                    Text(locale.text("Model count")).foregroundStyle(TDColor.sub)
+                    }.scrollIndicators(.never).frame(height: CGFloat(min(7, models.count)) * 29)
                 }
-            }.frame(width: 112).allowsHitTesting(false)
-        }
+            }.panel()
+            VStack(spacing: 10) {
+                Heading("Model details", range: s.range, trailing: true)
+                Ledger(rows: models.sorted(using: order), id: \.name, columns: columns(byCost), order: $order) {
+                    store.inspection = .model($0)
+                }
+            }.panel()
+        }.padding(.bottom, 32)
+            .onChange(of: byCost, initial: true) {
+                order =
+                    byCost
+                    ? KeyPathComparator(\ModelSummary.cost, order: .reverse)
+                    : KeyPathComparator(\ModelSummary.usage.totalTokens, order: .reverse)
+            }
+            .onChange(of: costs) {
+                if !costs && order.keyPath == \ModelSummary.cost {
+                    order = KeyPathComparator(\ModelSummary.usage.totalTokens, order: .reverse)
+                }
+            }
+    }
+
+    private func bar(_ model: ModelSummary, _ index: Int, _ byCost: Bool, _ maximum: Double) -> some View {
+        Button {
+            store.inspection = .model(model)
+        } label: {
+            HStack(spacing: 0) {
+                Text(L10n.modelDisplayName(model.name, locale: locale)).padding(.trailing, 8).frame(
+                    width: 193, alignment: .leading)
+                GaugeLine(
+                    fraction: maximum > 0 ? model.fraction(byCost: byCost) / maximum : 0,
+                    color: TDColor.modelRamp(index), height: 9)
+                Text(model.usage.metric(costs: byCost, locale: locale)).fontWeight(.medium).frame(
+                    width: 112, alignment: .trailing)
+            }.frame(height: 29).lineLimit(1).rowHover()
+        }.buttonStyle(.plain).help(model.name)
+    }
+
+    private func columns(_ byCost: Bool) -> [LedgerColumn<ModelSummary>] {
+        var columns: [LedgerColumn<ModelSummary>] = [
+            .init("Model", 222, \.name) { L10n.modelDisplayName($0.name, locale: $1) },
+            .init("Share", 85, byCost ? \.spendShare : \.tokenShare) { row, _ in
+                TDFormat.percent(row.fraction(byCost: byCost) * 100)
+            },
+            .init("Cache hit", 105, \.usage.cacheHitPercent) { row, _ in
+                TDFormat.percent(row.usage.cacheHitPercent)
+            },
+            .init("Input / Output", 155, \.usage.direct) { row, _ in row.usage.ioLabel },
+            .init("Tokens", 105, \.usage.totalTokens) { row, _ in TDFormat.tokens(row.usage.totalTokens) },
+        ]
+        if costs { columns.append(.init("Cost", 110, \.cost) { $1.money($0.usage.cost) }) }
+        return columns
     }
 }

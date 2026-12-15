@@ -15,110 +15,128 @@ extension PricingProvenance {
 struct InspectorView: View {
     let store: AppStore
     @Environment(\.locale) private var locale
-    @Environment(\.dismiss) private var dismiss
     private var costs: Bool { store.snapshot.map(store.costs) ?? false }
+    private var category: String {
+        switch store.inspection {
+        case .model: "Model details"
+        case .record(let row): row.record.path == nil ? "Session details" : "Project details"
+        case nil: "Inspector"
+        }
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 19) {
             HStack {
-                Heading("Inspector", "sidebar.right")
+                Text(locale.text(category)).font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(TDColor.secondary).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button(locale.text("Close inspector"), systemImage: "xmark.circle.fill") {
-                    dismiss()
-                }.keyboardShortcut(.cancelAction).labelStyle(.iconOnly).buttonStyle(.plain).font(.title2)
-            }.padding(18)
-            Divider()
+                Button {
+                    store.inspection = nil
+                } label: {
+                    ToolIcon.close.frame(width: 17, height: 17).toolPill(iconOnly: true)
+                }.keyboardShortcut(.cancelAction).buttonStyle(.plain)
+                    .accessibilityLabel(locale.text("Close inspector"))
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     switch store.inspection {
                     case .model(let model):
-                        Text(L10n.modelDisplayName(model.name, locale: locale)).font(.title.bold())
+                        title(
+                            L10n.modelDisplayName(model.name, locale: locale),
+                            store.snapshot.map { TDFormat.dateRange($0.range, locale: locale) } ?? "")
                         summary(model.usage)
-                        ModelDetails(model: model, costs: costs)
+                        modelDetails(model)
                     case .record(let row):
-                        let record = row.record
-                        Text(record.name).font(.title2.monospaced().bold())
-                        VStack(alignment: .leading, spacing: 9) {
-                            LabeledContent(locale.text("Agent"), value: DashboardProjector.agentName(record.agent))
-                            if let path = record.path {
-                                Text(path).font(.callout.monospaced())
-                            }
-                            if let start = record.firstActive {
-                                LabeledContent(
-                                    locale.text("Start date"), value: TDFormat.fullDate(start, locale: locale))
-                            }
-                            LabeledContent(
-                                locale.text("Last active"),
-                                value: TDFormat.fullDate(record.lastActive, locale: locale)
-                                    + (record.path == nil
-                                        ? "  " + TDFormat.shortTime(record.lastActive, locale: locale) : ""))
-                            if let days = record.daysActive { Text(locale.activeDays(days)) }
-                        }.panel()
-                        summary(record.usage)
-                        TokenMix(usage: record.usage).panel()
-                        Heading("Model mix", "square.stack.3d.up")
-                        if record.modelMix.isEmpty {
-                            Text(
-                                record.models.isEmpty
-                                    ? locale.text("Unavailable") : record.models.joined(separator: "\n"))
-                        }
-                        ForEach(record.modelMix, id: \.name) { model in
-                            DisclosureGroup {
-                                ModelDetails(model: model, costs: costs)
-                            } label: {
-                                HStack {
-                                    Text(L10n.modelDisplayName(model.name, locale: locale)).bold()
-                                    Spacer()
-                                    Text(TDFormat.tokens(model.usage.totalTokens))
-                                    if costs { Text(locale.money(model.usage.cost)) }
-                                }
-                            }.panel(12)
-                        }
+                        recordDetails(row.record)
                     case nil: EmptyView()
                     }
-                }.textSelection(.enabled).padding(18)
-            }
-        }.frame(width: 530, height: 554).background(TDColor.canvas).monospacedDigit()
+                }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+            }.scrollIndicators(.never)
+        }.padding(20).labeledContentStyle(SettingLabel()).monospacedDigit().foregroundStyle(TDColor.ink).tint(
+            TDColor.accent
+        )
+        .tdGlass(RoundedRectangle(cornerRadius: 14)).padding(8)
     }
-    private func summary(_ usage: UsageAmount) -> some View {
-        HStack {
-            Text(locale.format("%@ tokens", usage.totalTokens.formatted())).readout()
-            Spacer()
-            if costs { Text(locale.money(usage.cost)).readout().foregroundStyle(TDColor.iris) }
+
+    private func title(_ name: String, _ subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.system(size: 19, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(subtitle).font(.system(size: 12)).foregroundStyle(TDColor.secondary)
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func field(_ key: String, _ value: String) -> some View {
+        LabeledContent(locale.text(key), value: value).frame(minHeight: 39)
+            .overlay(alignment: .top) { Hairline() }
+    }
+
+    @ViewBuilder private func summary(_ usage: UsageAmount) -> some View {
+        Text(usage.metric(costs: costs, locale: locale)).readout()
+            .accessibilityLabel(
+                locale.text(costs ? "Cost" : "Tokens") + " " + usage.metric(costs: costs, locale: locale))
+        VStack(spacing: 0) {
+            if costs { field("Tokens", TDFormat.tokens(usage.totalTokens)) }
+            field("Input", TDFormat.tokens(usage.input))
+            field("Output", TDFormat.tokens(usage.output))
+            field("Cached", TDFormat.tokens(usage.cached))
+            field("Cache hit", TDFormat.percent(usage.cacheHitPercent))
         }
     }
-}
 
-private struct ModelDetails: View {
-    let model: ModelSummary
-    let costs: Bool
-    @Environment(\.locale) private var locale
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TokenMix(usage: model.usage)
-            Divider()
-            LabeledContent(locale.text("Cache hit rate"), value: TDFormat.percent(model.usage.cacheHitPercent))
-            LabeledContent(locale.text("Token share"), value: TDFormat.percent(model.tokenShare * 100))
-            if costs {
-                LabeledContent(
-                    locale.text("Cost share"), value: model.costShare.map { TDFormat.percent($0 * 100) } ?? "—")
-                LabeledContent(
-                    locale.text("Effective cost per million tokens"), value: locale.money(model.dollarsPerMillion))
-                if model.name != "Other" {
-                    LabeledContent(locale.text("Pricing provenance"), value: locale.text(model.provenance.label))
-                }
+    @ViewBuilder private func modelDetails(_ model: ModelSummary) -> some View {
+        if costs {
+            VStack(spacing: 0) {
+                field("$/1M tok", locale.money(model.dollarsPerMillion))
+                field("Pricing provenance", locale.text(model.provenance.label))
             }
+        }
+        TokenMix(usage: model.usage)
+        if !model.tiers.isEmpty {
+            Heading("Tiers")
             ForEach(model.tiers.keys.sorted(), id: \.self) { tier in
                 if let usage = model.tiers[tier] {
-                    Divider()
                     DisclosureGroup(
-                        locale.text(tier) + "   ·   "
-                            + locale.format("%@ tokens", TDFormat.tokens(usage.totalTokens))
+                        locale.text(tier) + " · " + locale.format("%@ tokens", TDFormat.tokens(usage.totalTokens))
                     ) {
                         TokenMix(usage: usage).padding(.top, 10)
                     }
                 }
             }
-        }.panel()
+        }
+    }
+
+    @ViewBuilder private func recordDetails(_ record: UsageRecord) -> some View {
+        let agent = DashboardProjector.agentName(record.agent)
+        title(record.name, agent + " · " + (record.path ?? TDFormat.fullDate(record.lastActive, locale: locale)))
+        summary(record.usage)
+        VStack(spacing: 0) {
+            field("Active days", record.daysActive?.formatted() ?? "—")
+            if let start = record.firstActive { field("Start date", TDFormat.fullDate(start, locale: locale)) }
+            field(
+                "Last active",
+                TDFormat.fullDate(record.lastActive, locale: locale)
+                    + (record.path == nil ? " " + TDFormat.shortTime(record.lastActive, locale: locale) : ""))
+        }
+        TokenMix(usage: record.usage)
+        Heading("Models")
+        if record.modelMix.isEmpty {
+            Text(
+                record.models.isEmpty
+                    ? locale.text("Unavailable")
+                    : record.models.map { L10n.modelDisplayName($0, locale: locale) }.joined(separator: "\n"))
+        }
+        ForEach(record.modelMix, id: \.name) { model in
+            DisclosureGroup {
+                field("Cache hit", TDFormat.percent(model.usage.cacheHitPercent))
+                if costs { field("Tokens", TDFormat.tokens(model.usage.totalTokens)) }
+                modelDetails(model)
+            } label: {
+                HStack {
+                    Text(L10n.modelDisplayName(model.name, locale: locale))
+                    Spacer()
+                    Text(model.usage.metric(costs: costs, locale: locale)).fixedSize()
+                }
+            }
+        }
     }
 }

@@ -7,112 +7,147 @@ struct MainWindowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            DeckRail(store: store)
+            Sidebar(store: store)
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(store.page.title(locale: locale)).font(.title2.bold())
-                        if let snapshot = store.snapshot, store.page != .settings {
-                            Text(TDFormat.dateRange(snapshot.range, locale: locale))
-                                .font(.callout).foregroundStyle(TDColor.sub)
-                        }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        title
+                        Spacer()
+                        tools
                     }
-                    Spacer(minLength: 4)
-                    if store.page != .settings {
-                        if let snapshot = store.snapshot { Filters(store: store, snapshot: snapshot) }
-                        Button(locale.text("Refresh usage"), systemImage: "arrow.clockwise") {
-                            store.refresh(manual: true)
-                        }.labelStyle(.iconOnly).help(locale.text("Refresh usage") + "  ⌘R")
-                            .disabled(store.refreshing)
+                    VStack(alignment: .leading, spacing: 6) {
+                        title
+                        HStack(spacing: 10) { tools }
                     }
-                }.padding(.horizontal, 24).padding(.vertical, 16)
-                Divider()
+                }.padding(.top, 18).frame(minHeight: 88).padding(.horizontal, 32)
                 if store.page == .settings {
                     SettingsView(store: store)
-                } else {
-                    if let snapshot = store.snapshot {
-                        Feedback(store: store)
-                        if store.page == .sessions {
-                            SessionsView(s: snapshot, store: store)
-                                .frame(maxWidth: 1440).padding(.horizontal, 22).padding(.top, 22)
-                        } else {
-                            ScrollView {
-                                Group {
-                                    switch store.page {
-                                    case .overview: OverviewView(s: snapshot, store: store)
-                                    case .trends: TrendsView(s: snapshot, store: store)
-                                    case .models: ModelsView(s: snapshot, store: store)
-                                    case .sessions, .settings: EmptyView()
-                                    }
-                                }.frame(maxWidth: 1440).padding(22).frame(maxWidth: .infinity)
-                            }.scrollIndicators(.never).id(store.page)
+                } else if let snapshot = store.snapshot {
+                    Feedback(store: store)
+                    Group {
+                        switch store.page {
+                        case .overview:
+                            ScrollView { OverviewView(s: snapshot, store: store).padding(.bottom, 32) }
+                                .scrollIndicators(.never)
+                        case .trends: TrendsView(s: snapshot, store: store)
+                        case .models: ModelsView(s: snapshot, store: store)
+                        case .sessions: SessionsView(s: snapshot, store: store)
+                        case .settings: EmptyView()
                         }
-                    } else if store.banner != nil {
-                        ScrollView { CLIOnboardingView(store: store).padding(28).frame(maxWidth: .infinity) }
-                    } else {
-                        ProgressView(locale.text("Reading local usage…")).frame(
-                            maxWidth: .infinity, maxHeight: .infinity)
-                    }
+                    }.padding(.horizontal, 32)
+                } else if store.syncWarning != nil {
+                    ScrollView { CLIOnboardingView(store: store).padding(28).frame(maxWidth: .infinity) }
+                        .scrollIndicators(.never)
+                } else {
+                    ProgressView(locale.text("Reading local usage…")).frame(
+                        maxWidth: .infinity, maxHeight: .infinity)
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }.frame(minWidth: 780, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(TDColor.canvas)
         }
-        .frame(minWidth: 900, minHeight: 640)
-        .background(TDColor.canvas).tint(TDColor.iris).monospacedDigit()
-        .sheet(isPresented: $store.isInspectorPresented) {
+        .ignoresSafeArea(.container, edges: .top)
+        .frame(minHeight: 640)
+        .foregroundStyle(TDColor.ink).tint(TDColor.accent).monospacedDigit()
+        .modifier(SeamlessToolbar())
+        .inspector(isPresented: $store.isInspectorPresented) {
             InspectorView(store: store).environment(\.locale, store.effectiveLocale)
+                .inspectorColumnWidth(min: 320, ideal: 340, max: 380)
+        }
+    }
+
+    private var title: some View {
+        Text(store.page.title(locale: locale)).font(.system(size: 23, weight: .bold))
+            .tracking(-0.6).fixedSize().accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var tools: some View {
+        if store.page != .settings {
+            if let snapshot = store.snapshot { Filters(store: store, snapshot: snapshot) }
+            Button {
+                store.refresh(manual: true)
+            } label: {
+                ToolIcon.refresh.frame(width: 17, height: 17).toolPill(iconOnly: true)
+            }.buttonStyle(.plain).accessibilityLabel(locale.text("Refresh usage"))
+                .help(locale.text("Refresh usage") + "  ⌘R")
+                .disabled(store.refreshing)
         }
     }
 }
 
-private struct DeckRail: View {
+private struct SeamlessToolbar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            content.toolbarBackground(.hidden, for: .windowToolbar)
+        }
+    }
+}
+
+private struct Sidebar: View {
     let store: AppStore
     @Environment(\.locale) private var locale
+
     var body: some View {
-        VStack(spacing: 9) {
-            Brand().frame(width: 46, height: 46)
-            Text(verbatim: "TokenDeck").font(.system(.headline, design: .rounded)).padding(.bottom, 24)
-            ForEach(SectionPage.allCases, id: \.self) { page in
-                if page == .settings { Spacer(minLength: 12) }
-                let selected = page == store.page
-                Button {
-                    store.page = page
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: page.symbol).font(.title2)
-                        Text(
-                            locale.text(page == .sessions ? "Activity" : page == .trends ? "Trends" : page.rawValue)
-                        )
-                        .font(.callout.weight(.medium))
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 11)
-                    .foregroundStyle(selected ? Color.white : Color.white.opacity(0.76))
-                    .background(selected ? TDColor.action : .clear, in: .rect(cornerRadius: 14))
-                    .contentShape(.rect)
-                }.buttonStyle(.plain).help(page.title(locale: locale))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-            Divider().overlay(.white.opacity(0.15))
-            let warning = store.syncWarning
-            if store.refreshing && warning == nil {
-                ProgressView().controlSize(.small).colorScheme(.dark)
-            } else if let date = store.lastUpdated {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Label(
-                        TDFormat.age(since: date, now: context.date, locale: locale),
-                        systemImage: warning == nil ? "checkmark.circle" : "exclamationmark.triangle"
-                    )
-                    .font(.caption).foregroundStyle(warning == nil ? Color.mint : .orange)
-                    .help(warning.map(locale.text) ?? store.engine(locale: locale))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Brand().frame(width: 24, height: 24)
+                Text(verbatim: "TokenDeck").font(.system(size: 17, weight: .semibold)).tracking(-0.55)
+            }.padding(.leading, 20).padding(.top, 18).frame(height: 88)
+            List {
+                ForEach(SectionPage.allCases.filter { $0 != .settings }, id: \.self) { page in
+                    row(page).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
                 }
-            } else if let warning {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                    .accessibilityLabel(locale.text(warning)).help(locale.text(warning))
+            }.listStyle(.sidebar).scrollContentBackground(.hidden).scrollIndicators(.never)
+                .contentMargins(.vertical, 0, for: .scrollContent)
+                .padding(.top, -10).padding(.horizontal, -2)
+            row(.settings).padding(.horizontal, 14)
+            status.padding(.leading, 26).padding(.top, 14).padding(.bottom, 20)
+        }.frame(width: 192).background(TDColor.sidebar).background(.regularMaterial)
+            .overlay(alignment: .trailing) { TDColor.border.frame(width: 1) }
+    }
+
+    private func row(_ page: SectionPage) -> some View {
+        let selected = page == store.page
+        return Button {
+            store.page = page
+        } label: {
+            HStack(spacing: 11) {
+                NavigationIcon(page: page).frame(width: 18, height: 18).accessibilityHidden(true)
+                Text(page.title(locale: locale)).font(.system(size: 14, weight: selected ? .semibold : .medium))
+            }.foregroundStyle(selected ? TDColor.accent : TDColor.secondary)
+                .padding(.horizontal, 13).frame(width: 164, height: 37, alignment: .leading)
+                .background(selected ? TDColor.tint : .clear, in: .rect(cornerRadius: 10)).rowHover()
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+            .frame(maxWidth: .infinity)
+    }
+
+    private var status: some View {
+        let warning = store.syncWarning
+        return HStack(spacing: 7) {
+            if store.refreshing && warning == nil {
+                ProgressView().controlSize(.mini).accessibilityLabel(locale.text("Syncing…"))
+            } else {
+                Circle().fill(warning == nil ? TDColor.tertiary : TDColor.warning)
+                    .frame(width: 6, height: 6).accessibilityHidden(true)
             }
-        }.foregroundStyle(.white).padding(.vertical, 18).padding(.horizontal, 10).frame(width: 112)
-            .background(TDColor.rail.ignoresSafeArea()).help(store.engine(locale: locale))
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text("ccusage · " + statusLabel(context.date)).lineLimit(1)
+            }
+        }.font(.system(size: 11)).foregroundStyle(TDColor.secondary)
+            .accessibilityElement(children: .combine).accessibilityHint(warning.map(locale.text) ?? "")
+            .help(warning.map(locale.text) ?? store.engine(locale: locale))
+    }
+
+    private func statusLabel(_ now: Date) -> String {
+        if store.syncWarning != nil { return locale.text("Last sync issue") }
+        guard let date = store.lastUpdated else { return locale.text("Syncing…") }
+        return now.timeIntervalSince(date) < 60
+            ? locale.text("Just synced")
+            : TDFormat.age(since: date, now: now, locale: locale)
     }
 }
-
 struct Feedback: View {
     let store: AppStore
     @Environment(\.locale) private var locale
@@ -123,7 +158,8 @@ struct Feedback: View {
                 HStack {
                     Label(
                         locale.text(message),
-                        systemImage: store.banner == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                        systemImage: store.banner == nil
+                            ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
                     )
                     Spacer()
                     if store.banner != nil {
@@ -137,10 +173,11 @@ struct Feedback: View {
                     }
                 }
                 if expanded, let detail = store.bannerDetail {
-                    ScrollView { Text(detail).font(.caption.monospaced()).textSelection(.enabled) }.frame(
-                        maxHeight: 96)
+                    ScrollView { Text(detail).font(.caption.monospaced()).textSelection(.enabled) }
+                        .scrollIndicators(.never).frame(
+                            maxHeight: 96)
                 }
-            }.padding(10).background((store.banner == nil ? TDColor.jade : TDColor.ember).opacity(0.12))
+            }.padding(10).background((store.banner == nil ? TDColor.secondary : TDColor.warning).opacity(0.12))
         }
     }
 }

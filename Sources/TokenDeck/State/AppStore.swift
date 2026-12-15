@@ -4,20 +4,11 @@ import TokenDeckCore
 
 enum SectionPage: String, CaseIterable {
     case overview = "Overview"
-    case trends = "Usage & Trends"
+    case trends = "Trends"
     case models = "Models"
-    case sessions = "Sessions & Projects"
+    case sessions = "Sessions"
     case settings = "Settings"
     func title(locale: Locale) -> String { L10n.string(rawValue, locale: locale) }
-    var symbol: String {
-        switch self {
-        case .overview: "square.grid.2x2"
-        case .trends: "chart.bar.xaxis"
-        case .models: "square.3.layers.3d"
-        case .sessions: "folder"
-        case .settings: "gearshape"
-        }
-    }
 }
 enum Inspection {
     case model(ModelSummary)
@@ -102,10 +93,10 @@ struct Preferences: Codable, Equatable {
     var showProjects = false {
         didSet {
             inspection = nil
-            project()
+            recordOrder = KeyPathComparator(\RecordRow.record.lastActive, order: .reverse)
         }
     }
-    var sessionSort = [KeyPathComparator(\RecordRow.record.lastActive, order: .reverse)] {
+    var recordOrder = KeyPathComparator(\RecordRow.record.lastActive, order: .reverse) {
         didSet { project() }
     }
     private(set) var records: [RecordRow] = []
@@ -354,7 +345,7 @@ struct Preferences: Codable, Equatable {
         let filter = filter
         let popRange = popRange
         let showProjects = showProjects
-        let sessionSort = sessionSort
+        let sessionSort = [recordOrder]
         projection = Task {
             await Task.yield()
             guard !Task.isCancelled else { return }

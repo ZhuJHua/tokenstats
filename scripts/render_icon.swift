@@ -21,9 +21,11 @@ func render(_ size: Int) throws -> Data {
         roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 184.6, cornerHeight: 184.6,
         transform: nil)
     c.saveGState()
-    c.setShadow(offset: CGSize(width: 0, height: 10), blur: 18, color: CGColor(gray: 0, alpha: 0.30))
+    c.setShadow(
+        offset: CGSize(width: 0, height: -CGFloat(size) * 0.01), blur: CGFloat(size) * 0.018,
+        color: CGColor(gray: 0, alpha: 0.17))
     c.addPath(tile)
-    c.setFillColor(color(0x131A36))
+    c.setFillColor(color(0xFFFFFF))
     c.fillPath()
     c.restoreGState()
     func gradient(_ top: Int, _ bottom: Int, _ a: CGPoint, _ b: CGPoint) {
@@ -34,19 +36,31 @@ func render(_ size: Int) throws -> Data {
     }
     c.addPath(tile)
     c.clip()
-    gradient(0x433989, 0x131A36, CGPoint(x: 160, y: 100), CGPoint(x: 720, y: 890))
-    c.translateBy(x: 192, y: 212)
-    c.scaleBy(x: 20, y: 20)
-    for (i, y) in [12, 3, 8].enumerated() {
-        let x = 5 + i * 9
-        c.move(to: CGPoint(x: x, y: 26))
-        c.addLine(to: CGPoint(x: x + 4, y: y))
-    }
-    c.setLineWidth(5.8)
-    c.setLineCap(.round)
-    c.replacePathWithStrokedPath()
-    c.clip()
-    gradient(0x68FFDB, 0xABA2FF, CGPoint(x: 12, y: 3), CGPoint(x: 21, y: 26))
+    gradient(0xFFFFFF, 0xF1F3F9, CGPoint(x: 512, y: 100), CGPoint(x: 512, y: 924))
+    c.addPath(tile)
+    c.setLineWidth(5)
+    c.setStrokeColor(CGColor(gray: 0.25, alpha: 0.12))
+    c.strokePath()
+    c.translateBy(x: 212, y: 199.5)
+    c.scaleBy(x: 25, y: 25)
+    let path = CGMutablePath()
+    path.addLines(between: [
+        CGPoint(x: 1, y: 6.5), CGPoint(x: 12, y: 1), CGPoint(x: 23, y: 6.5), CGPoint(x: 12, y: 12),
+    ])
+    path.closeSubpath()
+    path.addLines(between: [
+        CGPoint(x: 1, y: 10), CGPoint(x: 12, y: 15.5), CGPoint(x: 23, y: 10), CGPoint(x: 23, y: 13.5),
+        CGPoint(x: 12, y: 19), CGPoint(x: 1, y: 13.5),
+    ])
+    path.closeSubpath()
+    path.addLines(between: [
+        CGPoint(x: 1, y: 16.5), CGPoint(x: 12, y: 22), CGPoint(x: 23, y: 16.5), CGPoint(x: 23, y: 19),
+        CGPoint(x: 12, y: 24), CGPoint(x: 1, y: 19),
+    ])
+    path.closeSubpath()
+    c.addPath(path)
+    c.setFillColor(color(0x3451D1))
+    c.fillPath()
     guard let image = c.makeImage(),
         let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     else { throw CocoaError(.fileWriteUnknown) }

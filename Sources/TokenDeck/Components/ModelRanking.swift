@@ -3,61 +3,43 @@ import TokenDeckCore
 
 struct ModelRanking: View {
     let models: [ModelSummary]
-    let costs: Bool
     let byCost: Bool
     let store: AppStore
     @Environment(\.locale) private var locale
-
     var body: some View {
-        if models.isEmpty {
-            EmptyState()
-        } else {
-            HStack {
-                Text(locale.text("Model"))
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Heading("Top models")
                 Spacer()
-                Text(locale.text("Cache hit")).frame(width: 76, alignment: .trailing)
-                Text(locale.text("Total tokens")).frame(width: 92, alignment: .trailing)
-                if costs {
-                    Text(locale.text("Cost")).frame(width: 94, alignment: .trailing)
-                    Text(locale.text("$/1M tok")).frame(width: 112, alignment: .trailing)
-                }
-                Color.clear.frame(width: 14, height: 1)
-            }.font(.callout).foregroundStyle(TDColor.sub)
-            ForEach(models, id: \.name) { model in
-                Divider()
+                Text(locale.text("Cache hit")).frame(width: 110, alignment: .trailing)
+                Text(locale.text(byCost ? "Cost" : "Tokens")).frame(width: 111, alignment: .trailing)
+                Text(locale.text("Share")).frame(width: 78, alignment: .trailing)
+            }.font(.system(size: 11.5)).foregroundStyle(TDColor.secondary).frame(height: 29)
+            if models.isEmpty { EmptyState() }
+            ForEach(Array(models.enumerated()), id: \.element.name) { i, model in
+                let share = model.fraction(byCost: byCost)
                 Button {
                     store.inspection = .model(model)
                 } label: {
-                    HStack {
-                        let color = TDColor.model(model.colorIndex)
-                        Text((model.colorIndex + 1).formatted()).font(.body.monospaced().bold())
-                            .foregroundStyle(color).frame(width: 30, height: 30)
-                            .background(color.opacity(0.12), in: .rect(cornerRadius: 9))
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text(L10n.modelDisplayName(model.name, locale: locale)).font(.headline)
-                                .fixedSize(horizontal: false, vertical: true)
-                            GaugeLine(fraction: model.fraction(byCost: byCost), color: color)
-                        }
-                        Text(TDFormat.percent(model.usage.cacheHitPercent))
-                            .foregroundStyle(TDColor.jade).fixedSize()
-                            .frame(width: 76, alignment: .trailing)
-                        share(TDFormat.tokens(model.usage.totalTokens), model.tokenShare).frame(
-                            width: 92, alignment: .trailing)
-                        if costs {
-                            share(locale.money(model.usage.cost), model.costShare).frame(
-                                width: 94, alignment: .trailing)
-                            Text(locale.money(model.dollarsPerMillion)).frame(width: 112, alignment: .trailing)
-                        }
-                        Image(systemName: "chevron.right").foregroundStyle(TDColor.sub).frame(width: 14)
-                    }.contentShape(.rect)
-                }.buttonStyle(.plain)
+                    HStack(spacing: 0) {
+                        Text((i + 1).formatted()).foregroundStyle(TDColor.tertiary).frame(
+                            width: 28, alignment: .leading)
+                        Text(L10n.modelDisplayName(model.name, locale: locale)).fontWeight(.medium)
+                            .padding(.trailing, 8).frame(width: 195, alignment: .leading)
+                        GaugeLine(fraction: share, color: i == 0 ? TDColor.accent : TDColor.slate)
+                        Text(TDFormat.percent(model.usage.cacheHitPercent)).foregroundStyle(TDColor.secondary)
+                            .font(.system(size: 12)).frame(width: 110, alignment: .trailing)
+                        Text(model.usage.metric(costs: byCost, locale: locale)).bold().frame(
+                            width: 111, alignment: .trailing)
+                        Text(TDFormat.percent(share * 100)).foregroundStyle(TDColor.secondary)
+                            .font(.system(size: 12)).frame(width: 78, alignment: .trailing)
+                    }.lineLimit(1).frame(height: 29).rowHover()
+                }.buttonStyle(.plain).help(model.name)
             }
-        }
+        }.frame(minHeight: 176, alignment: .top).panel(15)
     }
-    private func share(_ amount: String, _ fraction: Double?) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Text(amount).fontWeight(.medium)
-            Text(fraction.map { TDFormat.percent($0 * 100) } ?? "—").font(.caption).foregroundStyle(TDColor.sub)
-        }
-    }
+}
+
+extension ModelSummary {
+    func fraction(byCost: Bool) -> Double { byCost ? costShare ?? 0 : tokenShare }
 }

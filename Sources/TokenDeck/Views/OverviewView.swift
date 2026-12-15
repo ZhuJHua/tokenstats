@@ -5,90 +5,101 @@ struct OverviewView: View {
     let s: DashboardSnapshot
     let store: AppStore
     @Environment(\.locale) private var locale
+    @State private var mode = ChartMode.cost
     private var costs: Bool { store.costs(s) }
     private var unit: Granularity {
-        (Calendar.current.dateComponents([.day], from: s.range.lowerBound, to: s.range.upperBound).day ?? 0) > 90
+        (DashboardProjector.calendar().dateComponents([.day], from: s.range.lowerBound, to: s.range.upperBound).day
+            ?? 0) > 90
             ? .weekly : .daily
     }
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack(alignment: .top, spacing: 20) {
+        VStack(spacing: 24) {
+            metrics
+            VStack(spacing: 9) {
+                HStack(spacing: 10) {
+                    Heading("Usage over time", range: s.range)
+                    Spacer(minLength: 0)
+                    if mode == .tokens {
+                        ChartLegend(
+                            labels: [locale.text("Direct input / output"), locale.text("Cached")],
+                            colors: [TDColor.accent, TDColor.cache])
+                    }
+                    Segments(
+                        options: ChartMode.allCases.filter { costs || $0 != .cost }.map { ($0, $0.rawValue) },
+                        selection: $mode, title: "Chart mode")
+                }
+                UsageChart(rows: s.overviewBuckets, unit: unit, costs: costs, snapshot: s, mode: mode)
+                    .frame(height: 159)
+            }.panel()
+            let byCost = store.canRankByCost(s)
+            ModelRanking(
+                models: Array(s.modelDistribution(byCost: byCost).ranked.prefix(5)),
+                byCost: byCost, store: store)
+        }.onChange(of: costs, initial: true) {
+            if !costs && mode == .cost { mode = .tokens }
+        }
+    }
+
+    private var metrics: some View {
+        let tokens = TDFormat.tokens(s.totals.totalTokens)
+        let hit = TDFormat.percent(s.totals.cacheHitPercent)
+        let average = s.trendAverage ?? (s.activeDays > 0 ? s.totals.cost.map { $0 / Double(s.activeDays) } : nil)
+        let peak = costs ? locale.money(s.peakDayCost) : s.peakDayTokens.map(TDFormat.tokens) ?? "—"
+        let note = locale.activeDays(s.activeDays) + " · " + locale.format("Peak %@", peak)
+        return GeometryReader { proxy in
+            let width = proxy.size.width / 3.14
+            HStack(spacing: 0) {
                 if costs {
                     Metric(
-                        title: "Total cost", icon: "creditcard", value: locale.money(s.totals.cost),
-                        note: comparison(s.costDeltaPercent), color: Color(red: 0.79, green: 0.77, blue: 1))
-                }
-                Metric(
-                    title: "Total tokens", icon: "hexagon", value: TDFormat.tokens(s.totals.totalTokens),
-                    note: comparison(s.tokenDeltaPercent), color: .cyan)
-                Metric(
-                    title: "Cache hit rate", icon: "bolt.fill", value: TDFormat.percent(s.totals.cacheHitPercent),
-                    note: savings, color: .mint)
-                if !costs {
+                        title: "Total cost", value: locale.money(s.totals.cost),
+                        note: comparison(s.costDeltaPercent)
+                    )
+                    .frame(width: width)
                     Metric(
-                        title: "Daily Avg Tokens", icon: "calendar",
-                        value: s.dailyAvgTokens.map { TDFormat.tokens(Int($0.rounded())) } ?? "—",
-                        note: locale.activeDays(s.activeDays), color: .yellow)
+                        title: "Total tokens", value: tokens, note: locale.format("Cache hit %@", hit) + savings
+                    )
+                    .padding(.leading, 29).frame(width: width * 1.14).overlay(alignment: .leading) { divider }
+                    Metric(title: "Daily average", value: locale.money(average), note: note)
+                        .padding(.leading, 29).frame(width: width).overlay(alignment: .leading) { divider }
+                } else {
+                    Metric(title: "Total tokens", value: tokens, note: comparison(s.tokenDeltaPercent)).frame(
+                        width: width)
+                    Metric(
+                        title: "Cache hit", value: hit,
+                        note: locale.format("%@ cached tokens", TDFormat.tokens(s.totals.cached))
+                    )
+                    .padding(.leading, 29).frame(width: width * 1.14).overlay(alignment: .leading) { divider }
+                    Metric(
+                        title: "Tokens per day",
+                        value: s.dailyAvgTokens.map { TDFormat.tokens(Int($0.rounded())) } ?? "—", note: note
+                    )
+                    .padding(.leading, 29).frame(width: width).overlay(alignment: .leading) { divider }
                 }
-            }.padding(22).background(
-                LinearGradient(
-                    colors: [
-                        TDColor.rail, Color(red: 0.20, green: 0.19, blue: 0.42),
-                        Color(red: 0.09, green: 0.27, blue: 0.33),
-                    ], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: .rect(cornerRadius: 20))
-            HStack(alignment: .top, spacing: 16) {
-                UsageChart(rows: s.overviewBuckets, unit: unit, costs: costs, snapshot: s)
-                VStack(alignment: .leading, spacing: 20) {
-                    TokenMix(usage: s.totals)
-                    Spacer(minLength: 0)
-                    Divider()
-                    VStack(alignment: .leading, spacing: 9) {
-                        Label(locale.activeAgents(s.activeAgentCount), systemImage: "cpu")
-                        Label(locale.activeDays(s.activeDays), systemImage: "calendar")
-                    }
-                    .foregroundStyle(TDColor.sub).font(.callout)
-                }.frame(maxHeight: .infinity, alignment: .topLeading).panel()
-                    .frame(minWidth: 284, idealWidth: 310, maxWidth: 334)
-            }.fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Heading("Top models", "square.stack.3d.up")
-                    Spacer()
-                    Button(locale.text("View all"), systemImage: "arrow.right") { store.page = .models }
-                        .buttonStyle(.plain).foregroundStyle(TDColor.iris)
-                }
-                ModelRanking(models: Array(s.models.prefix(4)), costs: costs, byCost: costs, store: store)
-            }.panel()
-            ActivityMap(map: s.heatmap, costs: costs)
-        }
+            }.frame(height: 114)
+        }.frame(height: 114).panel(0, horizontal: 24)
     }
+
+    private var divider: some View { TDColor.grid.frame(width: 1) }
     private var savings: String {
-        if costs, let saved = s.estimatedCacheSavings {
-            return locale.format("Estimated savings %@", locale.money(saved))
-        }
-        return locale.text("Cache read") + "  " + TDFormat.tokens(s.totals.cacheRead)
+        s.estimatedCacheSavings.map { " · " + locale.format("Saved ~%@", locale.money($0)) } ?? ""
     }
     private func comparison(_ delta: Double?) -> String {
-        guard let delta else { return locale.text("No prior comparison") }
-        return locale.format("%@ vs previous period", (delta > 0 ? "+" : "") + TDFormat.percent(delta))
+        guard let delta else { return locale.text("No full prior period") }
+        return locale.format("vs. previous %@", (delta > 0 ? "+" : "") + TDFormat.percent(delta))
     }
 }
 
 private struct Metric: View {
     let title: String
-    let icon: String
     let value: String
     let note: String
-    let color: Color
     @Environment(\.locale) private var locale
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label(locale.text(title), systemImage: icon).font(.headline).foregroundStyle(color)
-            Text(value).readout().foregroundStyle(.white)
-            Text(note).font(.callout).foregroundStyle(.white.opacity(0.82)).fixedSize(
-                horizontal: false, vertical: true)
-        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(locale.text(title)).font(.system(size: 13, weight: .medium)).foregroundStyle(TDColor.secondary)
+            Text(value).readout()
+            Text(note).font(.system(size: 11.5)).foregroundStyle(TDColor.secondary).minimumScaleFactor(0.75)
+        }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 }

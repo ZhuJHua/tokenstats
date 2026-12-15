@@ -1,92 +1,109 @@
 import SwiftUI
 import TokenDeckCore
 
+private struct LedgerEntry: Sendable, Identifiable {
+    struct ID: Hashable {
+        let date: Date
+        let agent: String?
+    }
+    let date: Date
+    let agent: String?
+    let usage: UsageAmount
+    var id: ID { ID(date: date, agent: agent) }
+    var name: String { agent.map(DashboardProjector.agentName) ?? "" }
+    var cost: Double { usage.cost ?? -1 }
+}
+
 struct TrendsView: View {
     let s: DashboardSnapshot
     @Bindable var store: AppStore
     @Environment(\.locale) private var locale
-    @State private var order = KeyPathComparator(\UsageBucket.date, order: .reverse)
+    @State private var order = KeyPathComparator(\LedgerEntry.date, order: .reverse)
     @State private var groupByAgent = false
     private var costs: Bool { store.costs(s) }
 
     var body: some View {
         let agents = Set(s.ledger.flatMap { $0.byAgent.keys }).sorted()
         let canGroup = store.filter.agent == nil && agents.count > 1
-        VStack(spacing: 16) {
-            HStack {
-                Segments(
-                    options: [(Granularity.daily, "Daily"), (.weekly, "Weekly"), (.monthly, "Monthly")],
-                    selection: $store.filter.granularity, title: "Group by")
-                if canGroup {
-                    Toggle(locale.text("Group by agent"), isOn: $groupByAgent)
-                        .toggleStyle(.switch).controlSize(.small).padding(.leading, 8)
+        let grouped = canGroup && groupByAgent
+        VStack(spacing: 24) {
+            VStack(spacing: 9) {
+                HStack {
+                    Segments(
+                        options: [(Granularity.daily, "Day"), (.weekly, "Week"), (.monthly, "Grain month")],
+                        selection: $store.filter.granularity, title: "Group by", compact: false)
+                    Spacer()
+                    if grouped {
+                        let legend = ChartLegend(
+                            labels: agents.map(DashboardProjector.agentName),
+                            colors: agents.indices.map(TDColor.agent))
+                        ViewThatFits(in: .horizontal) {
+                            legend.fixedSize()
+                            ScrollView(.horizontal) { legend }.scrollIndicators(.never)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                    }
+                    if canGroup {
+                        Toggle(locale.text("Group by agent"), isOn: $groupByAgent)
+                            .toggleStyle(.switch).controlSize(.small).font(.system(size: 12))
+                            .foregroundStyle(TDColor.secondary).fixedSize()
+                    }
                 }
-                Spacer()
-                Text(locale.activeDays(s.activeDays)).foregroundStyle(TDColor.sub)
-                if let peak = s.peakDayTokens {
-                    Text(locale.format("Peak %@", locale.format("%@ tokens", TDFormat.tokens(peak)))).bold()
+                UsageChart(
+                    rows: s.ledger, unit: store.filter.granularity, costs: costs, snapshot: s,
+                    agents: grouped ? agents : []
+                )
+                .frame(height: 180)
+            }.panel()
+            VStack(spacing: 10) {
+                Heading("Usage ledger", range: s.range, trailing: true)
+                Ledger(
+                    rows: entries(grouped).sorted(using: order), id: \.id, columns: columns(grouped), order: $order
+                )
+            }.panel()
+        }.padding(.bottom, 32)
+            .onChange(of: canGroup) { if !canGroup { groupByAgent = false } }
+            .onChange(of: grouped) {
+                if !grouped && order.keyPath == \LedgerEntry.name {
+                    order = KeyPathComparator(\LedgerEntry.date, order: .reverse)
                 }
             }
-            UsageChart(
-                rows: s.ledger, unit: store.filter.granularity, costs: costs, snapshot: s,
-                agents: canGroup && groupByAgent ? agents : [])
-            ActivityMap(map: s.heatmap, costs: costs)
-            LazyVStack(alignment: .leading, spacing: 12) {
-                Heading("Usage ledger", "list.bullet.rectangle")
-                HStack {
-                    sortHeader("Period", comparator: KeyPathComparator(\.date)).frame(
-                        width: 130, alignment: .leading)
-                    Text(locale.text("Agent"))
-                    Spacer()
-                    sortHeader("Total tokens", comparator: KeyPathComparator(\.usage.totalTokens)).frame(
-                        width: 108, alignment: .trailing)
-                    sortHeader("Cache hit", comparator: KeyPathComparator(\.usage.cacheHitPercent)).frame(
-                        width: 90, alignment: .trailing)
-                    if costs {
-                        sortHeader("Cost", comparator: KeyPathComparator(\.usage.cost)).frame(
-                            width: 116, alignment: .trailing)
-                    }
-                }.font(.callout).foregroundStyle(TDColor.sub)
-                if s.ledger.isEmpty { EmptyState() }
-                ForEach(s.ledger.sorted(using: order), id: \.date) { row in
-                    Divider()
-                    HStack {
-                        Text(store.filter.granularity.date(row.date, locale: locale)).frame(
-                            width: 130, alignment: .leading)
-                        Text(row.agentSummary(locale: locale)).foregroundStyle(TDColor.sub)
-                        Spacer()
-                        Text(TDFormat.tokens(row.usage.totalTokens)).frame(width: 108, alignment: .trailing)
-                        Text(TDFormat.percent(row.usage.cacheHitPercent)).foregroundStyle(TDColor.jade)
-                            .frame(width: 90, alignment: .trailing)
-                        if costs {
-                            Text(locale.money(row.usage.cost)).bold().frame(width: 116, alignment: .trailing)
-                        }
-                    }.help(row.models.joined(separator: "\n"))
+            .onChange(of: costs, initial: true) {
+                if !costs && order.keyPath == \LedgerEntry.cost {
+                    order = KeyPathComparator(\LedgerEntry.date, order: .reverse)
                 }
-            }.panel()
-        }
-        .onChange(of: canGroup) {
-            if !canGroup { groupByAgent = false }
-        }
-        .onChange(of: costs, initial: true) {
-            if !costs && order.keyPath == \UsageBucket.usage.cost {
-                order = KeyPathComparator(\UsageBucket.date, order: .reverse)
+            }
+    }
+
+    private func entries(_ grouped: Bool) -> [LedgerEntry] {
+        s.ledger.flatMap { bucket -> [LedgerEntry] in
+            if !grouped || bucket.byAgent.isEmpty {
+                return [LedgerEntry(date: bucket.date, agent: nil, usage: bucket.usage)]
+            }
+            return bucket.byAgent.sorted { $0.key < $1.key }.map {
+                LedgerEntry(date: bucket.date, agent: $0.key, usage: $0.value)
             }
         }
     }
 
-    private func sortHeader(_ title: String, comparator: KeyPathComparator<UsageBucket>) -> some View {
-        let active = order.keyPath == comparator.keyPath
-        let ascending = order.order == .forward
-        return Button {
-            var next = comparator
-            next.order = active && !ascending ? .forward : .reverse
-            order = next
-        } label: {
-            HStack(spacing: 4) {
-                Text(locale.text(title))
-                if active { Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.caption) }
-            }
-        }.buttonStyle(.plain).foregroundStyle(active ? TDColor.iris : TDColor.sub)
+    private func columns(_ grouped: Bool) -> [LedgerColumn<LedgerEntry>] {
+        let unit = store.filter.granularity
+        var columns: [LedgerColumn<LedgerEntry>] = [
+            .init("Date", 135, \.date) { unit.date($0.date, locale: $1) }
+        ]
+        if grouped {
+            columns.append(.init("Agent", 122, \.name) { $0.agent == nil ? $1.text("Other") : $0.name })
+        }
+        columns += [
+            .init("Input / Output", 155, \.usage.direct) { row, _ in row.usage.ioLabel },
+            .init("Cached", 100, \.usage.cached) { row, _ in TDFormat.tokens(row.usage.cached) },
+            .init("Cache hit", 100, \.usage.cacheHitPercent) { row, _ in
+                TDFormat.percent(row.usage.cacheHitPercent)
+            },
+            .init("Tokens", 100, \.usage.totalTokens) { row, _ in TDFormat.tokens(row.usage.totalTokens) },
+        ]
+        if costs { columns.append(.init("Cost", 110, \.cost) { $1.money($0.usage.cost) }) }
+        return columns
     }
 }

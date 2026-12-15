@@ -9,128 +9,175 @@ struct SettingsView: View {
     @State private var loginBusy = false
     @State private var loginError: String?
     @State private var path = ""
-    @State private var tab = 0
+    @State private var budgetDraft = 0.0
+    @FocusState private var pathFocused: Bool
+    @FocusState private var budgetFocused: Bool
+
     var body: some View {
-        VStack(spacing: 12) {
-            Segments(
-                options: [
-                    (0, "Data source"), (1, "Cost and budget"), (2, "Appearance"), (3, "System preferences"),
-                ],
-                selection: $tab, title: "Settings")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if tab == 0 {
-                        source
-                    } else if tab == 1 {
-                        Heading("Cost and budget", "creditcard")
-                        Text(locale.text("Choose how ccusage reports spend.")).foregroundStyle(TDColor.sub)
-                        Picker(locale.text("Default cost mode (--mode)"), selection: $store.prefs.cost) {
-                            ForEach(CostMode.allCases, id: \.self) { Text(locale.text($0.label)).tag($0) }
-                        }
-                        Divider()
-                        LabeledContent(locale.text("Daily budget")) {
-                            Text(locale.text("USD"))
-                            TextField(locale.text("Daily budget"), value: $store.prefs.budget, format: .number)
-                                .frame(width: 112).textFieldStyle(.roundedBorder)
-                        }
-                        Text(locale.text("USD threshold for the cost trend chart.")).foregroundStyle(TDColor.sub)
-                    } else if tab == 2 {
-                        Heading("Appearance and language", "paintpalette")
-                        Picker(locale.text("Language"), selection: $store.prefs.language) {
-                            ForEach(AppLanguage.allCases) { language in
-                                Text(language.title(locale: locale)).tag(language)
-                            }
-                        }
-                        Picker(locale.text("Appearance"), selection: $store.prefs.appearance) {
-                            ForEach(Appearance.allCases, id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
-                        }.pickerStyle(.segmented)
-                        HStack {
-                            Brand().frame(width: 44, height: 44)
-                            Text(verbatim: "TokenDeck").font(.title2.bold())
-                            Spacer()
-                            ForEach(0..<4, id: \.self) { i in
-                                Circle().fill(TDColor.model(i)).frame(width: 20, height: 20)
-                            }
-                        }.panel()
-                    } else {
-                        system
-                    }
-                }.panel(22).frame(maxWidth: 720).padding(.horizontal, 20).frame(maxWidth: .infinity)
-            }.scrollIndicators(.never)
-        }.padding(.vertical, 18).background(TDColor.canvas).tint(TDColor.iris)
-            .toggleStyle(.switch).monospacedDigit().onAppear {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 15) {
+                group("Data source") { source }
+                group("Cost and budget") { budget }
+                group("Appearance and language") { appearance }
+                group("sidebar.system") { system }
+            }.padding(.horizontal, 32).padding(.bottom, 32)
+        }.scrollIndicators(.never).background(TDColor.canvas).foregroundStyle(TDColor.ink)
+            .tint(TDColor.accent).labeledContentStyle(SettingLabel()).toggleStyle(.switch).monospacedDigit()
+            .onAppear {
                 path = store.prefs.path
+                budgetDraft = store.prefs.budget
                 login = SMAppService.mainApp.status
-            }.onChange(of: store.prefs.path) { path = store.prefs.path }
+            }
+            .onChange(of: store.prefs.path) { path = store.prefs.path }
+            .onChange(of: store.prefs.budget) { budgetDraft = store.prefs.budget }
+            .onChange(of: pathFocused) { if !pathFocused { commitPath() } }
+            .onChange(of: budgetFocused) { if !budgetFocused { commitBudget() } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
                 _ in login = SMAppService.mainApp.status
             }
     }
 
-    @ViewBuilder private var source: some View {
-        HStack {
-            Heading("CLI status & version", "terminal")
-            Spacer()
-            if store.refreshing { ProgressView().controlSize(.small) }
-            Button(locale.text("Test Connection")) {
-                if store.prefs.executable == .custom { store.prefs.path = path }
-                store.retry()
-            }.buttonStyle(.borderedProminent).tint(TDColor.action).disabled(store.refreshing)
+    private func group<Content: View>(_ key: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(locale.text(key)).font(.system(size: 13, weight: .semibold)).foregroundStyle(TDColor.secondary)
+                .padding(.leading, 12).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0, content: content).panel(0, horizontal: 16)
         }
-        VStack(alignment: .leading, spacing: 5) {
-            Text(store.engine(locale: locale)).bold().foregroundStyle(
-                store.syncWarning == nil ? TDColor.jade : TDColor.ember)
-            Text(resolvedPath).font(.callout.monospaced()).textSelection(.enabled)
-            if let message = store.banner ?? store.toast { Text(locale.text(message)) }
-            if let detail = store.bannerDetail {
-                Text(detail).font(.caption.monospaced()).textSelection(.enabled)
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(
-            TDColor.track, in: .rect(cornerRadius: 10))
-        LabeledContent(locale.text("Executable mode")) { choice($store.prefs.executable, title: "Executable mode") }
+    }
+
+    private func settingSwitch(_ key: String, _ state: Binding<Bool>) -> some View {
+        LabeledContent(locale.text(key)) {
+            Toggle(locale.text(key), isOn: state).labelsHidden().controlSize(.small)
+        }
+    }
+
+    private func commitPath() {
+        if store.prefs.executable == .custom && store.prefs.path != path { store.prefs.path = path }
+    }
+
+    private func commitBudget() {
+        guard budgetDraft.isFinite, budgetDraft >= 0 else {
+            budgetDraft = store.prefs.budget
+            return
+        }
+        if store.prefs.budget != budgetDraft { store.prefs.budget = budgetDraft }
+    }
+
+    @ViewBuilder private var source: some View {
+        LabeledContent(locale.text("ccusage CLI")) {
+            choice($store.prefs.executable, title: "ccusage CLI")
+        }.frame(minHeight: 48)
         if store.prefs.executable == .custom {
+            Hairline()
             HStack {
                 TextField(locale.text("Custom executable path"), text: $path)
-                    .textFieldStyle(.roundedBorder).onSubmit { store.prefs.path = path }
+                    .textFieldStyle(.roundedBorder).focused($pathFocused).onSubmit(commitPath)
                 Button(locale.text("Browse…"), action: store.browse)
-            }
-        } else if store.prefs.executable == .auto {
-            Text(locale.text("Auto-detect searches local installations and package runners.")).foregroundStyle(
-                TDColor.sub)
+            }.frame(minHeight: 48)
         }
-        Divider()
+        Hairline()
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(store.engine(locale: locale))
+                if case .ready = store.cli {
+                    Text(resolvedPath).font(.caption.monospaced()).textSelection(.enabled)
+                }
+                if let message = store.syncWarning {
+                    Text(locale.text(message)).foregroundStyle(TDColor.warning)
+                } else if let toast = store.toast {
+                    Text(locale.text(toast))
+                }
+                if let detail = store.bannerDetail {
+                    Text(detail).font(.caption.monospaced()).textSelection(.enabled)
+                }
+            }.font(.system(size: 12)).foregroundStyle(TDColor.secondary).padding(.vertical, 8)
+            Spacer()
+            if store.refreshing { ProgressView().controlSize(.mini) }
+            Button(locale.text("Test Connection")) {
+                commitPath()
+                store.retry()
+            }.buttonStyle(.plain).foregroundStyle(TDColor.accent).disabled(store.refreshing)
+        }.frame(minHeight: 48)
+        Hairline()
         LabeledContent(locale.text("Refresh interval")) {
             Segments(
                 options: [(30, "30s"), (60, "1m"), (300, "5m"), (0, "Manual")],
                 selection: $store.prefs.interval, title: "Refresh interval")
+        }.frame(minHeight: 48)
+        Hairline()
+        settingSwitch("Offline mode (--offline)", $store.prefs.offline)
+            .help(locale.text("Use the CLI’s bundled pricing snapshot.")).frame(minHeight: 48)
+    }
+
+    @ViewBuilder private var budget: some View {
+        LabeledContent(locale.text("Cost mode")) {
+            Segments(
+                options: CostMode.allCases.map { ($0, $0.label) }, selection: $store.prefs.cost, title: "Cost mode"
+            )
+        }.frame(minHeight: 48)
+        if store.prefs.cost != .hide {
+            Hairline()
+            HStack {
+                Text(locale.text("Daily budget"))
+                if let today = store.snapshot?.popover.today.cost, store.prefs.budget > 0 {
+                    Text(locale.format("Used today %@", TDFormat.percent(today * 100 / store.prefs.budget)))
+                        .foregroundStyle(TDColor.secondary).font(.system(size: 12))
+                }
+                Spacer()
+                Text(verbatim: "$")
+                TextField(locale.text("Daily budget"), value: $budgetDraft, format: .number)
+                    .frame(width: 96).textFieldStyle(.roundedBorder).focused($budgetFocused).onSubmit(commitBudget)
+            }.frame(minHeight: 48)
         }
-        Toggle(locale.text("Offline mode (--offline)"), isOn: $store.prefs.offline)
-        Text(locale.text("Use the CLI’s bundled pricing snapshot.")).foregroundStyle(TDColor.sub)
+    }
+
+    @ViewBuilder private var appearance: some View {
+        LabeledContent(locale.text("Appearance")) {
+            Segments(
+                options: [(Appearance.light, "Light"), (.dark, "Dark"), (.system, "System")],
+                selection: $store.prefs.appearance, title: "Appearance")
+        }.frame(minHeight: 48)
+        Hairline()
+        LabeledContent(locale.text("Language")) {
+            Picker(locale.text("Language"), selection: $store.prefs.language) {
+                ForEach([AppLanguage.zhHans, .en, .system]) { language in
+                    Text(language.title(locale: locale)).tag(language)
+                }
+            }.labelsHidden().fixedSize()
+        }.frame(minHeight: 48)
     }
 
     @ViewBuilder private var system: some View {
-        Heading("Menu bar & system", "menubar.rectangle")
-        LabeledContent(locale.text("Menu bar label")) {
+        HStack {
+            Text(locale.text("Menu bar label"))
+            Spacer()
             HStack(spacing: 4) {
-                Image(nsImage: TokenDeckMark.template)
-                Text(store.menuText).font(.callout)
+                Image(nsImage: TokenDeckMark.template).renderingMode(.template).accessibilityHidden(true)
+                if !store.menuText.isEmpty { Text(store.menuText).font(.callout) }
             }.padding(6).background(TDColor.track, in: .capsule)
-            choice($store.prefs.menuLabel, title: "Menu bar label")
-        }
-        Toggle(locale.text("Show menu bar item"), isOn: $store.prefs.showMenu)
-        Toggle(locale.text("Menu Bar Only / Hide Dock Icon"), isOn: $store.prefs.hideDock).disabled(
-            !store.prefs.showMenu)
-        if !store.prefs.showMenu { Text(locale.text("Requires the menu bar item.")).foregroundStyle(TDColor.sub) }
-        Divider()
-        Toggle(
-            locale.text("Launch at login"),
-            isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: toggleLogin)
-        )
-        .disabled(loginBusy || login == .notFound)
-        Text(locale.text(loginMessage)).foregroundStyle(TDColor.sub)
-        if login == .requiresApproval {
-            Button(locale.text("Approve in System Settings")) { SMAppService.openSystemSettingsLoginItems() }
-        }
+            Picker(locale.text("Menu bar label"), selection: $store.prefs.menuLabel) {
+                Text(locale.text(store.prefs.cost == .hide ? "Today tokens" : "Today Cost")).tag(
+                    MenuBarLabelStyle.todayCost)
+                Text(locale.text("Icon Only")).tag(MenuBarLabelStyle.iconOnly)
+            }.labelsHidden().fixedSize()
+        }.frame(minHeight: 48)
+        Hairline()
+        settingSwitch("Show menu bar item", $store.prefs.showMenu).frame(minHeight: 48)
+        Hairline()
+        settingSwitch("Menu Bar Only / Hide Dock Icon", $store.prefs.hideDock)
+            .disabled(!store.prefs.showMenu).frame(minHeight: 48)
+        Hairline()
+        VStack(alignment: .leading, spacing: 5) {
+            settingSwitch(
+                "Launch at login",
+                Binding(get: { login == .enabled || login == .requiresApproval }, set: toggleLogin)
+            )
+            .disabled(loginBusy || login == .notFound)
+            Text(locale.text(loginMessage)).font(.system(size: 12)).foregroundStyle(TDColor.secondary)
+            if login == .requiresApproval {
+                Button(locale.text("Approve in System Settings")) { SMAppService.openSystemSettingsLoginItems() }
+            }
+        }.padding(.vertical, 10)
     }
     private var resolvedPath: String {
         if case .ready(let command, _) = store.cli { return command.executableURL.path }
@@ -173,3 +220,13 @@ struct SettingsView: View {
     }
 }
 extension CostMode { var label: String { self == .hide ? "Hide Cost" : rawValue.capitalized } }
+
+struct SettingLabel: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer()
+            configuration.content
+        }
+    }
+}
