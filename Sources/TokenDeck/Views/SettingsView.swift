@@ -28,6 +28,10 @@ struct SettingsView: View {
                 budgetDraft = store.prefs.budget
                 login = SMAppService.mainApp.status
             }
+            .onDisappear {
+                commitPath()
+                commitBudget()
+            }
             .onChange(of: store.prefs.path) { path = store.prefs.path }
             .onChange(of: store.prefs.budget) { budgetDraft = store.prefs.budget }
             .onChange(of: pathFocused) { if !pathFocused { commitPath() } }
@@ -119,7 +123,7 @@ struct SettingsView: View {
             Hairline()
             HStack {
                 Text(locale.text("Daily budget"))
-                if let today = store.snapshot?.popover.today.cost, store.prefs.budget > 0 {
+                if let today = store.globalTodayCost, store.prefs.budget > 0 {
                     Text(locale.format("Used today %@", TDFormat.percent(today * 100 / store.prefs.budget)))
                         .foregroundStyle(TDColor.secondary).font(.system(size: 12))
                 }

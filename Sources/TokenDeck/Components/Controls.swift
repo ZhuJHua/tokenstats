@@ -130,6 +130,7 @@ struct GaugeLine: View {
 extension UsageAmount {
     var cached: Int { cacheRead + cacheWrite }
     var direct: Int { input + output }
+    var unclassifiedTokens: Int { max(0, totalTokens - direct - cached) }
     var ioLabel: String { TDFormat.tokens(input) + " / " + TDFormat.tokens(output) }
     func metric(costs: Bool, locale: Locale) -> String {
         costs ? locale.money(cost) : TDFormat.tokens(totalTokens)

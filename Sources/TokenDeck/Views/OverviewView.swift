@@ -21,9 +21,11 @@ struct OverviewView: View {
                     Heading("Usage over time", range: s.range)
                     Spacer(minLength: 0)
                     if mode == .tokens {
+                        let hasOther = s.overviewBuckets.contains { $0.usage.unclassifiedTokens > 0 }
                         ChartLegend(
-                            labels: [locale.text("Direct input / output"), locale.text("Cached")],
-                            colors: [TDColor.accent, TDColor.cache])
+                            labels: [locale.text("Direct input / output"), locale.text("Cached")]
+                                + (hasOther ? [locale.text("Other")] : []),
+                            colors: [TDColor.accent, TDColor.cache] + (hasOther ? [TDColor.tertiary] : []))
                     }
                     Segments(
                         options: ChartMode.allCases.filter { costs || $0 != .cost }.map { ($0, $0.rawValue) },

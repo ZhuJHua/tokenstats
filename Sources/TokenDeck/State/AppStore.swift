@@ -153,6 +153,7 @@ struct Preferences: Codable, Equatable {
     }
     private(set) var raw: RawUsagePayload?
     private(set) var snapshot: DashboardSnapshot?
+    private(set) var globalTodayCost: Double?
     private(set) var popSnapshot: DashboardSnapshot?
     private(set) var cli: CCUsageCLIStatus?
     private(set) var refreshing = false
@@ -350,18 +351,28 @@ struct Preferences: Codable, Equatable {
             await Task.yield()
             guard !Task.isCancelled else { return }
             let now = Date()
-            let (main, rows) = await Task.detached(priority: .userInitiated) {
+            let (main, rows, todayCost) = await Task.detached(priority: .userInitiated) {
                 let main = DashboardProjector.project(payload: raw, filter: filter, now: now)
+                let todayCost: Double?
+                if filter.agent == nil {
+                    todayCost = main.popover.today.cost
+                } else {
+                    var global = filter
+                    global.agent = nil
+                    global.timeRange = .today
+                    todayCost = DashboardProjector.project(payload: raw, filter: global, now: now).popover.today.cost
+                }
                 let rows = RecordRow.rows(showProjects ? main.projects : main.sessions)
                 // Core already orders records by last activity. Avoid sorting at launch.
                 if sessionSort == [KeyPathComparator(\RecordRow.record.lastActive, order: .reverse)] {
-                    return (main, rows)
+                    return (main, rows, todayCost)
                 }
-                return (main, rows.sorted(using: sessionSort))
+                return (main, rows.sorted(using: sessionSort), todayCost)
             }.value
             guard stamp == projectionGeneration else { return }
             records = rows
             snapshot = main
+            globalTodayCost = todayCost
             switch inspection {
             case .record(let row): inspection = rows.first { $0.id == row.id }.map(Inspection.record)
             case .model(let model):

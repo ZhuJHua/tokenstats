@@ -26,6 +26,7 @@ struct TrendsView: View {
         let agents = Set(s.ledger.flatMap { $0.byAgent.keys }).sorted()
         let canGroup = store.filter.agent == nil && agents.count > 1
         let grouped = canGroup && groupByAgent
+        let rows = entries(grouped)
         VStack(spacing: 24) {
             VStack(spacing: 9) {
                 HStack {
@@ -34,9 +35,10 @@ struct TrendsView: View {
                         selection: $store.filter.granularity, title: "Group by", compact: false)
                     Spacer()
                     if grouped {
+                        let hasOther = rows.contains { $0.agent == nil && ($0.usage.totalTokens > 0 || $0.cost > 0) }
                         let legend = ChartLegend(
-                            labels: agents.map(DashboardProjector.agentName),
-                            colors: agents.indices.map(TDColor.agent))
+                            labels: agents.map(DashboardProjector.agentName) + (hasOther ? [locale.text("Other")] : []),
+                            colors: agents.indices.map(TDColor.agent) + (hasOther ? [TDColor.agent(agents.count)] : []))
                         ViewThatFits(in: .horizontal) {
                             legend.fixedSize()
                             ScrollView(.horizontal) { legend }.scrollIndicators(.never)
@@ -59,7 +61,7 @@ struct TrendsView: View {
             VStack(spacing: 10) {
                 Heading("Usage ledger", range: s.range, trailing: true)
                 Ledger(
-                    rows: entries(grouped).sorted(using: order), id: \.id, columns: columns(grouped), order: $order
+                    rows: rows.sorted(using: order), id: \.id, columns: columns(grouped), order: $order
                 )
             }.panel()
         }.padding(.bottom, 32)
@@ -81,9 +83,13 @@ struct TrendsView: View {
             if !grouped || bucket.byAgent.isEmpty {
                 return [LedgerEntry(date: bucket.date, agent: nil, usage: bucket.usage)]
             }
-            return bucket.byAgent.sorted { $0.key < $1.key }.map {
+            var rows = bucket.byAgent.sorted { $0.key < $1.key }.map {
                 LedgerEntry(date: bucket.date, agent: $0.key, usage: $0.value)
             }
+            if let remainder = bucket.unattributedUsage {
+                rows.append(LedgerEntry(date: bucket.date, agent: nil, usage: remainder))
+            }
+            return rows
         }
     }
 
