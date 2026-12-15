@@ -27,21 +27,21 @@ struct UsageChart: View {
     let unit: Granularity
     let costs: Bool
     let snapshot: DashboardSnapshot
+    var agents: [String] = []
     @State private var tokens = false
     @State private var budgetOverride: Bool?
     @Environment(\.locale) private var locale
     private var money: Bool { costs && !tokens }
     private var color: Color { money ? TDColor.iris : TDColor.jade }
-    private func amount(_ row: UsageBucket) -> Double? {
-        money ? row.usage.cost : Double(row.usage.totalTokens)
-    }
+
     private func format(_ value: Double) -> String {
         money
             ? TDFormat.axisCurrency(value, locale: locale)
             : TDFormat.tokens(Int(exactly: value.rounded()) ?? Int.max)
     }
     var body: some View {
-        let values = rows.compactMap(amount)
+        let periods = rows.compactMap { PeriodBar(row: $0, agents: agents, money: money) }
+        let values = periods.map(\.total)
         let budget = unit == .daily && money ? snapshot.dailyBudget.flatMap { $0 > 0 ? $0 : nil } : nil
         let showBudget = budgetOverride ?? ((budget ?? 0) <= 2 * (values.max() ?? 0))
         let average =
@@ -81,7 +81,7 @@ struct UsageChart: View {
                     }
                 }.font(.callout.weight(.medium))
                 PeriodPlot(
-                    rows: rows, axis: PeriodAxis(range: snapshot.range, unit: unit),
+                    periods: periods, agents: agents, axis: PeriodAxis(range: snapshot.range, unit: unit),
                     money: money, color: color, average: average, budget: showBudget ? budget : nil)
             }
         }.frame(maxHeight: .infinity, alignment: .topLeading).panel()
@@ -95,6 +95,7 @@ struct PeriodAxis {
     let ticks: [Date]
     private let calendar = DashboardProjector.calendar()
     private let weekdays: Bool
+    private let spansYears: Bool
     let lastStart: Date
 
     init(range: Range<Date>, unit: Granularity) {
@@ -107,9 +108,11 @@ struct PeriodAxis {
         let end = finalPeriod?.end ?? range.upperBound
         domain = first...end
         let count = max(1, calendar.dateComponents([component], from: first, to: end).value(for: component) ?? 1)
-        weekdays = unit == .daily && count <= 7
+        spansYears = !calendar.isDate(first, equalTo: end.addingTimeInterval(-1), toGranularity: .year)
+        weekdays = unit == .daily && count <= 7 && !spansYears
         // Sample evenly across the whole range, even when a period has no rows.
-        let labels = weekdays ? count : min(count, unit == .monthly ? 3 : 4)
+        let limit = unit == .monthly ? 3 : (spansYears ? 2 : 4)
+        let labels = weekdays ? count : min(count, limit)
         let cal = calendar
         ticks = (0..<labels).compactMap { index in
             let offset = (2 * index + 1) * count / (2 * labels)
@@ -127,6 +130,7 @@ struct PeriodAxis {
     func label(_ date: Date, locale: Locale) -> String {
         if weekdays { return TDFormat.shortWeekday(date, locale: locale) }
         if unit == .monthly { return TDFormat.monthYear(date, locale: locale) }
+        if spansYears { return TDFormat.fullDate(periodStart(date), locale: locale) }
         return TDFormat.shortDate(periodStart(date), locale: locale)
     }
 
@@ -137,8 +141,42 @@ struct PeriodAxis {
     }
 }
 
+// Keep the same calendar width and total for a bar in either presentation.
+private struct PeriodBar {
+    struct Segment {
+        let index: Int
+        let base: Double
+        let value: Double
+    }
+    let date: Date
+    let total: Double
+    let segments: [Segment]
+
+    init?(row: UsageBucket, agents: [String], money: Bool) {
+        func amount(_ usage: UsageAmount) -> Double? {
+            money ? usage.cost : Double(usage.totalTokens)
+        }
+        guard let total = amount(row.usage) else { return nil }
+        self.date = row.date
+        self.total = total
+        var parts: [Segment] = []
+        var base = 0.0
+        for (index, id) in agents.enumerated() {
+            guard let usage = row.byAgent[id], let value = amount(usage) else { continue }
+            parts.append(Segment(index: index, base: base, value: value))
+            base += value
+        }
+        // Some CLI reports only have agent attribution for a subset of dates.
+        if agents.isEmpty || total - base > total.ulp * Double(agents.count) {
+            parts.append(Segment(index: agents.count, base: base, value: total - base))
+        }
+        segments = parts
+    }
+}
+
 private struct PeriodPlot: View {
-    let rows: [UsageBucket]
+    let periods: [PeriodBar]
+    let agents: [String]
     let axis: PeriodAxis
     let money: Bool
     let color: Color
@@ -146,37 +184,66 @@ private struct PeriodPlot: View {
     let budget: Double?
     @Environment(\.locale) private var locale
     @State private var hover: Date?
-    private func amount(_ row: UsageBucket) -> Double? {
-        money ? row.usage.cost : Double(row.usage.totalTokens)
-    }
-    private var selected: UsageBucket? {
+    private var selected: PeriodBar? {
         guard let hover else { return nil }
-        return rows.first { $0.date == hover }
+        return periods.first { $0.date == hover }
     }
+    private func display(_ value: Double) -> String {
+        money
+            ? locale.money(value)
+            : locale.format("%@ tokens", TDFormat.tokens(Int(exactly: value.rounded()) ?? Int.max))
+    }
+    private func agentName(_ index: Int) -> String {
+        index < agents.count ? DashboardProjector.agentName(agents[index]) : locale.text("Other")
+    }
+    private func tint(_ index: Int) -> Color {
+        if agents.isEmpty { return color }
+        return index < agents.count ? TDColor.model(index) : TDColor.sub
+    }
+    private func legend(_ focus: PeriodBar?) -> some View {
+        let hasOther = periods.contains { $0.segments.last?.index == agents.count }
+        let count = agents.count + (hasOther ? 1 : 0)
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 192), spacing: 18, alignment: .leading)], spacing: 8)
+        {
+            ForEach(0..<count, id: \.self) { index in
+                HStack(spacing: 6) {
+                    Circle().fill(tint(index)).frame(width: 8, height: 8)
+                    Text(agentName(index))
+                    if let focus {
+                        Spacer(minLength: 0)
+                        let value = focus.segments.first { $0.index == index }?.value
+                        Text(value.map(display) ?? "—").monospacedDigit().foregroundStyle(TDColor.sub)
+                    }
+                }
+            }
+        }.font(.callout.weight(.medium)).padding(.top, 4)
+    }
+
     var body: some View {
         let focus = selected
         VStack(spacing: 9) {
             Chart {
-                ForEach(rows, id: \.date) { row in
-                    if let value = amount(row), let bar = axis.bar(at: row.date) {
-                        RectangleMark(
-                            xStart: .value(locale.text("Period"), bar.start),
-                            xEnd: .value(locale.text("Period"), bar.end),
-                            yStart: .value(locale.text(money ? "Cost" : "Tokens"), 0.0),
-                            yEnd: .value(locale.text(money ? "Cost" : "Tokens"), value)
-                        )
-                        .accessibilityLabel(axis.unit.date(row.date, locale: locale))
-                        .accessibilityValue(
-                            money
-                                ? locale.money(value)
-                                : locale.format("%@ tokens", TDFormat.tokens(row.usage.totalTokens))
-                        )
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [color, color.opacity(0.52)], startPoint: .top, endPoint: .bottom)
-                        )
-                        .cornerRadius(4)
-                        .opacity(focus == nil || focus?.date == row.date ? 1 : 0.42)
+                ForEach(periods, id: \.date) { period in
+                    if let bar = axis.bar(at: period.date) {
+                        ForEach(period.segments, id: \.index) { part in
+                            let shade = tint(part.index)
+                            let date = axis.unit.date(period.date, locale: locale)
+                            RectangleMark(
+                                xStart: .value(locale.text("Period"), bar.start),
+                                xEnd: .value(locale.text("Period"), bar.end),
+                                yStart: .value(locale.text(money ? "Cost" : "Tokens"), part.base),
+                                yEnd: .value(locale.text(money ? "Cost" : "Tokens"), part.base + part.value)
+                            )
+                            .accessibilityLabel(agents.isEmpty ? date : date + " · " + agentName(part.index))
+                            .accessibilityValue(display(part.value))
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [shade, shade.opacity(agents.isEmpty ? 0.52 : 0.82)],
+                                    startPoint: .top, endPoint: .bottom)
+                            )
+                            .cornerRadius(agents.isEmpty ? 4 : 1)
+                            .opacity(focus == nil || focus?.date == period.date ? 1 : 0.42)
+                        }
                     }
                 }
                 if let average {
@@ -238,12 +305,8 @@ private struct PeriodPlot: View {
                 if let focus {
                     Text(axis.unit.date(focus.date, locale: locale))
                     Spacer()
-                    Text(
-                        money
-                            ? locale.money(focus.usage.cost)
-                            : locale.format("%@ tokens", TDFormat.tokens(focus.usage.totalTokens))
-                    )
-                    .bold().foregroundStyle(color)
+                    Text(display(focus.total))
+                        .bold().foregroundStyle(color)
                 } else {
                     Text(axis.unit.date(axis.domain.lowerBound, locale: locale))
                     Spacer()
@@ -252,6 +315,7 @@ private struct PeriodPlot: View {
                     }
                 }
             }.foregroundStyle(TDColor.sub).font(.caption)
+            if !agents.isEmpty { legend(focus) }
         }
     }
 }

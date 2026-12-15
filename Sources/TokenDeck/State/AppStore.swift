@@ -135,11 +135,27 @@ struct Preferences: Codable, Equatable {
         get { inspection != nil }
         set { if !newValue { inspection = nil } }
     }
+    var rankModelsByTokens = false
+    func canRankByCost(_ snapshot: DashboardSnapshot) -> Bool {
+        costs(snapshot) && snapshot.models.contains { ($0.costShare ?? 0) > 0 }
+    }
+    func ranksByCost(_ snapshot: DashboardSnapshot) -> Bool {
+        !rankModelsByTokens && canRankByCost(snapshot)
+    }
     var searchFocus = 0
     var inspection: Inspection?
     var banner: String?
     var bannerDetail: String?
     var toast: String?
+    // Dismissing the transient message does not restore the CLI connection.
+    var syncWarning: String? {
+        if let banner { return banner }
+        switch cli {
+        case .missing: return "ccusage CLI not found"
+        case .error: return "Connection failed"
+        case .ready, nil: return nil
+        }
+    }
     func dismissBanner() {
         banner = nil
         bannerDetail = nil
@@ -358,9 +374,10 @@ struct Preferences: Codable, Equatable {
             switch inspection {
             case .record(let row): inspection = rows.first { $0.id == row.id }.map(Inspection.record)
             case .model(let model):
-                inspection =
-                    (main.models.first { $0.name == model.name } ?? main.donut.first { $0.name == model.name })
-                    .map(Inspection.model)
+                let matches =
+                    main.models.first { $0.name == model.name }
+                    ?? main.modelDistribution(byCost: ranksByCost(main)).donut.first { $0.name == model.name }
+                inspection = matches.map(Inspection.model)
             case nil: break
             }
             var compact = filter

@@ -4,6 +4,7 @@ import TokenDeckCore
 struct ModelRanking: View {
     let models: [ModelSummary]
     let costs: Bool
+    let byCost: Bool
     let store: AppStore
     @Environment(\.locale) private var locale
 
@@ -14,10 +15,11 @@ struct ModelRanking: View {
             HStack {
                 Text(locale.text("Model"))
                 Spacer()
-                Text(locale.text("Total tokens")).frame(width: 102, alignment: .trailing)
+                Text(locale.text("Cache hit")).frame(width: 76, alignment: .trailing)
+                Text(locale.text("Total tokens")).frame(width: 92, alignment: .trailing)
                 if costs {
-                    Text(locale.text("Cost")).frame(width: 108, alignment: .trailing)
-                    Text(locale.text("$/1M tok")).frame(width: 124, alignment: .trailing)
+                    Text(locale.text("Cost")).frame(width: 94, alignment: .trailing)
+                    Text(locale.text("$/1M tok")).frame(width: 112, alignment: .trailing)
                 }
                 Color.clear.frame(width: 14, height: 1)
             }.font(.callout).foregroundStyle(TDColor.sub)
@@ -34,14 +36,17 @@ struct ModelRanking: View {
                         VStack(alignment: .leading, spacing: 7) {
                             Text(L10n.modelDisplayName(model.name, locale: locale)).font(.headline)
                                 .fixedSize(horizontal: false, vertical: true)
-                            GaugeLine(fraction: costs ? model.costShare ?? 0 : model.tokenShare, color: color)
+                            GaugeLine(fraction: model.fraction(byCost: byCost), color: color)
                         }
+                        Text(TDFormat.percent(model.usage.cacheHitPercent))
+                            .foregroundStyle(TDColor.jade).fixedSize()
+                            .frame(width: 76, alignment: .trailing)
                         share(TDFormat.tokens(model.usage.totalTokens), model.tokenShare).frame(
-                            width: 102, alignment: .trailing)
+                            width: 92, alignment: .trailing)
                         if costs {
                             share(locale.money(model.usage.cost), model.costShare).frame(
-                                width: 108, alignment: .trailing)
-                            Text(locale.money(model.dollarsPerMillion)).frame(width: 124, alignment: .trailing)
+                                width: 94, alignment: .trailing)
+                            Text(locale.money(model.dollarsPerMillion)).frame(width: 112, alignment: .trailing)
                         }
                         Image(systemName: "chevron.right").foregroundStyle(TDColor.sub).frame(width: 14)
                     }.contentShape(.rect)

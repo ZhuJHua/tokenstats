@@ -28,7 +28,7 @@ struct OverviewView: View {
                 if !costs {
                     Metric(
                         title: "Daily Avg Tokens", icon: "calendar",
-                        value: s.dailyAvgTokens.map { TDFormat.tokens(Int($0)) } ?? "—",
+                        value: s.dailyAvgTokens.map { TDFormat.tokens(Int($0.rounded())) } ?? "—",
                         note: locale.activeDays(s.activeDays), color: .yellow)
                 }
             }.padding(22).background(
@@ -59,7 +59,7 @@ struct OverviewView: View {
                     Button(locale.text("View all"), systemImage: "arrow.right") { store.page = .models }
                         .buttonStyle(.plain).foregroundStyle(TDColor.iris)
                 }
-                ModelRanking(models: Array(s.models.prefix(4)), costs: costs, store: store)
+                ModelRanking(models: Array(s.models.prefix(4)), costs: costs, byCost: costs, store: store)
             }.panel()
             ActivityMap(map: s.heatmap, costs: costs)
         }

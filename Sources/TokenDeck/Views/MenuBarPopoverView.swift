@@ -27,8 +27,11 @@ struct MenuBarPopoverView: View {
             Segments(
                 options: [(TimeRange.today, "Today"), (.last7d, "7D"), (.last30d, "30D")],
                 selection: $store.popRange, title: "Time range")
-            if let message = store.banner ?? store.toast {
-                Text(locale.text(message)).foregroundStyle(store.banner == nil ? TDColor.jade : TDColor.ember)
+            if let warning = store.syncWarning {
+                Label(locale.text(warning), systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(TDColor.ember)
+            } else if let message = store.toast {
+                Text(locale.text(message)).foregroundStyle(TDColor.jade)
             }
             if let s = store.popSnapshot {
                 let costs = store.costs(s)
@@ -75,7 +78,7 @@ struct MenuBarPopoverView: View {
                         }.buttonStyle(.plain)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            } else if store.banner == nil {
+            } else if store.syncWarning == nil {
                 ProgressView(locale.text("Reading local usage…"))
             }
             Divider()

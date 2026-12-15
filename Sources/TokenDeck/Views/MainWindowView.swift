@@ -92,16 +92,21 @@ private struct DeckRail: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
             Divider().overlay(.white.opacity(0.15))
-            if store.refreshing {
+            let warning = store.syncWarning
+            if store.refreshing && warning == nil {
                 ProgressView().controlSize(.small).colorScheme(.dark)
             } else if let date = store.lastUpdated {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Label(
                         TDFormat.age(since: date, now: context.date, locale: locale),
-                        systemImage: store.banner == nil ? "checkmark.circle" : "exclamationmark.triangle"
+                        systemImage: warning == nil ? "checkmark.circle" : "exclamationmark.triangle"
                     )
-                    .font(.caption).foregroundStyle(store.banner == nil ? Color.mint : .orange)
+                    .font(.caption).foregroundStyle(warning == nil ? Color.mint : .orange)
+                    .help(warning.map(locale.text) ?? store.engine(locale: locale))
                 }
+            } else if let warning {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    .accessibilityLabel(locale.text(warning)).help(locale.text(warning))
             }
         }.foregroundStyle(.white).padding(.vertical, 18).padding(.horizontal, 10).frame(width: 112)
             .background(TDColor.rail.ignoresSafeArea()).help(store.engine(locale: locale))

@@ -87,16 +87,7 @@ public enum DashboardProjector {
         }
         let visible = showCost && (sum.cost != nil || payload.unified.totals.totalCost != nil)
         let models = accumulator.ranked(byCost: visible)
-        var donut = Array(models.prefix(6))
-        if models.count > 6 {
-            var other = ModelSummary(name: "Other", colorIndex: 6)
-            for model in models.dropFirst(6) {
-                other.usage.add(model.usage)
-                other.tokenShare += model.tokenShare
-                if let fraction = model.costShare { other.costShare = (other.costShare ?? 0) + fraction }
-            }
-            donut.append(other)
-        }
+        let donut = donutSlices(for: models)
         func buckets(_ unit: Granularity) -> [UsageBucket] {
             if unit == .daily { return selected }
             if !payload.unified.daily.isEmpty {
@@ -184,6 +175,21 @@ public enum DashboardProjector {
                      popover: .init(today: daily[today]?.usage ?? .init(), last7d: total(bars), last30d: total(chronological.filter { (monthStart..<tomorrow).contains($0.date) }),
                                     dailyBars: bars, topModels: Array(models.prefix(4))))
     }
+
+    fileprivate static func donutSlices(for models: [ModelSummary]) -> [ModelSummary] {
+        var donut = Array(models.prefix(6))
+        if models.count > 6 {
+            var other = ModelSummary(name: "Other", colorIndex: 6)
+            for model in models.dropFirst(6) {
+                other.usage.add(model.usage)
+                other.tokenShare += model.tokenShare
+                if let fraction = model.costShare { other.costShare = (other.costShare ?? 0) + fraction }
+            }
+            donut.append(other)
+        }
+        return donut
+    }
+
     private static func fields(_ row: CCUsagePeriodRow, agent: String?) -> (any UsageFields)? {
         guard let agent else { return row }
         return row.agents.first { $0.agent == agent }
@@ -196,5 +202,18 @@ public enum DashboardProjector {
         return .init(date: date, period: row.period, usage: fields.amount(showCost: showCost), byAgent: byAgent,
                      agentLabel: ids.count == 1 ? agentName(ids[0]) : "\(ids.count) agents", models: fields.modelsUsed,
                      provenance: fields.modelBreakdowns.map(\.provenance).max { $0.rawValue < $1.rawValue } ?? .calculated, agentCount: ids.count)
+    }
+}
+
+extension DashboardSnapshot {
+    /// Reuse the projected shares while changing the order and the membership of the tail slice.
+    package func modelDistribution(byCost: Bool) -> (ranked: [ModelSummary], donut: [ModelSummary]) {
+        if byCost { return (models, donut) }
+        var ranked = models.sorted { lhs, rhs in
+            if lhs.usage.totalTokens == rhs.usage.totalTokens { return lhs.name < rhs.name }
+            return lhs.usage.totalTokens > rhs.usage.totalTokens
+        }
+        for index in ranked.indices { ranked[index].colorIndex = index }
+        return (ranked, DashboardProjector.donutSlices(for: ranked))
     }
 }

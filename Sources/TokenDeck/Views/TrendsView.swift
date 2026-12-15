@@ -6,21 +6,30 @@ struct TrendsView: View {
     @Bindable var store: AppStore
     @Environment(\.locale) private var locale
     @State private var order = KeyPathComparator(\UsageBucket.date, order: .reverse)
+    @State private var groupByAgent = false
     private var costs: Bool { store.costs(s) }
 
     var body: some View {
+        let agents = Set(s.ledger.flatMap { $0.byAgent.keys }).sorted()
+        let canGroup = store.filter.agent == nil && agents.count > 1
         VStack(spacing: 16) {
             HStack {
                 Segments(
                     options: [(Granularity.daily, "Daily"), (.weekly, "Weekly"), (.monthly, "Monthly")],
                     selection: $store.filter.granularity, title: "Group by")
+                if canGroup {
+                    Toggle(locale.text("Group by agent"), isOn: $groupByAgent)
+                        .toggleStyle(.switch).controlSize(.small).padding(.leading, 8)
+                }
                 Spacer()
                 Text(locale.activeDays(s.activeDays)).foregroundStyle(TDColor.sub)
                 if let peak = s.peakDayTokens {
                     Text(locale.format("Peak %@", locale.format("%@ tokens", TDFormat.tokens(peak)))).bold()
                 }
             }
-            UsageChart(rows: s.ledger, unit: store.filter.granularity, costs: costs, snapshot: s)
+            UsageChart(
+                rows: s.ledger, unit: store.filter.granularity, costs: costs, snapshot: s,
+                agents: canGroup && groupByAgent ? agents : [])
             ActivityMap(map: s.heatmap, costs: costs)
             LazyVStack(alignment: .leading, spacing: 12) {
                 Heading("Usage ledger", "list.bullet.rectangle")
@@ -55,6 +64,9 @@ struct TrendsView: View {
                     }.help(row.models.joined(separator: "\n"))
                 }
             }.panel()
+        }
+        .onChange(of: canGroup) {
+            if !canGroup { groupByAgent = false }
         }
         .onChange(of: costs, initial: true) {
             if !costs && order.keyPath == \UsageBucket.usage.cost {

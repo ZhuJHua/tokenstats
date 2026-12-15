@@ -149,6 +149,38 @@ final class DashboardProjectorTests: XCTestCase {
         XCTAssertTrue(s.costSparkline.isEmpty)
         XCTAssertTrue(s.models.contains { $0.provenance == .unpriced })
     }
+    func testTokenRankingRebuildsDonutAndPreservesCostShares() throws {
+        var payload = try fixturePayload()
+        let template = try XCTUnwrap(payload.unified.daily.flatMap(\.modelBreakdowns).first)
+        let last = payload.unified.daily.count - 1
+        payload.unified.daily[last].modelBreakdowns = (1...8).map { index in
+            var model = template
+            model.modelName = "M\(index)"
+            model.inputTokens = min(index, 7)
+            model.outputTokens = 1
+            model.cacheReadTokens = 2
+            model.cacheCreationTokens = 0
+            model.cost = Double(9 - index)
+            return model
+        }
+        var filter = DashboardFilter()
+        filter.timeRange = .today
+        let snapshot = DashboardProjector.project(payload: payload, filter: filter, now: fixedNow, calendar: utc)
+        let cost = snapshot.modelDistribution(byCost: true)
+        XCTAssertEqual(cost.ranked, snapshot.models)
+        XCTAssertEqual(cost.donut, snapshot.donut)
+        XCTAssertEqual(cost.ranked.first?.name, "M1")
+
+        let tokens = snapshot.modelDistribution(byCost: false)
+        XCTAssertEqual(tokens.ranked.map(\.name), ["M7", "M8", "M6", "M5", "M4", "M3", "M2", "M1"])
+        XCTAssertEqual(tokens.ranked.map(\.colorIndex), Array(0..<8))
+        XCTAssertEqual(tokens.donut.map(\.name), tokens.ranked.prefix(6).map(\.name) + ["Other"])
+        let other = try XCTUnwrap(tokens.donut.last)
+        XCTAssertEqual(other.usage, UsageAmount(input: 3, output: 2, cacheRead: 4, cacheWrite: 0, totalTokens: 9, cost: 15))
+        XCTAssertEqual(other.tokenShare, 9.0 / 59, accuracy: 1e-10)
+        XCTAssertEqual(try XCTUnwrap(other.costShare), 15.0 / 36, accuracy: 1e-10)
+    }
+
     func testModelPrecedenceAndTiers() throws {
         var p = try fixturePayload()
         var m = try XCTUnwrap(p.unified.daily.flatMap(\.modelBreakdowns).first { $0.tierBreakdowns?.isEmpty == false })

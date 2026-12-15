@@ -97,6 +97,7 @@ private struct ModelDetails: View {
         VStack(alignment: .leading, spacing: 12) {
             TokenMix(usage: model.usage)
             Divider()
+            LabeledContent(locale.text("Cache hit rate"), value: TDFormat.percent(model.usage.cacheHitPercent))
             LabeledContent(locale.text("Token share"), value: TDFormat.percent(model.tokenShare * 100))
             if costs {
                 LabeledContent(

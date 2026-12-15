@@ -79,7 +79,7 @@ struct SettingsView: View {
         }
         VStack(alignment: .leading, spacing: 5) {
             Text(store.engine(locale: locale)).bold().foregroundStyle(
-                store.banner == nil ? TDColor.jade : TDColor.ember)
+                store.syncWarning == nil ? TDColor.jade : TDColor.ember)
             Text(resolvedPath).font(.callout.monospaced()).textSelection(.enabled)
             if let message = store.banner ?? store.toast { Text(locale.text(message)) }
             if let detail = store.bannerDetail {
