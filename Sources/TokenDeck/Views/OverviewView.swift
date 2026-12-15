@@ -29,7 +29,7 @@ struct OverviewView: View {
                     Metric(
                         title: "Daily Avg Tokens", icon: "calendar",
                         value: s.dailyAvgTokens.map { TDFormat.tokens(Int($0)) } ?? "—",
-                        note: locale.format("%d active days", s.activeDays), color: .yellow)
+                        note: locale.activeDays(s.activeDays), color: .yellow)
                 }
             }.padding(22).background(
                 LinearGradient(
@@ -45,8 +45,8 @@ struct OverviewView: View {
                     Spacer(minLength: 0)
                     Divider()
                     VStack(alignment: .leading, spacing: 9) {
-                        Label(locale.format("Across %d active agents", s.activeAgentCount), systemImage: "cpu")
-                        Label(locale.format("%d active days", s.activeDays), systemImage: "calendar")
+                        Label(locale.activeAgents(s.activeAgentCount), systemImage: "cpu")
+                        Label(locale.activeDays(s.activeDays), systemImage: "calendar")
                     }
                     .foregroundStyle(TDColor.sub).font(.callout)
                 }.frame(maxHeight: .infinity, alignment: .topLeading).panel()

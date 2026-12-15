@@ -278,3 +278,5 @@
 "Last 7 days tokens" = "近 7 天 Token 用量";
 "bunx ccusage" = "bunx ccusage";
 "npx -y ccusage" = "npx -y ccusage";
+"No active agents" = "无活跃代理";
+"Across 1 active agent" = "覆盖 1 个活跃代理";

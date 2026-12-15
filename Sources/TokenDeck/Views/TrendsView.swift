@@ -5,6 +5,7 @@ struct TrendsView: View {
     let s: DashboardSnapshot
     @Bindable var store: AppStore
     @Environment(\.locale) private var locale
+    @State private var order = KeyPathComparator(\UsageBucket.date, order: .reverse)
     private var costs: Bool { store.costs(s) }
 
     var body: some View {
@@ -14,7 +15,7 @@ struct TrendsView: View {
                     options: [(Granularity.daily, "Daily"), (.weekly, "Weekly"), (.monthly, "Monthly")],
                     selection: $store.filter.granularity, title: "Group by")
                 Spacer()
-                Text(locale.format("%d active days", s.activeDays)).foregroundStyle(TDColor.sub)
+                Text(locale.activeDays(s.activeDays)).foregroundStyle(TDColor.sub)
                 if let peak = s.peakDayTokens {
                     Text(locale.format("Peak %@", locale.format("%@ tokens", TDFormat.tokens(peak)))).bold()
                 }
@@ -24,15 +25,21 @@ struct TrendsView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 Heading("Usage ledger", "list.bullet.rectangle")
                 HStack {
-                    Text(locale.text("Period")).frame(width: 130, alignment: .leading)
+                    sortHeader("Period", comparator: KeyPathComparator(\.date)).frame(
+                        width: 130, alignment: .leading)
                     Text(locale.text("Agent"))
                     Spacer()
-                    Text(locale.text("Total tokens")).frame(width: 108, alignment: .trailing)
-                    Text(locale.text("Cache hit")).frame(width: 90, alignment: .trailing)
-                    if costs { Text(locale.text("Cost")).frame(width: 116, alignment: .trailing) }
+                    sortHeader("Total tokens", comparator: KeyPathComparator(\.usage.totalTokens)).frame(
+                        width: 108, alignment: .trailing)
+                    sortHeader("Cache hit", comparator: KeyPathComparator(\.usage.cacheHitPercent)).frame(
+                        width: 90, alignment: .trailing)
+                    if costs {
+                        sortHeader("Cost", comparator: KeyPathComparator(\.usage.cost)).frame(
+                            width: 116, alignment: .trailing)
+                    }
                 }.font(.callout).foregroundStyle(TDColor.sub)
                 if s.ledger.isEmpty { EmptyState() }
-                ForEach(s.ledger.reversed(), id: \.date) { row in
+                ForEach(s.ledger.sorted(using: order), id: \.date) { row in
                     Divider()
                     HStack {
                         Text(store.filter.granularity.date(row.date, locale: locale)).frame(
@@ -49,5 +56,25 @@ struct TrendsView: View {
                 }
             }.panel()
         }
+        .onChange(of: costs, initial: true) {
+            if !costs && order.keyPath == \UsageBucket.usage.cost {
+                order = KeyPathComparator(\UsageBucket.date, order: .reverse)
+            }
+        }
+    }
+
+    private func sortHeader(_ title: String, comparator: KeyPathComparator<UsageBucket>) -> some View {
+        let active = order.keyPath == comparator.keyPath
+        let ascending = order.order == .forward
+        return Button {
+            var next = comparator
+            next.order = active && !ascending ? .forward : .reverse
+            order = next
+        } label: {
+            HStack(spacing: 4) {
+                Text(locale.text(title))
+                if active { Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.caption) }
+            }
+        }.buttonStyle(.plain).foregroundStyle(active ? TDColor.iris : TDColor.sub)
     }
 }

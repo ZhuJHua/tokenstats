@@ -6,10 +6,12 @@ struct TokenMix: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let amounts = [usage.input, usage.output, usage.cacheRead, usage.cacheWrite]
-        let labels = ["Input", "Output", "Cache read", "Cache write"]
-        let colors = [TDColor.iris, TDColor.sky, TDColor.jade, TDColor.ember]
-        let total = Double(max(1, amounts.reduce(0, +)))
+        let known = [usage.input, usage.output, usage.cacheRead, usage.cacheWrite]
+        let subtotal = known.reduce(0, +)
+        let total = Double(max(1, usage.totalTokens, subtotal))
+        let amounts = usage.totalTokens > subtotal ? known + [usage.totalTokens - subtotal] : known
+        let labels = ["Input", "Output", "Cache read", "Cache write", "Other"]
+        let colors = [TDColor.iris, TDColor.sky, TDColor.jade, TDColor.ember, TDColor.sub]
         VStack(alignment: .leading, spacing: 15) {
             Heading("Token breakdown", "rectangle.split.3x1")
             GeometryReader { proxy in

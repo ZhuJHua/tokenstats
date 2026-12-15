@@ -5,7 +5,11 @@ struct ActivityMap: View {
     let map: Heatmap
     let costs: Bool
     @Environment(\.locale) private var locale
-    @State private var hovered: ActivityCell?
+    @State private var hoveredDate: Date?
+    private var hovered: ActivityCell? {
+        guard let hoveredDate else { return nil }
+        return map.weeks.joined().first { $0.date == hoveredDate }
+    }
     private func description(_ cell: ActivityCell) -> String {
         TDFormat.fullDate(cell.date, locale: locale) + "   "
             + locale.format("%@ tokens", TDFormat.tokens(cell.tokens))
@@ -41,8 +45,20 @@ struct ActivityMap: View {
                                         : TDColor.jade.opacity(0.14 + Double(cell.intensity) * 0.215)
                                 )
                                 .frame(height: 16)
+                                .overlay {
+                                    if cell.date == hoveredDate {
+                                        RoundedRectangle(cornerRadius: 4).strokeBorder(TDColor.iris, lineWidth: 2)
+                                            .allowsHitTesting(false)
+                                    }
+                                }
                                 .onHover { inside in
-                                    if inside { hovered = cell } else if hovered == cell { hovered = nil }
+                                    if inside {
+                                        hoveredDate = cell.date
+                                    } else if hoveredDate == cell.date {
+                                        hoveredDate = nil
+                                    }
+                                }.onDisappear {
+                                    if hoveredDate == cell.date { hoveredDate = nil }
                                 }.accessibilityLabel(description(cell))
                         }
                     }

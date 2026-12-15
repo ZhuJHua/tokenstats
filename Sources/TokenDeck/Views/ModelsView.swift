@@ -12,7 +12,21 @@ struct ModelsView: View {
     private var byCost: Bool { costs && !tokens && s.models.contains { ($0.costShare ?? 0) > 0 } }
     private func fraction(_ model: ModelSummary) -> Double { byCost ? model.costShare ?? 0 : model.tokenShare }
 
+    private var hoveredModel: ModelSummary? {
+        guard let angle else { return nil }
+        var end = 0.0
+        var last: ModelSummary?
+        for model in s.donut where fraction(model) > 0 {
+            end += fraction(model)
+            if angle <= end { return model }
+            last = model
+        }
+        // The final positive slice may end a few ulps short of one.
+        return last
+    }
+
     var body: some View {
+        let hovered = hoveredModel
         VStack(spacing: 16) {
             if !s.donut.isEmpty {
                 HStack(spacing: 32) {
@@ -22,26 +36,32 @@ struct ModelsView: View {
                             innerRadius: .ratio(0.72), angularInset: 1.5
                         )
                         .cornerRadius(5).foregroundStyle(TDColor.model(model.colorIndex))
+                        .opacity(hovered == nil || hovered?.name == model.name ? 1 : 0.36)
                         .accessibilityLabel(L10n.modelDisplayName(model.name, locale: locale))
                     }
                     .chartAngleSelection(value: $angle)
-                    .onChange(of: angle) {
-                        guard let angle else { return }
-                        var end = 0.0
-                        for model in s.donut where fraction(model) > 0 {
-                            end += fraction(model)
-                            if angle <= end {
-                                store.inspection = .model(model)
-                                break
-                            }
-                        }
-                        self.angle = nil
+                    .onHover { if !$0 { angle = nil } }
+                    .onTapGesture {
+                        if let hovered { store.inspection = .model(hovered) }
                     }
                     .frame(width: 200, height: 200).overlay {
-                        VStack {
-                            Text(s.models.count.formatted()).readout()
-                            Text(locale.text("Model count")).foregroundStyle(TDColor.sub)
-                        }
+                        VStack(spacing: 4) {
+                            if let hovered {
+                                Text(L10n.modelDisplayName(hovered.name, locale: locale))
+                                    .font(.callout.bold()).multilineTextAlignment(.center)
+                                    .lineLimit(3).minimumScaleFactor(0.75)
+                                Text(TDFormat.percent(fraction(hovered) * 100)).readout()
+                                Text(
+                                    byCost
+                                        ? locale.money(hovered.usage.cost)
+                                        : locale.format("%@ tokens", TDFormat.tokens(hovered.usage.totalTokens))
+                                )
+                                .font(.caption).foregroundStyle(TDColor.sub)
+                            } else {
+                                Text(s.models.count.formatted()).readout()
+                                Text(locale.text("Model count")).foregroundStyle(TDColor.sub)
+                            }
+                        }.frame(width: 112).allowsHitTesting(false)
                     }
                     VStack(alignment: .leading, spacing: 11) {
                         HStack {

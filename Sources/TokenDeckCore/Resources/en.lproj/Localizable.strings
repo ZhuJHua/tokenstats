@@ -278,3 +278,5 @@
 "Last 7 days tokens" = "Tokens · Last 7 days";
 "bunx ccusage" = "bunx ccusage";
 "npx -y ccusage" = "npx -y ccusage";
+"No active agents" = "No active agents";
+"Across 1 active agent" = "Across 1 active agent";

@@ -50,18 +50,7 @@ struct MenuBarPopoverView: View {
                     Text(locale.format("Cache hit %@", TDFormat.percent(s.totals.cacheHitPercent)))
                         .foregroundStyle(TDColor.jade)
                     Divider()
-                    Text(locale.text(costs ? "Last 7 days spend" : "Last 7 days tokens")).font(.caption)
-                        .foregroundStyle(TDColor.sub)
-                    Chart(s.popover.dailyBars, id: \.date) { day in
-                        BarMark(
-                            x: .value(locale.text("Date"), TDFormat.shortWeekday(day.date, locale: locale)),
-                            y: .value(
-                                locale.text(costs ? "Cost" : "Tokens"),
-                                costs ? day.usage.cost ?? 0 : Double(day.usage.totalTokens))
-                        )
-                        .cornerRadius(4).foregroundStyle(
-                            day.date == s.popover.dailyBars.last?.date ? TDColor.jade : TDColor.iris)
-                    }.chartYAxis(.hidden).frame(height: 72)
+                    MenuWeekChart(week: s.popover, costs: costs)
                 }.panel(14)
                 VStack(alignment: .leading, spacing: 10) {
                     Heading("Top models", "square.stack.3d.up")
@@ -81,7 +70,7 @@ struct MenuBarPopoverView: View {
                                 Text(
                                     costs
                                         ? locale.money(model.usage.cost) : TDFormat.tokens(model.usage.totalTokens)
-                                ).bold()
+                                ).bold().lineLimit(1).fixedSize().layoutPriority(1)
                             }.contentShape(.rect)
                         }.buttonStyle(.plain)
                     }
@@ -103,5 +92,46 @@ struct MenuBarPopoverView: View {
     private func dashboard() {
         dismiss()
         AppDelegate.dashboard(open)
+    }
+}
+
+private struct MenuWeekChart: View {
+    let week: PopoverSummary
+    let costs: Bool
+    @Environment(\.locale) private var locale
+    @State private var weekday: String?
+
+    private func amount(_ usage: UsageAmount) -> String {
+        costs ? locale.money(usage.cost) : locale.format("%@ tokens", TDFormat.tokens(usage.totalTokens))
+    }
+
+    var body: some View {
+        // Seven consecutive calendar days have unique localized weekday labels.
+        let focus = week.dailyBars.first { TDFormat.shortWeekday($0.date, locale: locale) == weekday }
+        HStack {
+            Text(
+                focus.map { TDFormat.fullDate($0.date, locale: locale) }
+                    ?? locale.text(costs ? "Last 7 days spend" : "Last 7 days tokens")
+            )
+            .foregroundStyle(TDColor.sub)
+            Spacer()
+            Text(amount(focus?.usage ?? week.last7d)).fontWeight(.semibold).fixedSize()
+        }.font(.caption)
+        Chart(week.dailyBars, id: \.date) { day in
+            BarMark(
+                x: .value(locale.text("Date"), TDFormat.shortWeekday(day.date, locale: locale)),
+                y: .value(
+                    locale.text(costs ? "Cost" : "Tokens"),
+                    costs ? day.usage.cost ?? 0 : Double(day.usage.totalTokens))
+            )
+            .cornerRadius(4)
+            .foregroundStyle(day.date == week.dailyBars.last?.date ? TDColor.jade : TDColor.iris)
+            .opacity(focus == nil || focus?.date == day.date ? 1 : 0.4)
+        }
+        .chartXSelection(value: $weekday)
+        .chartYAxis(.hidden)
+        .frame(height: 72)
+        .onHover { if !$0 { weekday = nil } }
+        .onDisappear { weekday = nil }
     }
 }

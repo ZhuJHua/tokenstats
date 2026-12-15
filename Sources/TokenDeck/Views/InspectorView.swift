@@ -52,7 +52,7 @@ struct InspectorView: View {
                                 value: TDFormat.fullDate(record.lastActive, locale: locale)
                                     + (record.path == nil
                                         ? "  " + TDFormat.shortTime(record.lastActive, locale: locale) : ""))
-                            if let days = record.daysActive { Text(locale.format("%d active days", days)) }
+                            if let days = record.daysActive { Text(locale.activeDays(days)) }
                         }.panel()
                         summary(record.usage)
                         TokenMix(usage: record.usage).panel()
