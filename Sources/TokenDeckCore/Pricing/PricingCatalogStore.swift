@@ -75,8 +75,12 @@ public actor PricingCatalogStore {
         async let models = download(
             "models.dev", url: URL(string: "https://models.dev/api.json")!,
             etag: previous?.modelsDevETag, entries: previous?.modelsDevEntries, parse: PricingParser.modelsDev)
-        let (a, b) = try await (lite, models)
+        let (liteResult, modelsResult) = await (lite, models)
         try Task.checkCancellation()
+        if case .failure(let error) = liteResult, case .failure = modelsResult { throw error }
+        let a: Source = (try? liteResult.get()) ?? (previous?.litellmEntries ?? [:], previous?.litellmETag)
+        let b: Source = (try? modelsResult.get()) ?? (previous?.modelsDevEntries ?? [:], previous?.modelsDevETag)
+        guard !a.entries.isEmpty || !b.entries.isEmpty else { throw PricingCatalogError.invalidData("LiteLLM / models.dev") }
         let catalog = PricingCatalog(
             schemaVersion: 1, syncedAt: Date(),
             modelCount: PricingCatalog.canonicalCount(liteLLM: a.entries, modelsDev: b.entries),
@@ -92,27 +96,29 @@ public actor PricingCatalogStore {
 
     private typealias Entries = [String: ModelPricingEntry]
 
+    private typealias Source = (entries: Entries, etag: String?)
+
     private nonisolated func download(
         _ source: String, url: URL, etag: String?, entries: Entries?,
         parse: @Sendable (Data) throws -> Entries
-    ) async throws -> (entries: Entries, etag: String?) {
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+    ) async -> Result<Source, PricingCatalogError> {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("gzip, deflate", forHTTPHeaderField: "Accept-Encoding")
         request.setValue(etag, forHTTPHeaderField: "If-None-Match")
         let data: Data
         let response: HTTPURLResponse
         do { (data, response) = try await fetchData(request) }
-        catch { throw PricingCatalogError.request(source, error.localizedDescription) }
+        catch { return .failure(.request(source, error.localizedDescription)) }
         let updatedTag = response.value(forHTTPHeaderField: "ETag")
         switch response.statusCode {
         case 304:
-            guard let entries, !entries.isEmpty else { throw PricingCatalogError.invalidData(source) }
-            return (entries, updatedTag ?? etag)
+            guard let entries, !entries.isEmpty else { return .failure(.invalidData(source)) }
+            return .success((entries, updatedTag ?? etag))
         case 200:
-            guard let parsed = try? parse(data), !parsed.isEmpty else { throw PricingCatalogError.invalidData(source) }
-            return (parsed, updatedTag)
+            guard let parsed = try? parse(data), !parsed.isEmpty else { return .failure(.invalidData(source)) }
+            return .success((parsed, updatedTag))
         default:
-            throw PricingCatalogError.request(source, "HTTP \(response.statusCode)")
+            return .failure(.request(source, "HTTP \(response.statusCode)"))
         }
     }
 }

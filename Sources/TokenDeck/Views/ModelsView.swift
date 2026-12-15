@@ -2,7 +2,7 @@ import SwiftUI
 import TokenDeckCore
 
 extension ModelSummary {
-    fileprivate var cost: Double { usage.cost ?? -1 }
+    fileprivate var cost: Double { usage.cost ?? 0 }
     fileprivate var spendShare: Double { costShare ?? 0 }
 }
 
@@ -10,7 +10,7 @@ struct ModelsView: View {
     let s: DashboardSnapshot
     @Bindable var store: AppStore
     @Environment(\.locale) private var locale
-    @State private var order = KeyPathComparator(\ModelSummary.cost, order: .reverse)
+    @State private var order = KeyPathComparator(\ModelSummary.usage.totalTokens, order: .reverse)
     private var costs: Bool { store.costs(s) }
 
     var body: some View {
@@ -18,17 +18,8 @@ struct ModelsView: View {
         let models = s.modelDistribution(byCost: byCost).ranked
         VStack(spacing: 24) {
             VStack(spacing: 12) {
-                HStack {
-                    Heading("Model distribution")
-                    Spacer()
-                    if store.canRankByCost(s) {
-                        Segments(
-                            options: [(false, "By cost"), (true, "By tokens")],
-                            selection: $store.rankModelsByTokens, title: "Rank by")
-                    } else {
-                        Text(locale.text("Tokens")).foregroundStyle(TDColor.secondary)
-                    }
-                }
+                RankingHeader(title: "Model distribution", store: store, canRankByCost: store.canRankByCost(s),
+                              showRefresh: costs && models.contains { $0.provenance == .unpriced })
                 if models.isEmpty {
                     EmptyState()
                 } else {
@@ -43,7 +34,7 @@ struct ModelsView: View {
             }.panel()
             VStack(spacing: 10) {
                 Heading("Model details", range: s.range, trailing: true)
-                Ledger(rows: models.sorted(using: order), id: \.name, columns: columns(byCost), order: $order) {
+                Ledger(rows: ledgerRows(models), id: \.name, columns: columns(byCost), order: $order) {
                     store.inspection = .model($0)
                 }
             }.panel()
@@ -61,18 +52,34 @@ struct ModelsView: View {
             }
     }
 
+    private func ledgerRows(_ models: [ModelSummary]) -> [ModelSummary] {
+        let costOrder = order.keyPath == \ModelSummary.cost
+        guard costOrder || order.keyPath == \ModelSummary.usage.totalTokens else {
+            return models.sorted(using: order)
+        }
+        return models.sorted { lhs, rhs in
+            if costOrder && (lhs.provenance == .unpriced) != (rhs.provenance == .unpriced) {
+                return rhs.provenance == .unpriced
+            }
+            if order.order == .forward {
+                let comparison = order.compare(lhs, rhs)
+                if comparison != .orderedSame { return comparison == .orderedAscending }
+            }
+            return lhs.ranksBefore(rhs, byCost: costOrder)
+        }
+    }
+
     private func bar(_ model: ModelSummary, _ index: Int, _ byCost: Bool, _ maximum: Double) -> some View {
         Button {
             store.inspection = .model(model)
         } label: {
             HStack(spacing: 0) {
-                Text(L10n.modelDisplayName(model.name, locale: locale)).padding(.trailing, 8).frame(
+                Text(L10n.modelDisplayName(model.name, locale: locale)).minimumScaleFactor(0.8).padding(.trailing, 8).frame(
                     width: 193, alignment: .leading)
                 GaugeLine(
                     fraction: maximum > 0 ? model.fraction(byCost: byCost) / maximum : 0,
                     color: TDColor.modelRamp(index), height: 9)
-                Text(model.usage.metric(costs: byCost, locale: locale)).fontWeight(.medium).frame(
-                    width: 112, alignment: .trailing)
+                ModelMetrics(model: model, costs: costs, byCost: byCost)
             }.frame(height: 29).lineLimit(1).rowHover()
         }.buttonStyle(.plain).help(model.name)
     }
@@ -89,7 +96,11 @@ struct ModelsView: View {
             .init("Input / Output", 155, \.usage.direct) { row, _ in row.usage.ioLabel },
             .init("Tokens", 105, \.usage.totalTokens) { row, _ in TDFormat.tokens(row.usage.totalTokens) },
         ]
-        if costs { columns.append(.init("Cost", 110, \.cost) { $1.money($0.usage.cost) }) }
+        if costs {
+            columns.append(.init("Cost", 120, \.cost, muted: { $0.provenance == .unpriced }) {
+                $0.costLabel(locale: $1)
+            })
+        }
         return columns
     }
 }

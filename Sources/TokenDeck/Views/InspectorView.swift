@@ -44,7 +44,7 @@ struct InspectorView: View {
                         title(
                             L10n.modelDisplayName(model.name, locale: locale),
                             store.snapshot.map { TDFormat.dateRange($0.range, locale: locale) } ?? "")
-                        summary(model.usage)
+                        summary(model.usage, model: model)
                         modelDetails(model)
                     case .record(let row):
                         recordDetails(row.record)
@@ -70,12 +70,17 @@ struct InspectorView: View {
             .overlay(alignment: .top) { Hairline() }
     }
 
-    @ViewBuilder private func summary(_ usage: UsageAmount) -> some View {
-        Text(usage.metric(costs: costs, locale: locale)).readout()
+    @ViewBuilder private func summary(_ usage: UsageAmount, model: ModelSummary? = nil) -> some View {
+        let showCost = costs && model?.provenance != .unpriced
+        Text(usage.metric(costs: showCost, locale: locale)).readout()
             .accessibilityLabel(
-                locale.text(costs ? "Cost" : "Tokens") + " " + usage.metric(costs: costs, locale: locale))
+                locale.text(showCost ? "Cost" : "Tokens") + " " + usage.metric(costs: showCost, locale: locale))
         VStack(spacing: 0) {
-            if costs { field("Tokens", TDFormat.tokens(usage.totalTokens)) }
+            if showCost {
+                field("Tokens", TDFormat.tokens(usage.totalTokens))
+            } else if costs, let model {
+                field("Cost", model.costLabel(locale: locale)).foregroundStyle(TDColor.secondary)
+            }
             field("Input", TDFormat.tokens(usage.input))
             field("Output", TDFormat.tokens(usage.output))
             field("Cached", TDFormat.tokens(usage.cached))
@@ -86,7 +91,8 @@ struct InspectorView: View {
     @ViewBuilder private func modelDetails(_ model: ModelSummary) -> some View {
         if costs {
             VStack(spacing: 0) {
-                field("$/1M tok", locale.money(model.dollarsPerMillion))
+                field("$/1M tok", model.costLabel(locale: locale, perMillion: true))
+                    .foregroundStyle(model.provenance == .unpriced ? TDColor.secondary : TDColor.ink)
                 field("Pricing provenance", locale.text(model.provenance.label))
             }
         }
@@ -134,7 +140,9 @@ struct InspectorView: View {
                 HStack {
                     Text(L10n.modelDisplayName(model.name, locale: locale))
                     Spacer()
-                    Text(model.usage.metric(costs: costs, locale: locale)).fixedSize()
+                    Text(costs ? model.costLabel(locale: locale) : TDFormat.tokens(model.usage.totalTokens))
+                        .foregroundStyle(costs && model.provenance == .unpriced ? TDColor.secondary : TDColor.ink)
+                        .fixedSize()
                 }
             }
         }

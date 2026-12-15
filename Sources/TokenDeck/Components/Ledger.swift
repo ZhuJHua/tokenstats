@@ -5,17 +5,20 @@ struct LedgerColumn<Row: Sendable> {
     let title: String
     let width: CGFloat
     let comparator: KeyPathComparator<Row>
+    let muted: (Row) -> Bool
     let value: (Row, Locale) -> String
     var subtitle: ((Row, Locale) -> String?)?
 
     init<T: Comparable>(
         _ title: String, _ width: CGFloat, _ key: KeyPath<Row, T> & Sendable,
+        muted: @escaping (Row) -> Bool = { _ in false },
         subtitle: ((Row, Locale) -> String?)? = nil,
         value: @escaping (Row, Locale) -> String
     ) {
         self.title = title
         self.width = width
         self.comparator = KeyPathComparator(key, order: .reverse)
+        self.muted = muted
         self.value = value
         self.subtitle = subtitle
     }
@@ -87,6 +90,8 @@ struct Ledger<Row: Sendable, ID: Hashable>: View {
                     Text(value).font(
                         sessions && first ? .system(size: 12, design: .monospaced) : .system(size: 13)
                     )
+                    .foregroundStyle(column.muted(row) ? TDColor.secondary : TDColor.ink)
+                    .minimumScaleFactor(0.8)
                     .accessibilityLabel(locale.text(column.title) + " " + value)
                     if let subtitle = column.subtitle?(row, locale) {
                         Text(subtitle).font(.system(size: 11)).foregroundStyle(TDColor.secondary)

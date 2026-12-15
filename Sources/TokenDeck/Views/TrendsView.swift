@@ -45,6 +45,9 @@ struct TrendsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
+                    } else if costs {
+                        CompositeLegend(average: store.filter.granularity == .daily ? s.trendAverage : nil)
+                        if canGroup { Spacer() }
                     }
                     if canGroup {
                         Toggle(locale.text("Group by agent"), isOn: $groupByAgent)
@@ -54,7 +57,7 @@ struct TrendsView: View {
                 }
                 UsageChart(
                     rows: s.ledger, unit: store.filter.granularity, costs: costs, snapshot: s,
-                    agents: grouped ? agents : []
+                    agents: grouped ? agents : [], byCost: store.ranksByCost(s)
                 )
                 .frame(height: 180)
             }.panel()

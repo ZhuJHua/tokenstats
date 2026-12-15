@@ -203,6 +203,7 @@
 "Total usage" = "Total usage";
 "USD threshold for the cost trend chart." = "USD threshold for the cost trend chart.";
 "Unavailable" = "Unavailable";
+"Unpriced models · Refresh pricing" = "Unpriced models · Refresh pricing";
 "Unpriced" = "Unpriced";
 "Usage & Trends" = "Usage & Trends";
 "Usage ledger" = "Usage ledger";
@@ -230,8 +231,6 @@
 "Saved ~%@" = "Saved ~%@";
 "Usage analysis" = "Usage analysis";
 "Token" = "Token";
-"Trend" = "Trend";
-"Chart mode" = "Chart mode";
 "Cost by model" = "Cost by model";
 "Tokens by model" = "Tokens by model";
 "View all" = "View all";
@@ -245,9 +244,7 @@
 "Direct tokens" = "Direct tokens";
 "Cache reads" = "Cache reads";
 "Mean %@" = "Mean %@";
-"Mean" = "Mean";
 "USD" = "USD";
-"Last 7 days spend" = "Spend · Last 7 days";
 "Top 3 models" = "Top 3 models";
 "Open window" = "Open window";
 "Quit" = "Quit";
@@ -275,14 +272,12 @@
 "Search activity" = "Search sessions, projects, models";
 "Clear search" = "Clear search";
 "No matching projects" = "No matching projects. Check your search, agent or dates.";
-"Last 7 days tokens" = "Tokens · Last 7 days";
 "bunx ccusage" = "bunx ccusage";
 "npx -y ccusage" = "npx -y ccusage";
 "No active agents" = "No active agents";
 "Across 1 active agent" = "Across 1 active agent";
 "Sessions" = "Sessions";
 "Usage over time" = "Usage over time";
-"Direct input / output" = "Direct input / output";
 "Cached" = "Cached";
 "Daily average" = "Daily average";
 "%@ cached tokens" = "%@ cached tokens";
@@ -290,7 +285,6 @@
 "No full prior period" = "No full prior period";
 "vs. previous %@" = "vs. previous %@";
 "Direct" = "Direct";
-"Daily avg %@" = "Daily avg %@";
 "Ascending" = "Ascending";
 "Descending" = "Descending";
 "Input / Output" = "Input / Output";

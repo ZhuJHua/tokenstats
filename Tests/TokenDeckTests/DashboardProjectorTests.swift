@@ -149,6 +149,51 @@ final class DashboardProjectorTests: XCTestCase {
         XCTAssertTrue(s.costSparkline.isEmpty)
         XCTAssertTrue(s.models.contains { $0.provenance == .unpriced })
     }
+    func testCompositeScale() {
+        let scale = UsageChartScale(tokens: 990, cost: 17, average: 21)
+        XCTAssertEqual(scale.tokenUpper, 1000)
+        XCTAssertEqual(scale.costUpper, 24)
+        XCTAssertEqual(scale.scaledCost(12), 500)
+        for tick in 0...4 {
+            XCTAssertEqual(scale.cost(at: Double(tick) * 250), Double(tick) * 6)
+        }
+        let empty = UsageChartScale(tokens: 0, cost: 0)
+        XCTAssertEqual(empty.scaledCost(0), 0)
+        XCTAssertGreaterThanOrEqual(empty.tokenUpper, 4)
+        XCTAssertGreaterThanOrEqual(empty.costUpper, 0.04)
+    }
+
+    func testRankingUsesSecondaryMetricBeforeName() throws {
+        var payload = try fixturePayload()
+        let template = try XCTUnwrap(payload.unified.daily.flatMap(\.modelBreakdowns).first)
+        let inputs = [("alpha-model", 10_000_000, 0.0), ("gpt-6.3-astra", 100_000_000, 0.0),
+                      ("a", 50, 1.0), ("z", 50, 5.0), ("b", 50, 1.0)]
+        let rows = inputs.map { name, tokens, cost in
+            var model = template
+            model.modelName = name
+            model.inputTokens = tokens
+            model.outputTokens = 0
+            model.cacheReadTokens = 0
+            model.cacheCreationTokens = 0
+            model.cost = cost
+            model.storedCost = nil
+            model.missingPricing = cost == 0
+            return model
+        }
+        var accumulator = ModelAccumulator()
+        accumulator.add(rows, showCost: true)
+        payload.unified.daily[payload.unified.daily.count - 1].modelBreakdowns = rows
+        var filter = DashboardFilter()
+        filter.timeRange = .today
+        let snapshot = DashboardProjector.project(payload: payload, filter: filter, now: fixedNow, calendar: utc)
+        for byCost in [true, false] {
+            let expected = byCost ? ["z", "a", "b", "gpt-6.3-astra", "alpha-model"]
+                                  : ["gpt-6.3-astra", "alpha-model", "z", "a", "b"]
+            XCTAssertEqual(accumulator.ranked(byCost: byCost).map(\.name), expected)
+            XCTAssertEqual(snapshot.modelDistribution(byCost: byCost).ranked.map(\.name), expected)
+        }
+    }
+
     func testTokenRankingRebuildsDonutAndPreservesCostShares() throws {
         var payload = try fixturePayload()
         let template = try XCTUnwrap(payload.unified.daily.flatMap(\.modelBreakdowns).first)

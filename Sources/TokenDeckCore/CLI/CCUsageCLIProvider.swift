@@ -137,8 +137,8 @@ public actor CCUsageCLIProvider: UsageDataProvider {
     }
 }
 
-private extension CCUsageUnifiedReport {
-    var pricingStatus: (missing: Set<String>, priced: Set<String>) {
+extension CCUsageUnifiedReport {
+    package var pricingStatus: (missing: Set<String>, priced: Set<String>) {
         var missing = Set(totals.unpricedModels ?? [])
         var priced = Set<String>()
         var used = Set<String>()

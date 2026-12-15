@@ -208,11 +208,7 @@ public enum DashboardProjector {
 extension DashboardSnapshot {
     /// Reuse the projected shares while changing the order and the membership of the tail slice.
     package func modelDistribution(byCost: Bool) -> (ranked: [ModelSummary], donut: [ModelSummary]) {
-        if byCost { return (models, donut) }
-        var ranked = models.sorted { lhs, rhs in
-            if lhs.usage.totalTokens == rhs.usage.totalTokens { return lhs.name < rhs.name }
-            return lhs.usage.totalTokens > rhs.usage.totalTokens
-        }
+        var ranked = models.sorted { $0.ranksBefore($1, byCost: byCost) }
         for index in ranked.indices { ranked[index].colorIndex = index }
         return (ranked, DashboardProjector.donutSlices(for: ranked))
     }

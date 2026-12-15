@@ -27,6 +27,8 @@ final class LocalizationAndFormattingTests: XCTestCase {
         let english = try translations(en)
         let chinese = try translations(zh)
         XCTAssertEqual(Set(english.keys), Set(chinese.keys))
+        XCTAssertEqual(chinese["Unpriced"], "未定价")
+        XCTAssertEqual(chinese["Unpriced models · Refresh pricing"], "含未定价模型 · 刷新价格表")
         XCTAssertEqual(english["sidebar.workspace"], "Workspace")
         XCTAssertEqual(chinese["sidebar.workspace"], "工作区")
         XCTAssertEqual(L10n.agentSummary(count: 4, singleName: nil, locale: zh), "4 个代理")

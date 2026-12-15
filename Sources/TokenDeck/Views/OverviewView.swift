@@ -5,7 +5,6 @@ struct OverviewView: View {
     let s: DashboardSnapshot
     let store: AppStore
     @Environment(\.locale) private var locale
-    @State private var mode = ChartMode.cost
     private var costs: Bool { store.costs(s) }
     private var unit: Granularity {
         (DashboardProjector.calendar().dateComponents([.day], from: s.range.lowerBound, to: s.range.upperBound).day
@@ -20,26 +19,16 @@ struct OverviewView: View {
                 HStack(spacing: 10) {
                     Heading("Usage over time", range: s.range)
                     Spacer(minLength: 0)
-                    if mode == .tokens {
-                        let hasOther = s.overviewBuckets.contains { $0.usage.unclassifiedTokens > 0 }
-                        ChartLegend(
-                            labels: [locale.text("Direct input / output"), locale.text("Cached")]
-                                + (hasOther ? [locale.text("Other")] : []),
-                            colors: [TDColor.accent, TDColor.cache] + (hasOther ? [TDColor.tertiary] : []))
-                    }
-                    Segments(
-                        options: ChartMode.allCases.filter { costs || $0 != .cost }.map { ($0, $0.rawValue) },
-                        selection: $mode, title: "Chart mode")
+                    if costs { CompositeLegend(average: unit == .daily ? s.trendAverage : nil) }
                 }
-                UsageChart(rows: s.overviewBuckets, unit: unit, costs: costs, snapshot: s, mode: mode)
+                UsageChart(rows: s.overviewBuckets, unit: unit, costs: costs, snapshot: s)
                     .frame(height: 159)
             }.panel()
-            let byCost = store.canRankByCost(s)
+            let byCost = store.ranksByCost(s)
             ModelRanking(
                 models: Array(s.modelDistribution(byCost: byCost).ranked.prefix(5)),
-                byCost: byCost, store: store)
-        }.onChange(of: costs, initial: true) {
-            if !costs && mode == .cost { mode = .tokens }
+                byCost: byCost, costs: costs, canRankByCost: store.canRankByCost(s),
+                hasUnpricedModels: s.models.contains { $0.provenance == .unpriced }, store: store)
         }
     }
 

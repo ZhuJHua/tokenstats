@@ -7,18 +7,18 @@ A native macOS dashboard and menu bar monitor for local AI coding usage, powered
 ## Features
 
 - **Overview** shows total spend, token volume, cache efficiency, daily average with active days and peak, usage charts, and model rankings.
-- **Usage & Trends** groups daily, weekly, or monthly usage by token type or coding agent and includes a sortable usage ledger.
-- **Models** compares spend, tokens, cache hit rate, and pricing provenance across models.
+- **Usage & Trends** plots token volume and cost together by day, week, or month, supports grouping by coding agent, and includes a sortable usage ledger.
+- **Models** ranks by tokens by default. Switch to cost in Overview or Models to update both rankings, the menu bar, and grouped agent bars.
 - **Sessions & Projects** provides searchable records and inspectors with token, model, and service-tier breakdowns where available. **Settings** controls the executable, polling, cost display, daily budget, menu bar, Dock, and login behavior.
 - The menu bar popover has its own Today, 7D, and 30D ranges, a seven-day chart, and top-model shortcuts. System, Light, and Dark appearances are available.
 - **Settings → Cost and budget → Refresh pricing & models** downloads the LiteLLM and models.dev catalogs on demand. TokenDeck adds prices only for models that ccusage reports as unpriced. Your own `ccusage.json` overrides take priority.
-- Offline pricing is enabled by default. Token-only mode hides spend throughout the dashboard and menu bar.
+- The CLI uses offline pricing by default. If costs are enabled and a report contains unpriced models, TokenDeck tries to download the first catalog once per launch until a sync succeeds. If one source fails, its cached prices are retained. Token-only mode hides spend throughout the dashboard and menu bar.
 
 ## 中文简介
 
 TokenDeck 是一款原生 macOS 用量仪表盘，通过本机的 `ccusage` 汇总多个 AI 编程工具的令牌用量、费用、日均消耗及缓存命中率。可以在菜单栏快速查看今日、近 7 天或近 30 天用量与热门模型，也可以打开主窗口在概览、趋势、模型分布与会话页面按日期、模型、会话或项目查看明细。默认使用离线价格数据。
 
-在「设置」的「费用与预算」中点击「刷新价格表与模型」，即可从 LiteLLM 和 models.dev 同步价格。TokenDeck 只为 ccusage 缺少价格的模型补充报价，优先保留用户在 `ccusage.json` 中设置的价格。同步成功后会立即重新计算用量，任一来源出错时会保留上次的价格表。
+在「设置」的「费用与预算」中点击「刷新价格表与模型」，即可从 LiteLLM 和 models.dev 同步价格。TokenDeck 只为 ccusage 缺少价格的模型补充报价，优先保留用户在 `ccusage.json` 中设置的价格。同步成功后会立即重新计算用量，单个来源出错时会保留该来源的旧价格，并更新成功的来源。启用费用显示且尚未同步过价格表时，如果报告中有未定价模型，应用会在每次启动后自动尝试同步一次。
 
 ## Requirements / 系统要求
 
@@ -88,9 +88,9 @@ The standard suite uses local fixtures and subprocess stubs. To exercise an inst
 
 ## Privacy / 隐私
 
-Usage logs and reports stay on your Mac. TokenDeck has no telemetry or account requirement. Normal refreshes use `--offline` by default. A manual pricing refresh contacts GitHub (LiteLLM) and models.dev for public catalogs without sending usage logs or model names. Package runners may contact their registries. Turning off offline mode allows ccusage to fetch prices.
+Usage logs and reports stay on your Mac. TokenDeck has no telemetry or account requirement. Normal refreshes use `--offline` by default. Automatic and manual pricing refreshes contact GitHub (LiteLLM) and models.dev for public catalogs without sending usage logs or model names. Package runners may contact their registries. Turning off offline mode allows ccusage to fetch prices.
 
-用量日志和报告保留在本机，无需账号，也不收集遥测数据。常规刷新默认使用 `--offline`。手动刷新价格表时，应用会从 GitHub（LiteLLM）和 models.dev 下载公开数据，不会上传用量日志或模型名称。包运行器可能访问软件源，关闭离线模式后 ccusage 也可联网获取价格。
+用量日志和报告保留在本机，无需账号，也不收集遥测数据。常规刷新默认使用 `--offline`。自动或手动刷新价格表时，应用会从 GitHub（LiteLLM）和 models.dev 下载公开数据，不会上传用量日志或模型名称。包运行器可能访问软件源，关闭离线模式后 ccusage 也可联网获取价格。
 
 | Local data / 本地数据 | Path / 路径 |
 | --- | --- |

@@ -105,7 +105,7 @@
 "Just now" = "刚刚";
 "Language" = "语言";
 "Last 30 days" = "近30天";
-"Last 7 days" = "近7天";
+"Last 7 days" = "近 7 天";
 "Last active" = "最近活动";
 "Last sync issue" = "上次同步异常";
 "Launch at login" = "登录时打开";
@@ -203,7 +203,8 @@
 "Total usage" = "总用量";
 "USD threshold for the cost trend chart." = "费用趋势图中显示的美元预算阈值。";
 "Unavailable" = "暂无数据";
-"Unpriced" = "未计价";
+"Unpriced models · Refresh pricing" = "含未定价模型 · 刷新价格表";
+"Unpriced" = "未定价";
 "Usage & Trends" = "用量与趋势";
 "Usage ledger" = "用量明细";
 "Usage refreshed via ccusage" = "已通过 ccusage 刷新用量";
@@ -230,8 +231,6 @@
 "Saved ~%@" = "省 ~%@";
 "Usage analysis" = "用量分析";
 "Token" = "Token";
-"Trend" = "趋势";
-"Chart mode" = "图表模式";
 "Cost by model" = "模型费用分布";
 "Tokens by model" = "模型 Token 分布";
 "View all" = "查看全部";
@@ -245,9 +244,7 @@
 "Direct tokens" = "直接用量";
 "Cache reads" = "缓存读取";
 "Mean %@" = "均值 %@";
-"Mean" = "均值";
 "USD" = "美元";
-"Last 7 days spend" = "近 7 天费用";
 "Top 3 models" = "Top 3 模型";
 "Open window" = "打开主窗口";
 "Quit" = "退出";
@@ -275,14 +272,12 @@
 "Search activity" = "搜索会话、项目或模型";
 "Clear search" = "清除搜索";
 "No matching projects" = "未找到匹配的项目。请检查搜索条件、代理或日期范围。";
-"Last 7 days tokens" = "近 7 天 Token 用量";
 "bunx ccusage" = "bunx ccusage";
 "npx -y ccusage" = "npx -y ccusage";
 "No active agents" = "无活跃代理";
 "Across 1 active agent" = "覆盖 1 个活跃代理";
 "Sessions" = "会话";
 "Usage over time" = "用量变化";
-"Direct input / output" = "直接输入 / 输出";
 "Cached" = "缓存";
 "Daily average" = "日均费用";
 "%@ cached tokens" = "%@ 个缓存 Token";
@@ -290,7 +285,6 @@
 "No full prior period" = "无完整上周期";
 "vs. previous %@" = "较上周期 %@";
 "Direct" = "直接用量";
-"Daily avg %@" = "日均 %@";
 "Ascending" = "升序";
 "Descending" = "降序";
 "Input / Output" = "输入 / 输出";

@@ -46,7 +46,7 @@ private func response(_ request: URLRequest, _ body: String, _ tag: String, stat
 
 private func fixtureStore(_ url: URL) -> PricingCatalogStore {
     PricingCatalogStore(storageURL: url) { request in
-        XCTAssertEqual(request.timeoutInterval, 15)
+        XCTAssertEqual(request.timeoutInterval, 30)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Encoding"), "gzip, deflate")
         let lite = request.url?.host == "raw.githubusercontent.com"
         let tag = lite ? "L1" : "M1"
@@ -159,7 +159,6 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         let bytes = try Data(contentsOf: url)
         for status in [503, 200, -1] {
             let store = PricingCatalogStore(storageURL: url) { request in
-                if request.url?.host == "models.dev" { return response(request, modelsFixture, "M2") }
                 if status == -1 { throw URLError(.timedOut) }
                 return response(request, "bad", "L2", status: status)
             }
@@ -169,6 +168,49 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
             XCTAssertEqual(cached, original)
             XCTAssertEqual(try Data(contentsOf: url), bytes)
         }
+    }
+
+    func testColdRefreshWithEitherSourceUnavailable() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for liteAvailable in [true, false] {
+            let url = dir.appending(path: liteAvailable ? "lite" : "models")
+            let store = PricingCatalogStore(storageURL: url) { request in
+                if request.url?.host == "models.dev" {
+                    return response(request, modelsFixture, "M1", status: liteAvailable ? 500 : 200)
+                }
+                guard liteAvailable else { throw URLError(.timedOut) }
+                return response(request, liteFixture, "L1")
+            }
+            let catalog = try await store.refresh()
+            XCTAssertEqual(catalog.litellmEntries.isEmpty, !liteAvailable)
+            XCTAssertEqual(catalog.modelsDevEntries.isEmpty, liteAvailable)
+            XCTAssertEqual(catalog.litellmETag, liteAvailable ? "L1" : nil)
+            XCTAssertEqual(catalog.modelsDevETag, liteAvailable ? nil : "M1")
+            XCTAssertNotNil(catalog.pricing(for: liteAvailable ? "alpha" : "beta"))
+            let disk = await PricingCatalogStore(storageURL: url).load()
+            XCTAssertEqual(disk, catalog)
+        }
+    }
+
+    func testWarmPartialRefreshPreservesFailedSourceAndTag() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "catalog")
+        let original = try await fixtureStore(url).refresh()
+        let store = PricingCatalogStore(storageURL: url) { request in
+            if request.url?.host == "models.dev" { return response(request, "", "M2", status: 500) }
+            return response(request, #"{"new":{"input_cost_per_token":1,"output_cost_per_token":2}}"#, "L2")
+        }
+        let updated = try await store.refresh()
+        XCTAssertEqual(Array(updated.litellmEntries.keys), ["new"])
+        XCTAssertEqual(updated.litellmETag, "L2")
+        XCTAssertEqual(updated.modelsDevEntries, original.modelsDevEntries)
+        XCTAssertEqual(updated.modelsDevETag, original.modelsDevETag)
+        let cached = await store.load()
+        let disk = await PricingCatalogStore(storageURL: url).load()
+        XCTAssertEqual(cached, updated)
+        XCTAssertEqual(disk, updated)
     }
 
     func testConfigSearchOrderAndProjectsNormalization() {

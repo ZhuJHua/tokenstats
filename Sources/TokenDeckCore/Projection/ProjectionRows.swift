@@ -30,6 +30,17 @@ extension CCUsageModelBreakdown: TokenFields {
         return .calculated
     }
 }
+extension ModelSummary {
+    package func ranksBefore(_ other: ModelSummary, byCost: Bool) -> Bool {
+        let cost = usage.cost ?? 0
+        let otherCost = other.usage.cost ?? 0
+        if byCost && cost != otherCost { return cost > otherCost }
+        if usage.totalTokens != other.usage.totalTokens { return usage.totalTokens > other.usage.totalTokens }
+        if cost != otherCost { return cost > otherCost }
+        return name < other.name
+    }
+}
+
 struct ModelAccumulator {
     var models: [String: ModelSummary] = [:]
     mutating func add(_ rows: [CCUsageModelBreakdown], showCost: Bool) {
@@ -43,11 +54,7 @@ struct ModelAccumulator {
         }
     }
     func ranked(byCost: Bool) -> [ModelSummary] {
-        var result = models.values.sorted { a, b in
-            let x = byCost ? a.usage.cost ?? 0 : Double(a.usage.totalTokens)
-            let y = byCost ? b.usage.cost ?? 0 : Double(b.usage.totalTokens)
-            return x == y ? a.name < b.name : x > y
-        }
+        var result = models.values.sorted { $0.ranksBefore($1, byCost: byCost) }
         let totals = result.reduce(into: UsageAmount()) { $0.add($1.usage) }
         for index in result.indices {
             result[index].colorIndex = index

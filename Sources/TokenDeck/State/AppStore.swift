@@ -128,7 +128,7 @@ struct Preferences: Codable, Equatable {
         get { inspection != nil }
         set { if !newValue { inspection = nil } }
     }
-    var rankModelsByTokens = false
+    var rankModelsByTokens = true
     func canRankByCost(_ snapshot: DashboardSnapshot) -> Bool {
         costs(snapshot) && snapshot.models.contains { ($0.costShare ?? 0) > 0 }
     }
@@ -179,6 +179,7 @@ struct Preferences: Codable, Equatable {
     private(set) var pricingModelCount = 0
     private(set) var refreshingPricing = false
     private(set) var pricingError: PricingCatalogError?
+    @ObservationIgnored private var attemptedAutoPricingSync = false
     private let pricingStore = PricingCatalogStore()
     private let cache: SnapshotDiskCache
     init(cache: SnapshotDiskCache = .init()) {
@@ -215,7 +216,9 @@ struct Preferences: Codable, Equatable {
         pricingModelCount = catalog.modelCount
     }
 
-    func refreshPricingCatalog() {
+    func refreshPricingCatalog() { refreshPricingCatalog(silent: false) }
+
+    private func refreshPricingCatalog(silent: Bool) {
         guard !refreshingPricing else { return }
         refreshingPricing = true
         pricingError = nil
@@ -223,14 +226,14 @@ struct Preferences: Codable, Equatable {
             defer { refreshingPricing = false }
             do {
                 applyPricing(try await pricingStore.refresh())
-                notify("Pricing & models refreshed")
+                if !silent { notify("Pricing & models refreshed") }
                 // An in-flight query may already have read the previous catalog.
                 if inFlight != nil { configureProvider() }
                 refresh(manual: false)
             } catch let error as PricingCatalogError {
-                pricingError = error
+                if !silent { pricingError = error }
             } catch {
-                pricingError = .storage(error.localizedDescription)
+                if !silent { pricingError = .storage(error.localizedDescription) }
             }
         }
     }
@@ -325,6 +328,11 @@ struct Preferences: Codable, Equatable {
             case .success(let incoming):
                 let payload = incoming.retainingFailedReports(from: raw)
                 raw = payload
+                if pricingSyncedAt == nil, !attemptedAutoPricingSync, !refreshingPricing,
+                   prefs.cost != .hide, filter.costMode != .hide, !payload.unified.pricingStatus.missing.isEmpty {
+                    attemptedAutoPricingSync = true
+                    refreshPricingCatalog(silent: true)
+                }
                 lastUpdated = payload.fetchedAt
                 banner = payload.warnings.isEmpty ? nil : "Some reports could not be refreshed"
                 bannerDetail = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")

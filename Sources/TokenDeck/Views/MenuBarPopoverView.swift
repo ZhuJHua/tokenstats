@@ -63,19 +63,21 @@ struct MenuBarPopoverView: View {
     @ViewBuilder private func models(_ s: DashboardSnapshot) -> some View {
         Text(locale.text("Popular models")).fontWeight(.semibold).foregroundStyle(TDColor.secondary)
             .accessibilityAddTraits(.isHeader).padding(.bottom, 6)
-        if s.popover.topModels.isEmpty { EmptyState() }
-        ForEach(s.popover.topModels.prefix(3), id: \.name) { model in
+        let byCost = store.ranksByCost(s)
+        let ranked = Array(s.modelDistribution(byCost: byCost).ranked.prefix(3))
+        if ranked.isEmpty { EmptyState() }
+        ForEach(ranked, id: \.name) { model in
             Button {
                 store.page = .models
                 store.filter.timeRange = store.popRange
                 store.inspection = .model(model)
                 dashboard()
             } label: {
-                HStack {
-                    Text(L10n.modelDisplayName(model.name, locale: locale)).lineLimit(1)
-                    Spacer()
-                    Text(model.usage.metric(costs: store.costs(s), locale: locale))
-                        .fontWeight(.semibold).lineLimit(1).fixedSize().layoutPriority(1)
+                HStack(spacing: 6) {
+                    Text(L10n.modelDisplayName(model.name, locale: locale)).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    ModelMetrics(model: model, costs: store.costs(s), byCost: byCost, compact: true)
+                        .fixedSize().layoutPriority(1)
                 }.frame(height: 30).rowHover()
             }.buttonStyle(.plain).help(model.name)
         }
@@ -118,45 +120,67 @@ private struct MenuWeekChart: View {
     @Environment(\.locale) private var locale
     @State private var hover: Date?
 
-    private func value(_ day: UsageBucket) -> Double {
-        costs ? day.usage.cost ?? 0 : Double(day.usage.totalTokens)
+    private func metrics(_ usage: UsageAmount) -> String {
+        let tokens = TDFormat.tokens(usage.totalTokens)
+        return costs ? tokens + " · " + locale.money(usage.cost ?? 0) : tokens
     }
 
     var body: some View {
-        let maximum = week.dailyBars.map(value).max() ?? 0
+        let maximum = max(1, week.dailyBars.map(\.usage.totalTokens).max() ?? 0)
         let focus = week.dailyBars.first { $0.date == hover }
+        let selected = focus?.date ?? week.dailyBars.last?.date
         VStack(spacing: 6) {
             HStack {
-                Text(locale.text(costs ? "Last 7 days spend" : "Last 7 days tokens")).foregroundStyle(
-                    TDColor.secondary)
+                Text(locale.text("Last 7 days")).foregroundStyle(TDColor.secondary)
                 Spacer()
-                Text(week.last7d.metric(costs: costs, locale: locale)).fontWeight(.semibold).fixedSize()
+                Text(metrics(week.last7d)).fontWeight(.semibold).fixedSize()
             }
             GeometryReader { geo in
                 HStack(alignment: .bottom, spacing: 0) {
                     ForEach(week.dailyBars, id: \.date) { day in
-                        let selected = (focus?.date ?? week.dailyBars.last?.date) == day.date
+                        let highlight = costs ? TDColor.slate : TDColor.accent
                         UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3)
-                            .fill(selected ? TDColor.accent : TDColor.bar)
-                            .frame(width: 21, height: maximum > 0 ? 53 * value(day) / maximum : 0)
+                            .fill(selected == day.date ? highlight : TDColor.bar)
+                            .frame(width: 21, height: 51 * CGFloat(day.usage.totalTokens) / CGFloat(maximum))
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                             .contentShape(.rect)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(TDFormat.fullDate(day.date, locale: locale))
-                            .accessibilityValue(day.usage.metric(costs: costs, locale: locale))
+                            .accessibilityValue(metrics(day.usage))
                             .onHover { inside in
                                 if inside { hover = day.date } else if hover == day.date { hover = nil }
                             }
                     }
                 }
+                if costs {
+                    costLine(size: geo.size, selected: selected).allowsHitTesting(false).accessibilityHidden(true)
+                }
                 if let focus {
                     HoverPill(
-                        text: TDFormat.fullDate(focus.date, locale: locale) + " · "
-                            + focus.usage.metric(costs: costs, locale: locale),
+                        text: TDFormat.shortDate(focus.date, locale: locale) + " · " + metrics(focus.usage),
                         x: geo.size.width / 2, width: geo.size.width
                     ).allowsHitTesting(false)
                 }
             }.frame(height: 56)
         }.onDisappear { hover = nil }.onExitCommand { hover = nil }
+    }
+
+    private func costLine(size: CGSize, selected: Date?) -> some View {
+        let days = week.dailyBars
+        let maximum = days.compactMap(\.usage.cost).max() ?? 0
+        let points = days.enumerated().map { index, day in
+            let ratio = maximum > 0 ? (day.usage.cost ?? 0) / maximum : 0
+            return CGPoint(x: (CGFloat(index) + 0.5) * size.width / CGFloat(days.count),
+                           y: 4 + (size.height - 8) * (1 - ratio))
+        }
+        return ZStack(alignment: .topLeading) {
+            Path { $0.addLines(points) }
+                .stroke(TDColor.accent, style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+            ForEach(days.indices, id: \.self) { index in
+                let diameter: CGFloat = days[index].date == selected ? 7 : 5
+                Circle().fill(TDColor.accent).stroke(TDColor.surface, lineWidth: 1)
+                    .frame(width: diameter, height: diameter).position(points[index])
+            }
+        }
     }
 }
