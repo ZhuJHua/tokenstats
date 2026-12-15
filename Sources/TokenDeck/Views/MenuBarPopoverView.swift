@@ -120,9 +120,9 @@ private struct MenuWeekChart: View {
     @Environment(\.locale) private var locale
     @State private var hover: Date?
 
-    private func metrics(_ usage: UsageAmount) -> String {
+    private func metrics(_ usage: UsageAmount, cost: Double?) -> String {
         let tokens = TDFormat.tokens(usage.totalTokens)
-        return costs ? tokens + " · " + locale.money(usage.resolvedChartCost) : tokens
+        return costs ? tokens + " · " + locale.money(cost) : tokens
     }
 
     var body: some View {
@@ -133,7 +133,7 @@ private struct MenuWeekChart: View {
             HStack {
                 Text(locale.text("Last 7 days")).foregroundStyle(TDColor.secondary)
                 Spacer()
-                Text(metrics(week.last7d)).fontWeight(.semibold).fixedSize()
+                Text(metrics(week.last7d, cost: week.resolvedWeekCost)).fontWeight(.semibold).fixedSize()
             }
             GeometryReader { geo in
                 HStack(alignment: .bottom, spacing: 0) {
@@ -146,7 +146,7 @@ private struct MenuWeekChart: View {
                             .contentShape(.rect)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(TDFormat.fullDate(day.date, locale: locale))
-                            .accessibilityValue(metrics(day.usage))
+                            .accessibilityValue(metrics(day.usage, cost: day.resolvedChartCost))
                             .onHover { inside in
                                 if inside { hover = day.date } else if hover == day.date { hover = nil }
                             }
@@ -157,7 +157,7 @@ private struct MenuWeekChart: View {
                 }
                 if let focus {
                     HoverPill(
-                        text: TDFormat.shortDate(focus.date, locale: locale) + " · " + metrics(focus.usage),
+                        text: TDFormat.shortDate(focus.date, locale: locale) + " · " + metrics(focus.usage, cost: focus.resolvedChartCost),
                         x: geo.size.width / 2, width: geo.size.width
                     ).allowsHitTesting(false)
                 }
@@ -168,7 +168,7 @@ private struct MenuWeekChart: View {
     @ViewBuilder private func costLine(selected: Date?) -> some View {
         let days = week.dailyBars
         if !days.isEmpty {
-            let segments = UsageAmount.chartCostSegments(days.map(\.usage))
+            let segments = UsageBucket.chartCostSegments(days)
             let maximum = segments.joined().map(\.cost).max() ?? 0
             Canvas { context, size in
                 for segment in segments {

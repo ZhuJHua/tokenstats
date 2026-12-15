@@ -31,7 +31,8 @@ extension CCUsageModelBreakdown: TokenFields {
     }
 }
 extension ModelSummary {
-    package var isFullyUnpriced: Bool { provenance == .unpriced && (usage.cost ?? 0) <= 0 }
+    package var isFullyUnpriced: Bool { hasUnpricedUsage && !hasPricedUsage }
+    package var isPartiallyPriced: Bool { hasUnpricedUsage && hasPricedUsage }
 
     package func ranksBefore(_ other: ModelSummary, byCost: Bool) -> Bool {
         if byCost && isFullyUnpriced != other.isFullyUnpriced { return !isFullyUnpriced }
@@ -51,7 +52,10 @@ struct ModelAccumulator {
             let name = row.modelName
             var model = models.removeValue(forKey: name) ?? ModelSummary(name: name)
             model.usage.add(row.amount(cost: showCost ? row.cost : nil))
-            if row.provenance.rawValue > model.provenance.rawValue { model.provenance = row.provenance }
+            let provenance = row.provenance
+            if provenance == .unpriced { model.hasUnpricedUsage = true }
+            else { model.hasPricedUsage = true }
+            if provenance.rawValue > model.provenance.rawValue { model.provenance = provenance }
             for tier in row.tierBreakdowns ?? [] { model.tiers[tier.tier, default: .init()].add(tier.amount(cost: nil)) }
             models[name] = model
         }

@@ -172,20 +172,102 @@ final class DashboardProjectorTests: XCTestCase {
         }
     }
 
-    func testMenuCostSegmentsKeepInactiveDaysAndBreakAtUnknownSpend() {
-        let inactive = UsageAmount()
-        let unknown = UsageAmount(totalTokens: 12)
-        let paid = UsageAmount(totalTokens: 15, cost: 2.5)
-        let free = UsageAmount(totalTokens: 8, cost: 0)
-        XCTAssertEqual(inactive.resolvedChartCost, 0)
-        XCTAssertNil(unknown.resolvedChartCost)
-        XCTAssertEqual(paid.resolvedChartCost, 2.5)
-        XCTAssertEqual(free.resolvedChartCost, 0)
-        let segments = UsageAmount.chartCostSegments([unknown, paid, inactive, unknown, unknown, free, unknown])
-        XCTAssertEqual(segments.map { $0.map(\.index) }, [[1, 2], [5]])
-        XCTAssertEqual(segments.map { $0.map(\.cost) }, [[2.5, 0], [0]])
-        XCTAssertTrue(UsageAmount.chartCostSegments([]).isEmpty)
-        XCTAssertTrue(UsageAmount.chartCostSegments([unknown]).isEmpty)
+    func testChartSeriesFallsBackToSparseSamplesBeyondLimit() throws {
+        let snapshot = DashboardProjector.project(payload: try fixturePayload(), filter: .init(), now: fixedNow, calendar: utc)
+        let samples = [try XCTUnwrap(snapshot.ledger.first), try XCTUnwrap(snapshot.ledger.last)]
+        let start = snapshot.range.lowerBound
+        let end = try XCTUnwrap(utc.date(byAdding: .year, value: 10, to: start))
+        XCTAssertEqual(UsageBucket.chartSeries(samples, domain: start...end, unit: .daily, calendar: utc), samples)
+        let week = start...snapshot.range.upperBound
+        XCTAssertEqual(UsageBucket.chartSeries(samples, domain: week, unit: .daily, calendar: utc, maxPeriods: 7).count, 7)
+        XCTAssertEqual(UsageBucket.chartSeries(samples, domain: week, unit: .daily, calendar: utc, maxPeriods: 6), samples)
+    }
+
+    func testChartCostSegmentsBreakAtOmittedAndUnpricedActiveDays() throws {
+        var payload = try fixturePayload()
+        let days = Array(payload.unified.daily.suffix(7))
+        let template = try XCTUnwrap(days.first?.modelBreakdowns.first)
+        func day(_ index: Int, cost: Double?, missing: Bool = false) -> CCUsagePeriodRow {
+            var row = days[index]
+            var model = template
+            model.storedCost = nil
+            model.missingPricing = missing
+            model.cost = cost
+            row.modelBreakdowns = [model]
+            row.totalCost = cost
+            return row
+        }
+        // Day 1 is absent. Day 2 omits cost, and day 4 reports a placeholder zero.
+        payload.unified.daily = [day(0, cost: 2), day(2, cost: nil), day(3, cost: 0),
+                                 day(4, cost: 0, missing: true), day(5, cost: 3, missing: true), day(6, cost: 1)]
+        let snapshot = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
+        let full = UsageBucket.chartSeries(snapshot.ledger, domain: snapshot.range.lowerBound...snapshot.range.upperBound,
+                                           unit: .daily, calendar: utc)
+        for buckets in [full, snapshot.popover.dailyBars] {
+            XCTAssertEqual(buckets.map(\.resolvedChartCost), [2, 0, nil, 0, nil, 3, 1])
+            let segments = UsageBucket.chartCostSegments(buckets)
+            XCTAssertEqual(segments.map { $0.map(\.index) }, [[0, 1], [3], [5, 6]])
+            XCTAssertEqual(segments.map { $0.map(\.cost) }, [[2, 0], [0], [3, 1]])
+        }
+        XCTAssertEqual(snapshot.popover.resolvedWeekCost, 6)
+        XCTAssertTrue(UsageBucket.chartCostSegments([]).isEmpty)
+
+        payload.unified.daily = [day(2, cost: nil), day(4, cost: 0, missing: true)]
+        let unknown = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
+        XCTAssertTrue(UsageBucket.chartCostSegments(unknown.ledger).isEmpty)
+        XCTAssertNil(unknown.popover.resolvedWeekCost)
+        payload.unified.daily = []
+        let inactive = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
+        XCTAssertEqual(inactive.popover.resolvedWeekCost, 0)
+    }
+
+    func testPricingCoverageIsIndependentOfStoredAndFreePrices() throws {
+        var payload = try fixturePayload()
+        let template = try XCTUnwrap(payload.unified.daily.flatMap(\.modelBreakdowns).first)
+        payload.unified.daily = Array(payload.unified.daily.suffix(2))
+        var missing = template
+        missing.storedCost = nil
+        missing.missingPricing = true
+        missing.cost = 0
+        payload.unified.daily[1].modelBreakdowns = [missing]
+        for stored in [true, false] {
+            var priced = template
+            priced.storedCost = stored ? 5 : nil
+            priced.cost = stored ? 5 : 0
+            priced.estimatedPricing = false
+            priced.missingPricing = false
+            payload.unified.daily[0].modelBreakdowns = [priced]
+            let snapshot = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
+            let model = try XCTUnwrap(snapshot.models.first)
+            XCTAssertTrue(model.hasPricedUsage)
+            XCTAssertTrue(model.hasUnpricedUsage)
+            XCTAssertTrue(model.isPartiallyPriced)
+            XCTAssertFalse(model.isFullyUnpriced)
+            XCTAssertEqual(model.provenance, stored ? .stored : .unpriced)
+            XCTAssertEqual(model.usage.cost, stored ? 5 : 0)
+            XCTAssertTrue(snapshot.models.contains(where: \.hasUnpricedUsage))
+        }
+    }
+
+    func testOtherSliceCombinesCoverageFromDifferentModels() throws {
+        var payload = try fixturePayload()
+        let template = try XCTUnwrap(payload.unified.daily.flatMap(\.modelBreakdowns).first)
+        let last = payload.unified.daily.count - 1
+        payload.unified.daily[last].modelBreakdowns = (0..<8).map { index in
+            var row = template
+            row.modelName = "M\(index)"
+            row.storedCost = nil
+            row.missingPricing = index == 7
+            row.cost = Double(7 - index)
+            return row
+        }
+        var filter = DashboardFilter()
+        filter.timeRange = .today
+        let snapshot = DashboardProjector.project(payload: payload, filter: filter, now: fixedNow, calendar: utc)
+        let other = try XCTUnwrap(snapshot.donut.last)
+        XCTAssertEqual(other.name, "Other")
+        XCTAssertTrue(other.isPartiallyPriced)
+        XCTAssertEqual(other.usage.cost, 1)
     }
 
     func testMixedPricingKeepsSpendAndRanksFreeBeforeFullyUnpriced() throws {

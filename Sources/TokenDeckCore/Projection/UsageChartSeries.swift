@@ -17,7 +17,8 @@ extension Granularity {
 extension UsageBucket {
     /// Fill only chart gaps. The ledger and active-period counts stay sparse.
     package static func chartSeries(
-        _ samples: [UsageBucket], domain: ClosedRange<Date>, unit: Granularity, calendar: Calendar
+        _ samples: [UsageBucket], domain: ClosedRange<Date>, unit: Granularity, calendar: Calendar,
+        maxPeriods: Int = 750
     ) -> [UsageBucket] {
         guard !samples.isEmpty else { return [] }
         var byPeriod: [Date: UsageBucket] = [:]
@@ -25,6 +26,7 @@ extension UsageBucket {
         var cursor = unit.periodStart(domain.lowerBound, calendar: calendar)
         var series: [UsageBucket] = []
         while cursor < domain.upperBound {
+            guard series.count < maxPeriods else { return samples }
             series.append(byPeriod[cursor] ?? UsageBucket(
                 date: cursor, period: "", usage: UsageAmount(cost: 0), byAgent: [:],
                 agentLabel: "", models: [], provenance: .calculated, agentCount: 0))
@@ -33,19 +35,19 @@ extension UsageBucket {
         }
         return series
     }
-}
 
-extension UsageAmount {
     package var resolvedChartCost: Double? {
-        cost ?? (totalTokens == 0 ? 0 : nil)
+        if usage.totalTokens == 0 && usage.cost == nil { return 0 }
+        if provenance == .unpriced && (usage.cost ?? 0) <= 0 { return nil }
+        return usage.cost
     }
 
-    /// Retain original day indices so gaps don't shift points relative to the bars.
-    package static func chartCostSegments(_ days: [UsageAmount]) -> [[(index: Int, cost: Double)]] {
+    /// Retain original period indices so gaps don't shift points relative to the bars.
+    package static func chartCostSegments(_ buckets: [UsageBucket]) -> [[(index: Int, cost: Double)]] {
         var segments: [[(index: Int, cost: Double)]] = []
         var segment: [(index: Int, cost: Double)] = []
-        for (index, day) in days.enumerated() {
-            if let cost = day.resolvedChartCost {
+        for (index, bucket) in buckets.enumerated() {
+            if let cost = bucket.resolvedChartCost {
                 segment.append((index, cost))
             } else if !segment.isEmpty {
                 segments.append(segment)
@@ -54,5 +56,19 @@ extension UsageAmount {
         }
         if !segment.isEmpty { segments.append(segment) }
         return segments
+    }
+}
+
+extension UsageAmount {
+    package var resolvedChartCost: Double? {
+        cost ?? (totalTokens == 0 ? 0 : nil)
+    }
+}
+
+extension PopoverSummary {
+    package var resolvedWeekCost: Double? {
+        let active = dailyBars.filter { $0.usage.totalTokens > 0 }
+        if !active.isEmpty && active.allSatisfy({ $0.resolvedChartCost == nil }) { return nil }
+        return last7d.resolvedChartCost
     }
 }

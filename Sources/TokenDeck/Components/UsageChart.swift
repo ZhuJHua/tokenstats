@@ -45,14 +45,16 @@ struct UsageChart: View {
     var body: some View {
         let axis = PeriodAxis(range: snapshot.range, unit: unit)
         let money = !agents.isEmpty && costs && byCost
-        let periods = UsageBucket.chartSeries(rows, domain: axis.domain, unit: unit, calendar: axis.calendar)
-            .map { PeriodBar(row: $0, agents: agents, money: money) }
-        if let tokenPeak = periods.max(by: { $0.tokens < $1.tokens }),
-           let costPeak = periods.max(by: { ($0.cost ?? 0) < ($1.cost ?? 0) }) {
+        let buckets = UsageBucket.chartSeries(rows, domain: axis.domain, unit: unit, calendar: axis.calendar)
+        let periods = buckets.map { PeriodBar(row: $0, agents: agents, money: money) }
+        if let tokenPeak = periods.max(by: { $0.tokens < $1.tokens }) {
+            let segments = costs ? UsageBucket.chartCostSegments(buckets) : []
+            let peak = segments.joined().max { $0.cost < $1.cost }
             let average = costs && agents.isEmpty && unit == .daily ? snapshot.trendAverage : nil
-            let scale = UsageChartScale(tokens: tokenPeak.tokens, cost: costPeak.cost ?? 0, average: average)
+            let scale = UsageChartScale(tokens: tokenPeak.tokens, cost: peak?.cost ?? 0, average: average)
             PeriodPlot(
-                periods: periods, tokenPeak: tokenPeak.date, costPeak: costPeak.date, agents: agents,
+                periods: periods, tokenPeak: tokenPeak.date, costPeak: peak.map { periods[$0.index].date },
+                costSegments: segments, agents: agents,
                 axis: axis, costs: costs, money: money, scale: scale, average: average)
         } else {
             EmptyState()
@@ -88,7 +90,7 @@ private struct PeriodBar {
         let value: Double
     }
     let date: Date
-    let cost: Double?
+    let resolvedCost: Double?
     let tokens: Int
     let direct: Int
     let cached: Int
@@ -99,7 +101,7 @@ private struct PeriodBar {
             money ? usage.cost ?? 0 : Double(usage.totalTokens)
         }
         date = row.date
-        cost = row.usage.cost
+        resolvedCost = row.resolvedChartCost
         tokens = row.usage.totalTokens
         direct = row.usage.direct
         cached = row.usage.cached
@@ -125,7 +127,8 @@ private struct PeriodBar {
 private struct PeriodPlot: View {
     let periods: [PeriodBar]
     let tokenPeak: Date
-    let costPeak: Date
+    let costPeak: Date?
+    let costSegments: [[(index: Int, cost: Double)]]
     let agents: [String]
     let axis: PeriodAxis
     let costs: Bool
@@ -158,7 +161,7 @@ private struct PeriodPlot: View {
     private func readout(_ period: PeriodBar) -> String {
         var parts = [axis.unit.date(period.date, locale: locale)]
         parts.append(locale.format("%@ tokens", TDFormat.tokens(period.tokens)))
-        if costs { parts.append(locale.money(period.cost)) }
+        if costs { parts.append(locale.money(period.resolvedCost)) }
         if !agents.isEmpty {
             parts += period.segments.map { category($0.index) + " " + display($0.value) }
         } else if !costs {
@@ -186,10 +189,18 @@ private struct PeriodPlot: View {
                         .foregroundStyle(TDColor.accent.opacity(0.35))
                         .accessibilityValue(locale.money(average))
                 }
-                ForEach(periods, id: \.date) { period in
-                    if let interval = axis.bar(at: period.date, plotWidth: plotWidth) {
-                        curve(period, at: interval.start.addingTimeInterval(interval.duration / 2),
-                              focused: focus?.date == period.date)
+                if let focus, let bar = axis.bar(at: focus.date, plotWidth: plotWidth) {
+                    RuleMark(x: .value(locale.text("Date"), bar.start.addingTimeInterval(bar.duration / 2)))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                        .foregroundStyle(TDColor.accent.opacity(0.5))
+                }
+                ForEach(costSegments.indices, id: \.self) { segmentIndex in
+                    ForEach(costSegments[segmentIndex], id: \.index) { point in
+                        let period = periods[point.index]
+                        if let bar = axis.bar(at: period.date, plotWidth: plotWidth) {
+                            curve(period, cost: point.cost, segmentIndex: segmentIndex,
+                                  at: bar.start.addingTimeInterval(bar.duration / 2), focused: focus?.date == period.date)
+                        }
                     }
                 }
             }
@@ -270,23 +281,22 @@ private struct PeriodPlot: View {
     }
 
     @ChartContentBuilder
-    private func curve(_ period: PeriodBar, at day: Date, focused: Bool) -> some ChartContent {
+    private func curve(
+        _ period: PeriodBar, cost: Double, segmentIndex: Int, at day: Date, focused: Bool
+    ) -> some ChartContent {
         let x = PlottableValue.value(locale.text("Date"), day)
-        let y = PlottableValue.value(locale.text("Cost"), scale.scaledCost(period.cost ?? 0))
-        AreaMark(x: x, y: y).interpolationMethod(.monotone)
+        let y = PlottableValue.value(locale.text("Cost"), scale.scaledCost(cost))
+        let series = PlottableValue.value("Segment", segmentIndex)
+        AreaMark(x: x, y: y, series: series, stacking: .unstacked).interpolationMethod(.monotone)
             .foregroundStyle(
                 LinearGradient(
                     colors: [TDColor.accent.opacity(0.08), .clear], startPoint: .top, endPoint: .bottom)
             )
             .accessibilityHidden(true)
-        LineMark(x: x, y: y).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.2))
+        LineMark(x: x, y: y, series: series).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.2))
             .foregroundStyle(TDColor.accent).accessibilityLabel(axis.unit.date(period.date, locale: locale))
-            .accessibilityValue(locale.money(period.cost))
-        if focused {
-            RuleMark(x: x).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(
-                TDColor.accent.opacity(0.5))
-        }
-        if focused || period.date == costPeak || (periods.count < 32 && (period.cost ?? 0) > 0) {
+            .accessibilityValue(locale.money(cost))
+        if focused || period.date == costPeak || (periods.count < 32 && cost > 0) {
             let size: CGFloat = focused ? 10 : period.date == costPeak ? 9 : 6
             PointMark(x: x, y: y).symbol {
                 Circle().fill(focused ? TDColor.surface : TDColor.accent)

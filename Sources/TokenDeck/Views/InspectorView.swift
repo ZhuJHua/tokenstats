@@ -3,10 +3,12 @@ import TokenDeckCore
 
 private extension ModelSummary {
     var pricingLabel: String {
-        switch provenance {
+        if isFullyUnpriced { return "Unpriced" }
+        if isPartiallyPriced { return "Partially priced" }
+        return switch provenance {
         case .calculated: "Calculated"
         case .estimated: "Estimated"
-        case .unpriced: isFullyUnpriced ? "Unpriced" : "Partially priced"
+        case .unpriced: "Unpriced"
         case .stored: "Stored"
         }
     }

@@ -233,7 +233,7 @@ struct Preferences: Codable, Equatable {
                 applyPricing(result.catalog)
                 if !silent || result.warning == nil { pricingError = result.warning }
                 if !silent && result.warning == nil { notify("Pricing & models refreshed") }
-                guard result.didUpdate || previousSyncedAt == nil else { return }
+                guard result.didUpdate || previousSyncedAt == nil || (!silent && result.warning == nil) else { return }
                 // An in-flight query may already have read the previous catalog.
                 if inFlight != nil { configureProvider() }
                 refresh(manual: false)

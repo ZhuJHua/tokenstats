@@ -19,7 +19,7 @@ struct ModelsView: View {
         VStack(spacing: 24) {
             VStack(spacing: 12) {
                 RankingHeader(title: "Model distribution", store: store, canRankByCost: store.canRankByCost(s),
-                              showRefresh: costs && models.contains { $0.provenance == .unpriced })
+                              showRefresh: costs && models.contains(where: \.hasUnpricedUsage))
                 if models.isEmpty {
                     EmptyState()
                 } else {

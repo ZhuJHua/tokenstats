@@ -46,6 +46,7 @@ public enum PricingProvenance: Int, Codable, Sendable { case calculated, estimat
 public struct ModelSummary: Codable, Equatable, Sendable {
     public let name: String
     public var usage = UsageAmount(), provenance = PricingProvenance.calculated
+    public var hasPricedUsage = false, hasUnpricedUsage = false
     public var tiers: [String: UsageAmount] = [:]
     public var costShare: Double?, tokenShare = 0.0, colorIndex = 0
     public var dollarsPerMillion: Double? { usage.totalTokens > 0 ? usage.cost.map { $0 * 1_000_000 / Double(usage.totalTokens) } : nil }

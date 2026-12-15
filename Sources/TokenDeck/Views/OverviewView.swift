@@ -28,7 +28,7 @@ struct OverviewView: View {
             ModelRanking(
                 models: Array(s.modelDistribution(byCost: byCost).ranked.prefix(5)),
                 byCost: byCost, costs: costs, canRankByCost: store.canRankByCost(s),
-                hasUnpricedModels: s.models.contains { $0.provenance == .unpriced }, store: store)
+                hasUnpricedModels: s.models.contains(where: \.hasUnpricedUsage), store: store)
         }
     }
 

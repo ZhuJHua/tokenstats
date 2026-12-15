@@ -182,6 +182,8 @@ public enum DashboardProjector {
             var other = ModelSummary(name: "Other", colorIndex: 6)
             for model in models.dropFirst(6) {
                 other.usage.add(model.usage)
+                other.hasPricedUsage = other.hasPricedUsage || model.hasPricedUsage
+                other.hasUnpricedUsage = other.hasUnpricedUsage || model.hasUnpricedUsage
                 other.tokenShare += model.tokenShare
                 if let fraction = model.costShare { other.costShare = (other.costShare ?? 0) + fraction }
             }
