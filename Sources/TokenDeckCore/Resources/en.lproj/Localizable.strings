@@ -167,7 +167,7 @@
 "Selection" = "Selection";
 "Series" = "Series";
 "Session ID" = "Session ID";
-"Sessions & Projects" = "Sessions";
+"Sessions & Projects" = "Sessions & Projects";
 "Settings" = "Settings";
 "Settings…" = "Settings…";
 "Setup…" = "Setup…";
@@ -204,7 +204,7 @@
 "USD threshold for the cost trend chart." = "USD threshold for the cost trend chart.";
 "Unavailable" = "Unavailable";
 "Unpriced" = "Unpriced";
-"Usage & Trends" = "Trends";
+"Usage & Trends" = "Usage & Trends";
 "Usage ledger" = "Usage ledger";
 "Usage refreshed via ccusage" = "Usage refreshed via ccusage";
 "Usage share across %d models" = "Usage share across %d models";
@@ -247,7 +247,7 @@
 "Mean %@" = "Mean %@";
 "Mean" = "Mean";
 "USD" = "USD";
-"Last 7 days spend" = "Last 7 days";
+"Last 7 days spend" = "Spend · Last 7 days";
 "Top 3 models" = "Top 3 models";
 "Open window" = "Open window";
 "Quit" = "Quit";
@@ -265,3 +265,16 @@
 "%d active days" = "%d active days";
 "No active days" = "No active days";
 "Peak %@" = "Peak %@";
+"This Month" = "This Month";
+"All Time" = "All Time";
+"Activity" = "Activity";
+"Trends" = "Trends";
+"Details" = "Details";
+"Last 16 weeks" = "Last 16 weeks";
+"Token share" = "Token share";
+"Search activity" = "Search sessions, projects or models";
+"Clear search" = "Clear search";
+"No matching projects" = "No matching projects. Check your search, agent or dates.";
+"Last 7 days tokens" = "Tokens · Last 7 days";
+"bunx ccusage" = "bunx ccusage";
+"npx -y ccusage" = "npx -y ccusage";

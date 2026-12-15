@@ -2,112 +2,93 @@ import SwiftUI
 import TokenDeckCore
 
 struct OverviewView: View {
+    let s: DashboardSnapshot
+    let store: AppStore
     @Environment(\.locale) private var locale
-    let s: DashboardSnapshot, store: AppStore
-    @SceneStorage("overview.chartMode") private var mode = ChartMode.cost
-    @ScaledMetric(relativeTo: .largeTitle) private var metricSize: CGFloat = 36
-    private var displayedMode: ChartMode { !s.costVisible && mode == .cost ? .tokens : mode }
-    private var rangeTitle: String {
-        switch store.filter.timeRange {
-        case .today: "Today"
-        case .last7d: "7D"
-        case .last30d: "30D"
-        case .thisMonth: "Month"
-        case .allTime: "All"
-        case .custom: "Custom"
-        }
+    private var costs: Bool { store.costs(s) }
+    private var unit: Granularity {
+        (Calendar.current.dateComponents([.day], from: s.range.lowerBound, to: s.range.upperBound).day ?? 0) > 90
+            ? .weekly : .daily
     }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            VStack(spacing: 0) {
-                Divider()
-                EditorialRow(
-                    columns: [.flexible(1.09), .fixed(1), .flexible(1), .fixed(1), .flexible(1)], spacing: 16,
-                    centerVertically: false
-                ) {
-                    metric(
-                        locale.text("Total Cost") + " · " + locale.text(rangeTitle),
-                        s.costVisible ? locale.money(s.totals.cost) : locale.text("Hidden")
-                    ) {
-                        Text(
-                            s.costVisible
-                                ? s.costDeltaPercent.map {
-                                    locale.format(
-                                        "%@ vs previous period", ($0 > 0 ? "+" : "") + TDFormat.percent($0))
-                                } ?? locale.text("Current period total") : locale.text("Spend hidden"))
-                    }
-                    Rectangle().fill(TDColor.line).frame(width: 1).accessibilityHidden(true)
-                    metric(locale.text("Total Tokens"), TDFormat.tokens(s.totals.totalTokens)) {
-                        Text(locale.format("Cache hit %@", TDFormat.percent(s.totals.cacheHitPercent)))
-                        if s.costVisible, let saved = s.estimatedCacheSavings {
-                            Text(locale.format("Saved ~%@", locale.money(saved)))
-                        }
-                    }
-                    Rectangle().fill(TDColor.line).frame(width: 1).accessibilityHidden(true)
-                    metric(
-                        locale.text(s.costVisible ? "Daily Average" : "Daily Avg Tokens"),
-                        dailyAverageValue
-                    ) {
-                        Text(activeDaysText)
-                        if s.costVisible, let peak = s.peakDayCost {
-                            Text(locale.format("Peak %@", locale.money(peak)))
-                        } else if !s.costVisible, let peak = s.peakDayTokens {
-                            Text(locale.format("Peak %@", TDFormat.tokens(peak)))
-                        }
-                    }
-                }.padding(.vertical, 16).fixedSize(horizontal: false, vertical: true)
-                Divider()
-            }
-            VStack(spacing: 16) {
-                HStack {
-                    Heading("Usage analysis")
-                    Spacer()
-                    Segments(
-                        options: s.costVisible ? [(.cost, "Cost"), (.tokens, "Token"), (.trend, "Trend")] : [(.tokens, "Token"), (.trend, "Trend")],
-                        selection: Binding(get: { displayedMode }, set: { mode = $0 }), title: "Chart mode")
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 20) {
+                if costs {
+                    Metric(
+                        title: "Total cost", icon: "creditcard", value: locale.money(s.totals.cost),
+                        note: comparison(s.costDeltaPercent), color: Color(red: 0.79, green: 0.77, blue: 1))
                 }
-                UsageChart(
-                    buckets: s.overviewBuckets, mode: displayedMode, costs: s.costVisible,
-                    average: overviewIsDaily ? s.trendAverage : nil
-                )
-                    .dashboardCard()
-            }
-            VStack(spacing: 12) {
-                HStack {
-                    Heading(s.costVisible ? "Cost by model" : "Tokens by model")
-                    Spacer()
-                    Button { store.page = .models } label: {
-                        HStack(spacing: 4) { Text(locale.text("View all")); Image(systemName: "arrow.right").accessibilityHidden(true) }
-                    }
-                        .buttonStyle(.plain).font(.caption)
+                Metric(
+                    title: "Total tokens", icon: "hexagon", value: TDFormat.tokens(s.totals.totalTokens),
+                    note: comparison(s.tokenDeltaPercent), color: .cyan)
+                Metric(
+                    title: "Cache hit rate", icon: "bolt.fill", value: TDFormat.percent(s.totals.cacheHitPercent),
+                    note: savings, color: .mint)
+                if !costs {
+                    Metric(
+                        title: "Daily Avg Tokens", icon: "calendar",
+                        value: s.dailyAvgTokens.map { TDFormat.tokens(Int($0)) } ?? "—",
+                        note: locale.format("%d active days", s.activeDays), color: .yellow)
                 }
-                ModelRanking(models: s.models, costs: s.costVisible) { store.inspection = .model($0) }
-            }
+            }.padding(22).background(
+                LinearGradient(
+                    colors: [
+                        TDColor.rail, Color(red: 0.20, green: 0.19, blue: 0.42),
+                        Color(red: 0.09, green: 0.27, blue: 0.33),
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: .rect(cornerRadius: 20))
+            HStack(alignment: .top, spacing: 16) {
+                UsageChart(rows: s.overviewBuckets, unit: unit, costs: costs, snapshot: s)
+                VStack(alignment: .leading, spacing: 20) {
+                    TokenMix(usage: s.totals)
+                    Spacer(minLength: 0)
+                    Divider()
+                    VStack(alignment: .leading, spacing: 9) {
+                        Label(locale.format("Across %d active agents", s.activeAgentCount), systemImage: "cpu")
+                        Label(locale.format("%d active days", s.activeDays), systemImage: "calendar")
+                    }
+                    .foregroundStyle(TDColor.sub).font(.callout)
+                }.frame(maxHeight: .infinity, alignment: .topLeading).panel()
+                    .frame(minWidth: 284, idealWidth: 310, maxWidth: 334)
+            }.fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Heading("Top models", "square.stack.3d.up")
+                    Spacer()
+                    Button(locale.text("View all"), systemImage: "arrow.right") { store.page = .models }
+                        .buttonStyle(.plain).foregroundStyle(TDColor.iris)
+                }
+                ModelRanking(models: Array(s.models.prefix(4)), costs: costs, store: store)
+            }.panel()
+            ActivityMap(map: s.heatmap, costs: costs)
         }
     }
-    /// Mirrors `DashboardProjector`: overview buckets are daily for ranges up to 90 days, weekly beyond.
-    private var overviewIsDaily: Bool {
-        (Calendar.current.dateComponents([.day], from: s.range.lowerBound, to: s.range.upperBound).day ?? 0) <= 90
-    }
-    private var dailyAverageValue: String {
-        if s.costVisible { return locale.money(s.trendAverage) }
-        guard let avg = s.dailyAvgTokens else { return "—" }
-        return TDFormat.tokens(Int(avg.rounded()))
-    }
-    private var activeDaysText: String {
-        switch s.activeDays {
-        case 0: locale.text("No active days")
-        case 1: locale.text("1 active day")
-        default: locale.format("%d active days", s.activeDays)
+    private var savings: String {
+        if costs, let saved = s.estimatedCacheSavings {
+            return locale.format("Estimated savings %@", locale.money(saved))
         }
+        return locale.text("Cache read") + "  " + TDFormat.tokens(s.totals.cacheRead)
     }
-    private func metric(_ title: String, _ value: String, @ViewBuilder note: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.callout)
-            Text(value).font(.system(size: metricSize, weight: .medium).monospacedDigit()).tracking(-1.4).foregroundStyle(
-                TDColor.ink
-            ).lineLimit(1).minimumScaleFactor(0.65)
-            note().font(.caption.monospacedDigit())
-        }.foregroundStyle(TDColor.sub).frame(maxWidth: .infinity, alignment: .leading)
+    private func comparison(_ delta: Double?) -> String {
+        guard let delta else { return locale.text("No prior comparison") }
+        return locale.format("%@ vs previous period", (delta > 0 ? "+" : "") + TDFormat.percent(delta))
+    }
+}
+
+private struct Metric: View {
+    let title: String
+    let icon: String
+    let value: String
+    let note: String
+    let color: Color
+    @Environment(\.locale) private var locale
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label(locale.text(title), systemImage: icon).font(.headline).foregroundStyle(color)
+            Text(value).readout().foregroundStyle(.white)
+            Text(note).font(.callout).foregroundStyle(.white.opacity(0.82)).fixedSize(
+                horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 }

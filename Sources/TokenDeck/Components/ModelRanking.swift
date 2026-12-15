@@ -2,31 +2,57 @@ import SwiftUI
 import TokenDeckCore
 
 struct ModelRanking: View {
+    let models: [ModelSummary]
+    let costs: Bool
+    let store: AppStore
     @Environment(\.locale) private var locale
-    let models: [ModelSummary], costs: Bool, inspect: (ModelSummary) -> Void
+
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            if models.isEmpty { EmptyState() }
-            ForEach(Array(models.enumerated()), id: \.element.name) { index, model in
-                let share = costs ? model.costShare : model.tokenShare
-                Button {
-                    inspect(model)
-                } label: {
-                    EditorialRow(columns: [.fixed(22), .flexible(1.25), .flexible(1), .fixed(80), .fixed(36)]) {
-                        Text(String(format: "%02d", index + 1)).foregroundStyle(TDColor.axis).frame(width: 22)
-                        Text(L10n.modelDisplayName(model.name, locale: locale)).font(.callout.monospaced()).lineLimit(2).frame(
-                            maxWidth: .infinity, alignment: .leading)
-                        Rail(fraction: share ?? 0, color: index == 0 ? TDColor.data : TDColor.mid, height: 3).frame(
-                            maxWidth: .infinity)
-                        Text(costs ? locale.money(model.usage.cost) : TDFormat.tokens(model.usage.totalTokens))
-                            .frame(minWidth: 80, alignment: .trailing)
-                        Text(percent(share.map { $0 * 100 })).foregroundStyle(TDColor.axis).frame(
-                            minWidth: 36, alignment: .trailing)
-                    }.font(.caption.monospaced()).padding(.vertical, 8).contentShape(.rect)
-                }.buttonStyle(.plain)
+        if models.isEmpty {
+            EmptyState()
+        } else {
+            HStack {
+                Text(locale.text("Model"))
+                Spacer()
+                Text(locale.text("Total tokens")).frame(width: 102, alignment: .trailing)
+                if costs {
+                    Text(locale.text("Cost")).frame(width: 108, alignment: .trailing)
+                    Text(locale.text("$/1M tok")).frame(width: 124, alignment: .trailing)
+                }
+                Color.clear.frame(width: 14, height: 1)
+            }.font(.callout).foregroundStyle(TDColor.sub)
+            ForEach(models, id: \.name) { model in
                 Divider()
+                Button {
+                    store.inspection = .model(model)
+                } label: {
+                    HStack {
+                        let color = TDColor.model(model.colorIndex)
+                        Text((model.colorIndex + 1).formatted()).font(.body.monospaced().bold())
+                            .foregroundStyle(color).frame(width: 30, height: 30)
+                            .background(color.opacity(0.12), in: .rect(cornerRadius: 9))
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text(L10n.modelDisplayName(model.name, locale: locale)).font(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                            GaugeLine(fraction: costs ? model.costShare ?? 0 : model.tokenShare, color: color)
+                        }
+                        share(TDFormat.tokens(model.usage.totalTokens), model.tokenShare).frame(
+                            width: 102, alignment: .trailing)
+                        if costs {
+                            share(locale.money(model.usage.cost), model.costShare).frame(
+                                width: 108, alignment: .trailing)
+                            Text(locale.money(model.dollarsPerMillion)).frame(width: 124, alignment: .trailing)
+                        }
+                        Image(systemName: "chevron.right").foregroundStyle(TDColor.sub).frame(width: 14)
+                    }.contentShape(.rect)
+                }.buttonStyle(.plain)
             }
+        }
+    }
+    private func share(_ amount: String, _ fraction: Double?) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(amount).fontWeight(.medium)
+            Text(fraction.map { TDFormat.percent($0 * 100) } ?? "—").font(.caption).foregroundStyle(TDColor.sub)
         }
     }
 }

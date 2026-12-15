@@ -9,110 +9,127 @@ struct SettingsView: View {
     @State private var loginBusy = false
     @State private var loginError: String?
     @State private var path = ""
+    @State private var tab = 0
     var body: some View {
-        Form {
-            Section(locale.text("Data source")) {
-                if let message = store.toast ?? store.banner {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(locale.text(message)).font(.caption).foregroundStyle(.secondary)
-                        if store.toast == nil, let detail = store.bannerDetail {
-                            Text(detail).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(3)
-                                .textSelection(.enabled).help(detail)
+        VStack(spacing: 12) {
+            Segments(
+                options: [
+                    (0, "Data source"), (1, "Cost and budget"), (2, "Appearance"), (3, "System preferences"),
+                ],
+                selection: $tab, title: "Settings")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if tab == 0 {
+                        source
+                    } else if tab == 1 {
+                        Heading("Cost and budget", "creditcard")
+                        Text(locale.text("Choose how ccusage reports spend.")).foregroundStyle(TDColor.sub)
+                        Picker(locale.text("Default cost mode (--mode)"), selection: $store.prefs.cost) {
+                            ForEach(CostMode.allCases, id: \.self) { Text(locale.text($0.label)).tag($0) }
                         }
-                    }
-                }
-                row("Executable mode", "Auto-detect searches local installations and package runners.") {
-                    choice($store.prefs.executable, title: "Executable mode")
-                }
-                if store.prefs.executable == .custom {
-                    row("Custom executable path", "Select the ccusage executable.") {
-                        TextField("/path/to/ccusage", text: $path).font(.caption.monospacedDigit()).frame(
-                            maxWidth: 200
-                        ).onSubmit {
-                            store.prefs.path = path
+                        Divider()
+                        LabeledContent(locale.text("Daily budget")) {
+                            Text(locale.text("USD"))
+                            TextField(locale.text("Daily budget"), value: $store.prefs.budget, format: .number)
+                                .frame(width: 112).textFieldStyle(.roundedBorder)
                         }
-                        Button(locale.text("Browse…")) {
-                            let panel = NSOpenPanel()
-                            panel.canChooseDirectories = false
-                            panel.allowsMultipleSelection = false
-                            if panel.runModal() == .OK, let url = panel.url {
-                                path = url.path
-                                store.prefs.path = path
+                        Text(locale.text("USD threshold for the cost trend chart.")).foregroundStyle(TDColor.sub)
+                    } else if tab == 2 {
+                        Heading("Appearance and language", "paintpalette")
+                        Picker(locale.text("Language"), selection: $store.prefs.language) {
+                            ForEach(AppLanguage.allCases) { language in
+                                Text(language.title(locale: locale)).tag(language)
                             }
                         }
+                        Picker(locale.text("Appearance"), selection: $store.prefs.appearance) {
+                            ForEach(Appearance.allCases, id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
+                        }.pickerStyle(.segmented)
+                        HStack {
+                            Brand().frame(width: 44, height: 44)
+                            Text(verbatim: "TokenDeck").font(.title2.bold())
+                            Spacer()
+                            ForEach(0..<4, id: \.self) { i in
+                                Circle().fill(TDColor.model(i)).frame(width: 20, height: 20)
+                            }
+                        }.panel()
+                    } else {
+                        system
                     }
-                }
-                row("CLI status & version", resolvedPath) {
-                    Tag(store.engine(locale: locale))
-                    Button(locale.text("Test Connection")) {
-                        if store.prefs.executable == .custom { store.prefs.path = path }
-                        store.retry()
-                    }
-                }
-                row("Refresh interval", "Refresh automatically while your Mac is awake.") {
-                    Segments(
-                        options: [(30, "30s"), (60, "1m"), (300, "5m"), (0, "Manual")],
-                        selection: $store.prefs.interval, title: "Refresh interval")
-                }
-                row("Offline mode (--offline)", "Use the CLI’s bundled pricing snapshot.") {
-                    Toggle(locale.text("Offline mode (--offline)"), isOn: $store.prefs.offline).labelsHidden()
-                }
+                }.panel(22).frame(maxWidth: 720).padding(.horizontal, 20).frame(maxWidth: .infinity)
+            }.scrollIndicators(.never)
+        }.padding(.vertical, 18).background(TDColor.canvas).tint(TDColor.iris)
+            .toggleStyle(.switch).monospacedDigit().onAppear {
+                path = store.prefs.path
+                login = SMAppService.mainApp.status
+            }.onChange(of: store.prefs.path) { path = store.prefs.path }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
+                _ in login = SMAppService.mainApp.status
             }
-            Section(locale.text("Cost and budget")) {
-                row("Default cost mode (--mode)", "Choose how ccusage reports spend.") {
-                    Picker(locale.text("Cost"), selection: $store.prefs.cost) {
-                        ForEach(CostMode.allCases, id: \.self) { Text(locale.text($0.label)).tag($0) }
-                    }.labelsHidden().fixedSize()
-                }
-                row("Daily budget", "USD threshold for the cost trend chart.") {
-                    TextField("USD", value: $store.prefs.budget, format: .number).font(.caption.monospacedDigit())
-                        .frame(width: 95)
-                }
+    }
+
+    @ViewBuilder private var source: some View {
+        HStack {
+            Heading("CLI status & version", "terminal")
+            Spacer()
+            if store.refreshing { ProgressView().controlSize(.small) }
+            Button(locale.text("Test Connection")) {
+                if store.prefs.executable == .custom { store.prefs.path = path }
+                store.retry()
+            }.buttonStyle(.borderedProminent).tint(TDColor.action).disabled(store.refreshing)
+        }
+        VStack(alignment: .leading, spacing: 5) {
+            Text(store.engine(locale: locale)).bold().foregroundStyle(
+                store.banner == nil ? TDColor.jade : TDColor.ember)
+            Text(resolvedPath).font(.callout.monospaced()).textSelection(.enabled)
+            if let message = store.banner ?? store.toast { Text(locale.text(message)) }
+            if let detail = store.bannerDetail {
+                Text(detail).font(.caption.monospaced()).textSelection(.enabled)
             }
-            Section(locale.text("Appearance and language")) {
-                Picker(locale.text("Language"), selection: $store.prefs.language) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.title(locale: locale)).tag(language)
-                    }
-                }
-                Picker(locale.text("Appearance"), selection: $store.prefs.appearance) {
-                    ForEach(Appearance.allCases, id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
-                }.pickerStyle(.segmented)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(
+            TDColor.track, in: .rect(cornerRadius: 10))
+        LabeledContent(locale.text("Executable mode")) { choice($store.prefs.executable, title: "Executable mode") }
+        if store.prefs.executable == .custom {
+            HStack {
+                TextField(locale.text("Custom executable path"), text: $path)
+                    .textFieldStyle(.roundedBorder).onSubmit { store.prefs.path = path }
+                Button(locale.text("Browse…"), action: store.browse)
             }
-            Section(locale.text("System preferences")) {
-                row("Menu bar label", "") {
-                    TokenDeckMark().fill(TDColor.ink).frame(width: 18, height: 18)
-                    Text(store.menuText).font(.caption.monospacedDigit())
-                    choice($store.prefs.menuLabel, title: "Menu bar label")
-                }
-                row("Show menu bar item", "") {
-                    Toggle(locale.text("Show menu bar item"), isOn: $store.prefs.showMenu).labelsHidden()
-                }
-                row("Menu Bar Only / Hide Dock Icon", "Requires the menu bar item.") {
-                    Toggle(locale.text("Menu Bar Only / Hide Dock Icon"), isOn: $store.prefs.hideDock)
-                        .labelsHidden().disabled(!store.prefs.showMenu)
-                }
-                row("Launch at login", loginMessage) {
-                    if login == .requiresApproval {
-                        Button(locale.text("Approve in System Settings")) {
-                            SMAppService.openSystemSettingsLoginItems()
-                        }
-                    }
-                    Toggle(
-                        locale.text("Launch at login"),
-                        isOn: Binding(
-                            get: { login == .enabled || login == .requiresApproval }, set: toggleLogin)
-                    ).labelsHidden().disabled(loginBusy || login == .notFound)
-                }
-                row("Global shortcut", "Reserved shortcut (display only)") { Tag("⌥⌘T") }
-            }
-        }.formStyle(.grouped).scrollIndicators(.never).tint(TDColor.ink).toggleStyle(MonochromeSwitchStyle()).controlSize(.small).onAppear {
-            path = store.prefs.path
-            login = SMAppService.mainApp.status
-        }.onChange(of: store.prefs.path) { _, newValue in
-            if path != newValue { path = newValue }
-        }.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
-            _ in login = SMAppService.mainApp.status
+        } else if store.prefs.executable == .auto {
+            Text(locale.text("Auto-detect searches local installations and package runners.")).foregroundStyle(
+                TDColor.sub)
+        }
+        Divider()
+        LabeledContent(locale.text("Refresh interval")) {
+            Segments(
+                options: [(30, "30s"), (60, "1m"), (300, "5m"), (0, "Manual")],
+                selection: $store.prefs.interval, title: "Refresh interval")
+        }
+        Toggle(locale.text("Offline mode (--offline)"), isOn: $store.prefs.offline)
+        Text(locale.text("Use the CLI’s bundled pricing snapshot.")).foregroundStyle(TDColor.sub)
+    }
+
+    @ViewBuilder private var system: some View {
+        Heading("Menu bar & system", "menubar.rectangle")
+        LabeledContent(locale.text("Menu bar label")) {
+            HStack(spacing: 4) {
+                Image(nsImage: TokenDeckMark.template)
+                Text(store.menuText).font(.callout)
+            }.padding(6).background(TDColor.track, in: .capsule)
+            choice($store.prefs.menuLabel, title: "Menu bar label")
+        }
+        Toggle(locale.text("Show menu bar item"), isOn: $store.prefs.showMenu)
+        Toggle(locale.text("Menu Bar Only / Hide Dock Icon"), isOn: $store.prefs.hideDock).disabled(
+            !store.prefs.showMenu)
+        if !store.prefs.showMenu { Text(locale.text("Requires the menu bar item.")).foregroundStyle(TDColor.sub) }
+        Divider()
+        Toggle(
+            locale.text("Launch at login"),
+            isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: toggleLogin)
+        )
+        .disabled(loginBusy || login == .notFound)
+        Text(locale.text(loginMessage)).foregroundStyle(TDColor.sub)
+        if login == .requiresApproval {
+            Button(locale.text("Approve in System Settings")) { SMAppService.openSystemSettingsLoginItems() }
         }
     }
     private var resolvedPath: String {
@@ -153,18 +170,6 @@ struct SettingsView: View {
         Picker(locale.text(title), selection: binding) {
             ForEach(Array(T.allCases), id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
         }.labelsHidden().fixedSize()
-    }
-    private func row<Control: View>(_ title: String, _ subtitle: String, @ViewBuilder control: () -> Control)
-        -> some View
-    {
-        LabeledContent {
-            HStack { control() }
-        } label: {
-            Text(locale.text(title))
-            if !subtitle.isEmpty {
-                Text(locale.text(subtitle)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-            }
-        }
     }
 }
 extension CostMode { var label: String { self == .hide ? "Hide Cost" : rawValue.capitalized } }

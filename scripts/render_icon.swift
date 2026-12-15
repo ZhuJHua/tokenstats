@@ -23,7 +23,7 @@ func render(_ size: Int) throws -> Data {
     c.saveGState()
     c.setShadow(offset: CGSize(width: 0, height: 10), blur: 18, color: CGColor(gray: 0, alpha: 0.30))
     c.addPath(tile)
-    c.setFillColor(color(0x161618))
+    c.setFillColor(color(0x131A36))
     c.fillPath()
     c.restoreGState()
     func gradient(_ top: Int, _ bottom: Int, _ a: CGPoint, _ b: CGPoint) {
@@ -34,25 +34,19 @@ func render(_ size: Int) throws -> Data {
     }
     c.addPath(tile)
     c.clip()
-    gradient(0x1E1E22, 0x161618, CGPoint(x: 512, y: 100), CGPoint(x: 512, y: 924))
-    c.translateBy(x: 192, y: 210)
+    gradient(0x433989, 0x131A36, CGPoint(x: 160, y: 100), CGPoint(x: 720, y: 890))
+    c.translateBy(x: 192, y: 212)
     c.scaleBy(x: 20, y: 20)
-    let mark = CGMutablePath()
-    mark.move(to: CGPoint(x: 3, y: 10))
-    mark.addLine(to: CGPoint(x: 16, y: 3))
-    mark.addLine(to: CGPoint(x: 29, y: 10))
-    mark.addLine(to: CGPoint(x: 16, y: 17))
-    mark.closeSubpath()
-    let strokes = CGMutablePath()
-    for y in [14, 20] {
-        strokes.move(to: CGPoint(x: 3, y: y))
-        strokes.addLine(to: CGPoint(x: 16, y: y + 7))
-        strokes.addLine(to: CGPoint(x: 29, y: y))
+    for (i, y) in [12, 3, 8].enumerated() {
+        let x = 5 + i * 9
+        c.move(to: CGPoint(x: x, y: 26))
+        c.addLine(to: CGPoint(x: x + 4, y: y))
     }
-    mark.addPath(strokes.copy(strokingWithWidth: 3.3, lineCap: .round, lineJoin: .round, miterLimit: 1))
-    c.addPath(mark)
+    c.setLineWidth(5.8)
+    c.setLineCap(.round)
+    c.replacePathWithStrokedPath()
     c.clip()
-    gradient(0x7FE7BA, 0x34D399, CGPoint(x: 16, y: 3), CGPoint(x: 16, y: 27))
+    gradient(0x68FFDB, 0xABA2FF, CGPoint(x: 12, y: 3), CGPoint(x: 21, y: 26))
     guard let image = c.makeImage(),
         let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     else { throw CocoaError(.fileWriteUnknown) }

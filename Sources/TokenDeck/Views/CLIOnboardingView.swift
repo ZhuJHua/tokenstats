@@ -1,52 +1,42 @@
-import ServiceManagement
 import SwiftUI
 import TokenDeckCore
 
 struct CLIOnboardingView: View {
-    @Environment(\.locale) private var locale
     let store: AppStore
+    @Environment(\.locale) private var locale
     @State private var copied: String?
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ContentUnavailableView {
-                Label(locale.text("ccusage CLI not found"), systemImage: "terminal")
-            } description: {
-                Text(locale.text("TokenDeck reads local AI coding usage via the open-source ccusage CLI."))
+        VStack(alignment: .leading, spacing: 16) {
+            Brand().frame(width: 54, height: 54)
+            Text(locale.text(store.banner ?? "Connection failed")).font(.title.bold())
+            Text(locale.text("TokenDeck reads local AI coding usage via the open-source ccusage CLI."))
+            if let detail = store.bannerDetail {
+                Text(detail).font(.caption.monospaced()).foregroundStyle(TDColor.ember).textSelection(.enabled)
             }
             ForEach(["npm i -g ccusage", "bun i -g ccusage", "brew install ccusage"], id: \.self) { command in
                 HStack {
-                    Text(command).font(.body.monospacedDigit()).textSelection(.enabled)
+                    Image(systemName: "terminal").foregroundStyle(TDColor.jade)
+                    Text(command).font(.body.monospaced()).textSelection(.enabled)
                     Spacer()
-                    Button {
+                    Button(
+                        locale.text("Copy install command"),
+                        systemImage: copied == command ? "checkmark" : "doc.on.doc"
+                    ) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(command, forType: .string)
                         copied = command
-                    } label: {
-                        Label(
-                            locale.text("Copy install command"),
-                            systemImage: copied == command ? "checkmark" : "doc.on.doc"
-                        ).labelStyle(.iconOnly)
-                    }.help(locale.text("Copy install command"))
-                }.padding(8).background(TDColor.track, in: RoundedRectangle(cornerRadius: 5))
+                    }.labelStyle(.iconOnly).help(locale.text("Copy install command"))
+                }.padding(10).background(TDColor.track, in: .rect(cornerRadius: 10))
             }
             HStack {
-                Button(locale.text("Retry Detection")) { store.retry() }.buttonStyle(.bordered)
+                Button(locale.text("Retry Detection"), action: store.retry).buttonStyle(.borderedProminent).tint(
+                    TDColor.action)
+                Button(locale.text("Browse…"), action: store.browse)
                 Button(locale.text("Use bunx / npx Fallback")) {
                     store.prefs.executable = .auto
                     store.retry()
                 }
-            }
-            Button(locale.text("Configure Path in Settings…")) {
-                store.page = .settings
-                store.prefs.executable = .custom
-            }
-        }.dashboardCard(24).frame(maxWidth: 460).task(id: copied) {
-            if copied != nil {
-                do {
-                    try await Task.sleep(for: .seconds(2))
-                    copied = nil
-                } catch {}
-            }
-        }
+            }.disabled(store.refreshing)
+        }.panel(26).frame(maxWidth: 530)
     }
 }

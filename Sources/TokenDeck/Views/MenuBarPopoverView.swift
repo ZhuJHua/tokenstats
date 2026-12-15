@@ -1,89 +1,107 @@
+import Charts
 import SwiftUI
 import TokenDeckCore
 
 struct MenuBarPopoverView: View {
-    @Environment(\.locale) private var locale
     @Bindable var store: AppStore
-    @Environment(\.openWindow) var open
-    @Environment(\.dismiss) var dismiss
-    private func dashboard(_ page: SectionPage? = nil, model: ModelSummary? = nil) {
-        if let page { store.page = page }
-        if let model {
-            store.filter.timeRange = store.popRange
-            store.inspection = .model(model)
-        }
+    @Environment(\.locale) private var locale
+    @Environment(\.openWindow) private var open
+    @Environment(\.openSettings) private var settings
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Brand().frame(width: 32, height: 32)
+                Text(verbatim: "TokenDeck").font(.headline)
+                Spacer()
+                if store.refreshing { ProgressView().controlSize(.small) }
+                Button(locale.text("Refresh usage"), systemImage: "arrow.clockwise") { store.refresh(manual: true) }
+                    .disabled(store.refreshing).help(locale.text("Refresh usage"))
+                Button(locale.text("Settings"), systemImage: "gearshape") {
+                    dismiss()
+                    NSApp.activate(ignoringOtherApps: true)
+                    settings()
+                }.help(locale.text("Settings"))
+            }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            Segments(
+                options: [(TimeRange.today, "Today"), (.last7d, "7D"), (.last30d, "30D")],
+                selection: $store.popRange, title: "Time range")
+            if let message = store.banner ?? store.toast {
+                Text(locale.text(message)).foregroundStyle(store.banner == nil ? TDColor.jade : TDColor.ember)
+            }
+            if let s = store.popSnapshot {
+                let costs = store.costs(s)
+                if let agent = store.filter.agent {
+                    Text(DashboardProjector.agentName(agent)).font(.caption)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(
+                            costs
+                                ? locale.money(s.totals.cost)
+                                : locale.format("%@ tokens", TDFormat.tokens(s.totals.totalTokens))
+                        ).readout()
+                        Spacer()
+                        if costs {
+                            Text(locale.format("%@ tokens", TDFormat.tokens(s.totals.totalTokens))).font(.headline)
+                        }
+                    }
+                    Text(locale.format("Cache hit %@", TDFormat.percent(s.totals.cacheHitPercent)))
+                        .foregroundStyle(TDColor.jade)
+                    Divider()
+                    Text(locale.text(costs ? "Last 7 days spend" : "Last 7 days tokens")).font(.caption)
+                        .foregroundStyle(TDColor.sub)
+                    Chart(s.popover.dailyBars, id: \.date) { day in
+                        BarMark(
+                            x: .value(locale.text("Date"), TDFormat.shortWeekday(day.date, locale: locale)),
+                            y: .value(
+                                locale.text(costs ? "Cost" : "Tokens"),
+                                costs ? day.usage.cost ?? 0 : Double(day.usage.totalTokens))
+                        )
+                        .cornerRadius(4).foregroundStyle(
+                            day.date == s.popover.dailyBars.last?.date ? TDColor.jade : TDColor.iris)
+                    }.chartYAxis(.hidden).frame(height: 72)
+                }.panel(14)
+                VStack(alignment: .leading, spacing: 10) {
+                    Heading("Top models", "square.stack.3d.up")
+                    if s.popover.topModels.isEmpty { EmptyState() }
+                    ForEach(s.popover.topModels.prefix(3), id: \.name) { model in
+                        Button {
+                            store.page = .models
+                            store.filter.timeRange = store.popRange
+                            store.inspection = .model(model)
+                            dashboard()
+                        } label: {
+                            HStack {
+                                Circle().fill(TDColor.model(model.colorIndex)).frame(width: 8, height: 8)
+                                Text(L10n.modelDisplayName(model.name, locale: locale)).fixedSize(
+                                    horizontal: false, vertical: true)
+                                Spacer()
+                                Text(
+                                    costs
+                                        ? locale.money(model.usage.cost) : TDFormat.tokens(model.usage.totalTokens)
+                                ).bold()
+                            }.contentShape(.rect)
+                        }.buttonStyle(.plain)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            } else if store.banner == nil {
+                ProgressView(locale.text("Reading local usage…"))
+            }
+            Divider()
+            HStack {
+                Button(locale.text("Open Dashboard ⌘D"), action: dashboard).buttonStyle(.borderedProminent).tint(
+                    TDColor.action
+                )
+                .keyboardShortcut("d")
+                Spacer()
+                Button(locale.text("Quit")) { NSApp.terminate(nil) }.buttonStyle(.borderless)
+            }
+        }.padding(17).frame(width: 354).background(TDColor.canvas).tint(TDColor.iris).monospacedDigit()
+    }
+    private func dashboard() {
         dismiss()
         AppDelegate.dashboard(open)
     }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                TokenDeckMark().fill(TDColor.ink).frame(width: 18, height: 18)
-                Text(verbatim: "TokenDeck").font(.headline)
-                Spacer()
-                Segments(
-                    options: [(.today, "Today"), (.last7d, "7D"), (.last30d, "30D")], selection: $store.popRange,
-                    title: "Time range")
-            }
-            if store.cli == .missing {
-                Text(locale.text("ccusage not found"))
-                Button(locale.text("Setup…")) { dashboard(store.snapshot == nil ? .overview : .settings) }
-            }
-            if let s = store.popSnapshot {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(s.costVisible ? locale.money(s.totals.cost) : TDFormat.tokens(s.totals.totalTokens))
-                        .font(.system(size: heroSize, weight: .medium, design: .monospaced)).tracking(-2)
-                    Text(
-                        locale.format("%@ tokens", TDFormat.tokens(s.totals.totalTokens)) + " · "
-                            + locale.format("Cache hit %@", TDFormat.percent(s.totals.cacheHitPercent))
-                    )
-                    .foregroundStyle(TDColor.sub)
-                }
-                Divider()
-                HStack {
-                    Text(locale.text(s.costVisible ? "Last 7 days spend" : "Last 7 days")).font(.headline)
-                    Spacer()
-                    Text(
-                        s.costVisible
-                            ? locale.money(s.popover.last7d.cost) : TDFormat.tokens(s.popover.last7d.totalTokens))
-                }
-                UsageChart(buckets: s.popover.dailyBars, mode: .cost, costs: s.costVisible, mini: true)
-                Divider()
-                Text(locale.text("Top 3 models")).font(.headline)
-                if s.popover.topModels.isEmpty { Text(locale.text("No usage in this period.")) }
-                ForEach(s.popover.topModels.prefix(3), id: \.name) { m in
-                    Button {
-                        dashboard(.models, model: m)
-                    } label: {
-                        HStack {
-                            Text(L10n.modelDisplayName(m.name, locale: locale)).lineLimit(1)
-                            Spacer()
-                            Text(s.costVisible ? locale.money(m.usage.cost) : TDFormat.tokens(m.usage.totalTokens))
-                        }.font(.caption.monospaced()).contentShape(.rect)
-                    }.buttonStyle(.plain)
-                }
-            } else if store.refreshing {
-                ProgressView(locale.text("Reading local usage…"))
-            }
-            if let banner = store.banner, store.cli != .missing, store.popSnapshot != nil || !store.refreshing {
-                // Shown alongside retained figures too, so stale numbers never hide a failed refresh.
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Circle().fill(TDColor.statusExceeds).frame(width: 5, height: 5).accessibilityHidden(true)
-                    Text(locale.text(banner)).foregroundStyle(TDColor.sub).lineLimit(2)
-                    Spacer()
-                    Button(locale.text("Retry connection")) { store.retry() }.buttonStyle(.plain)
-                }
-            }
-            Divider()
-            HStack(spacing: 12) {
-                Button(locale.text("Open window"), systemImage: "macwindow") { dashboard() }.keyboardShortcut("d")
-                Spacer()
-                RefreshButton(store: store).disabled(store.refreshing)
-                Button(locale.text("Settings")) { dashboard(.settings) }.keyboardShortcut(",")
-                Button(locale.text("Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
-            }.buttonStyle(.plain)
-        }.font(.caption.monospacedDigit()).tint(TDColor.ink).foregroundStyle(TDColor.ink).padding(20).frame(width: 320)
-            .background { if #unavailable(macOS 26) { Rectangle().fill(.regularMaterial) } }
-    }
-    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 40
 }
