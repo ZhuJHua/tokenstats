@@ -178,7 +178,7 @@ struct Preferences: Codable, Equatable {
     private(set) var pricingSyncedAt: Date?
     private(set) var pricingModelCount = 0
     private(set) var refreshingPricing = false
-    private(set) var pricingError: String?
+    private(set) var pricingError: PricingCatalogError?
     private let pricingStore = PricingCatalogStore()
     private let cache: SnapshotDiskCache
     init(cache: SnapshotDiskCache = .init()) {
@@ -227,12 +227,10 @@ struct Preferences: Codable, Equatable {
                 // An in-flight query may already have read the previous catalog.
                 if inFlight != nil { configureProvider() }
                 refresh(manual: false)
-            } catch PricingCatalogError.request(let source, _) {
-                pricingError = effectiveLocale.format("Could not reach %@", source)
-            } catch PricingCatalogError.invalidData(let source) {
-                pricingError = effectiveLocale.format("Invalid pricing data from %@", source)
+            } catch let error as PricingCatalogError {
+                pricingError = error
             } catch {
-                pricingError = effectiveLocale.text("Could not save pricing data")
+                pricingError = .storage(error.localizedDescription)
             }
         }
     }

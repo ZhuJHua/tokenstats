@@ -5,6 +5,14 @@ public enum PricingCatalogError: LocalizedError {
     case invalidData(String)
     case storage(String)
 
+    public func summary(locale: Locale) -> String {
+        switch self {
+        case .request(let source, _): L10n.format("Could not reach %@", locale: locale, source)
+        case .invalidData(let source): L10n.format("Invalid pricing data from %@", locale: locale, source)
+        case .storage: L10n.string("Could not save pricing data", locale: locale)
+        }
+    }
+
     public var errorDescription: String? {
         switch self {
         case .request(let source, let detail): "\(source) request failed (\(detail))"
@@ -19,6 +27,7 @@ public actor PricingCatalogStore {
     private let storageURL: URL
     private let fetchData: FetchData
     private var cached: PricingCatalog?
+    private var inFlightRefresh: Task<PricingCatalog, Error>?
 
     public init(storageURL: URL = URL.applicationSupportDirectory.appending(path: "TokenDeck/pricing_catalog_v1.json"),
                 fetchData: @escaping FetchData = { request in
@@ -33,15 +42,32 @@ public actor PricingCatalogStore {
     public func load() -> PricingCatalog? {
         if let cached { return cached }
         guard let data = try? Data(contentsOf: storageURL),
-              let catalog = try? JSONDecoder().decode(PricingCatalog.self, from: data),
-              catalog.schemaVersion == 1,
-              catalog.modelCount == Set(catalog.litellmEntries.keys).union(catalog.modelsDevEntries.keys).count
+              let decoded = try? JSONDecoder().decode(PricingCatalog.self, from: data),
+              let catalog = decoded.validated()
         else { return nil }
         cached = catalog
         return catalog
     }
 
     public func refresh() async throws -> PricingCatalog {
+        try Task.checkCancellation()
+        let task: Task<PricingCatalog, Error>
+        if let existing = inFlightRefresh {
+            task = existing
+        } else {
+            task = Task {
+                defer { inFlightRefresh = nil }
+                return try await refreshCatalog()
+            }
+            inFlightRefresh = task
+        }
+        // Cancellation of one waiter must not cancel another waiter's refresh.
+        let result = await task.result
+        try Task.checkCancellation()
+        return try result.get()
+    }
+
+    private func refreshCatalog() async throws -> PricingCatalog {
         let previous = load()
         async let lite = download(
             "LiteLLM", url: URL(string: "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json")!,
@@ -52,7 +78,8 @@ public actor PricingCatalogStore {
         let (a, b) = try await (lite, models)
         try Task.checkCancellation()
         let catalog = PricingCatalog(
-            schemaVersion: 1, syncedAt: Date(), modelCount: Set(a.entries.keys).union(b.entries.keys).count,
+            schemaVersion: 1, syncedAt: Date(),
+            modelCount: PricingCatalog.canonicalCount(liteLLM: a.entries, modelsDev: b.entries),
             litellmETag: a.etag, modelsDevETag: b.etag, litellmEntries: a.entries, modelsDevEntries: b.entries)
         do {
             try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),

@@ -157,7 +157,7 @@ struct SettingsView: View {
                     }
                 }.font(.system(size: 12)).foregroundStyle(TDColor.secondary)
                 if let error = store.pricingError {
-                    Text(error).font(.system(size: 12)).foregroundStyle(TDColor.warning)
+                    Text(error.summary(locale: locale)).font(.system(size: 12)).foregroundStyle(TDColor.warning)
                 }
             }.padding(.vertical, 10)
             Spacer()

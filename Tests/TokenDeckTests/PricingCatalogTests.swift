@@ -3,11 +3,14 @@ import XCTest
 
 private let liteFixture = #"""
 {
-  "sample_spec":{"input_cost_per_token":1},
-  "junk":{"input_cost_per_token":true},
+  "sample_spec":{"input_cost_per_token":1,"output_cost_per_token":1},
+  "junk":{"input_cost_per_token":true,"output_cost_per_token":2},
   "noPrice":{"max_input_tokens":100},
-  "priced":{"output_cost_per_token":0.0001},
-  "Google/Only":{"input_cost_per_token":0.0003},
+  "beta":{"input_cost_per_token":999},
+  "outputOnly":{"output_cost_per_token":42},
+  "priced":{"input_cost_per_token":0,"output_cost_per_token":0.0001},
+  "gpt-5":{"input_cost_per_token":0.000002,"output_cost_per_token":0.000004},
+  "Google/Only":{"input_cost_per_token":0.0003,"output_cost_per_token":0.0005},
   "Alpha":{
     "input_cost_per_token":0.000002, "output_cost_per_token":0.000008,
     "cache_creation_input_token_cost":0.000003, "cache_creation_input_token_cost_above_1hr":0.000004,
@@ -21,13 +24,15 @@ private let liteFixture = #"""
 
 private let modelsFixture = #"""
 {
-  "openrouter":{"models":{"Beta":{"cost":{"input":99}}, "free":{"cost":{"input":0}}}},
-  "xxapi":{"models":{"Beta":{"cost":{"input":0,"output":0}}, "free":{"cost":{"input":6}}}},
+  "openrouter":{"models":{"Beta":{"cost":{"input":99,"output":101}}, "free":{"cost":{"input":0,"output":0}}}},
+  "xxapi":{"models":{"Beta":{"cost":{"input":0,"output":0}}, "free":{"cost":{"input":6,"output":9}}}},
   "anthropic":{"models":{
+    "alpha":{"cost":{"output":999}},
+    "inputOnly":{"cost":{"input":42}},
     "Beta":{"cost":{"input":2,"output":8,"cache_read":1,"cache_write":3,
                      "context_over_200k":{"input":4,"output":10,"cache_read":2,"cache_write":5}},
             "limit":{"input":300000,"context":400000}},
-    "gamma":{"cost":{"input":5,"tiers":[{"tier":{"type":"context","size":100000},"input":1},
+    "gamma":{"cost":{"input":5,"output":8,"tiers":[{"tier":{"type":"context","size":100000},"input":1},
               {"tier":{"type":"context","size":200000},"input":7,"output":12,"cache_read":3,"cache_write":8}]},
              "limit":{"context":500000}}
   }}
@@ -56,7 +61,7 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
 @MainActor final class PricingCatalogTests: XCTestCase {
     func testLiteLLM() throws {
         let entries = try PricingParser.liteLLM(Data(liteFixture.utf8))
-        XCTAssertEqual(Set(entries.keys), ["alpha", "priced", "google/only"])
+        XCTAssertEqual(Set(entries.keys), ["alpha", "priced", "gpt-5", "google/only"])
         XCTAssertEqual(entries["alpha"], ModelPricingEntry(
             inputCostPerToken: 2e-6, outputCostPerToken: 8e-6,
             cacheCreationInputTokenCost: 3e-6, cacheCreationInputTokenCostAbove1hr: 4e-6,
@@ -67,6 +72,9 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
 
     func testModelsDevUnitsAndPrecedence() throws {
         let entries = try PricingParser.modelsDev(Data(modelsFixture.utf8))
+        XCTAssertNil(entries["alpha"])
+        XCTAssertNil(entries["anthropic/alpha"])
+        XCTAssertNil(entries["inputonly"])
         XCTAssertEqual(entries["beta"], entries["anthropic/beta"])
         XCTAssertEqual(entries["beta"], ModelPricingEntry(
             inputCostPerToken: 2e-6, outputCostPerToken: 8e-6, cacheCreationInputTokenCost: 3e-6,
@@ -90,7 +98,9 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         let catalog = try await fixtureStore(url).refresh()
         let reloaded = await PricingCatalogStore(storageURL: url).load()
         XCTAssertEqual(reloaded, catalog)
-        XCTAssertEqual(catalog.modelCount, 12)
+        XCTAssertEqual(catalog.modelCount, 10) // Four LiteLLM keys and six qualified models.dev IDs.
+        XCTAssertEqual(catalog.pricing(for: "beta")?.inputCostPerToken, 2e-6)
+        XCTAssertEqual(catalog.pricing(for: "alpha")?.outputCostPerToken, 8e-6)
         XCTAssertEqual(catalog.pricing(for: "openrouter/beta")?.inputCostPerToken, 99e-6)
         XCTAssertEqual(catalog.pricing(for: "  ALPHA ")?.inputCostPerToken, 2e-6)
         XCTAssertEqual(catalog.pricing(for: "openrouter/anthropic/alpha")?.inputCostPerToken, 2e-6)
@@ -105,9 +115,10 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
             }
             if tag == "M2" { return response(request, "", "M2", status: 304) }
             XCTAssertEqual(tag, "M1")
-            return response(request, #"{"openai":{"models":{"new":{"cost":{"input":42}}}}}"#, "M2")
+            return response(request, #"{"openai":{"models":{"new":{"cost":{"input":42,"output":84}}}}}"#, "M2")
         }
         let mixed = try await store.refresh()
+        XCTAssertEqual(mixed.modelCount, 5)
         XCTAssertEqual(mixed.litellmEntries, catalog.litellmEntries)
         XCTAssertNil(mixed.pricing(for: "beta"))
         XCTAssertEqual(mixed.pricing(for: "new")?.inputCostPerToken, 42e-6)
@@ -116,6 +127,25 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         XCTAssertEqual(both.modelsDevEntries, mixed.modelsDevEntries)
         XCTAssertEqual(both.modelsDevETag, "M2")
         XCTAssertEqual(both.litellmETag, "L1")
+    }
+
+    func testLegacyCatalogKeepsCompletePricesAndRecountsAliases() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "catalog")
+        let complete = ModelPricingEntry(inputCostPerToken: 2e-6, outputCostPerToken: 3e-6)
+        let old = PricingCatalog(
+            schemaVersion: 1, syncedAt: fixedNow, modelCount: 5, litellmETag: "L1", modelsDevETag: "M1",
+            litellmEntries: ["alpha": .init(inputCostPerToken: 1), "beta": complete],
+            modelsDevEntries: ["alpha": complete, "openai/alpha": complete, "gamma": complete, "openai/gamma": complete])
+        try JSONEncoder().encode(old).write(to: url)
+        let loaded = await PricingCatalogStore(storageURL: url).load()
+        XCTAssertEqual(loaded?.modelCount, 3)
+        XCTAssertEqual(loaded?.syncedAt, fixedNow)
+        XCTAssertEqual(loaded?.pricing(for: "alpha"), complete)
+        XCTAssertEqual(loaded?.pricing(for: "beta"), complete)
+        XCTAssertNil(loaded?.litellmETag)
+        XCTAssertEqual(loaded?.modelsDevETag, "M1")
     }
 
     func testFailedRefreshPreservesCatalog() async throws {
@@ -141,24 +171,41 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         }
     }
 
+    func testConfigSearchOrderAndProjectsNormalization() {
+        let cwd = URL(fileURLWithPath: "/work", isDirectory: true)
+        let home = URL(fileURLWithPath: "/home/test", isDirectory: true)
+        func paths(_ environment: [String: String]) -> [String] {
+            CCUsageConfigMerger.configURLs(environment: environment, home: home, currentDirectory: cwd).map(\.path)
+        }
+        let local = "/work/.ccusage/ccusage.json"
+        XCTAssertEqual(paths(["CLAUDE_CONFIG_DIR": " , /one//projects///,  , ~/two/projects/, /a:b/, ~, ",
+                              "XDG_CONFIG_HOME": "/ignored"]),
+                       [local, "/one/ccusage.json", "/home/test/two/ccusage.json", "/a:b/ccusage.json",
+                        "/home/test/ccusage.json"])
+        XCTAssertEqual(paths(["XDG_CONFIG_HOME": "/config"]),
+                       [local, "/config/claude/ccusage.json", "/home/test/.claude/ccusage.json"])
+        let defaults = [local, "/home/test/.config/claude/ccusage.json", "/home/test/.claude/ccusage.json"]
+        XCTAssertEqual(paths([:]), defaults)
+        XCTAssertEqual(paths(["CLAUDE_CONFIG_DIR": " , , "]), defaults)
+    }
+
     func testUserConfigurationWins() throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let urls = CCUsageConfigMerger.configURLs(
-            environment: ["CLAUDE_CONFIG_DIR": "/one:/two", "XDG_CONFIG_HOME": "/config"], home: dir)
-        XCTAssertEqual(urls.map(\.path), ["/one/ccusage.json", "/two/ccusage.json", "/config/claude/ccusage.json",
-                                         dir.path + "/.claude/ccusage.json"])
         let bad = dir.appending(path: "bad")
         try Data("[]".utf8).write(to: bad)
         let user = dir.appending(path: "user")
         let source = #"""
         {"$schema":"example","commands":{"daily":{"json":true}},
-         "defaults":{"offline":true,"pricingOverrides":{"alpha":{"inputCostPerToken":7}}}}
+         "defaults":{"offline":true,"pricingOverrides":{"ALPHA":{"inputCostPerToken":7},
+         "OpenAI/GPT-5":{"inputCostPerToken":9}}}}
         """#
         try Data(source.utf8).write(to: user)
         let output = dir.appending(path: "cache/merged")
         let merger = CCUsageConfigMerger(mergedConfigURL: output, userConfigURLs: [bad, user])
-        try merger.write(overrides: ["alpha": .init(outputCostPerToken: 1), "beta": .init(inputCostPerToken: 2)])
+        let candidate = ModelPricingEntry(inputCostPerToken: 2, outputCostPerToken: 3)
+        try merger.write(overrides: ["alpha": candidate, "anthropic/Alpha": candidate, "gpt-5": candidate,
+                                     "openrouter/openai/gpt-5": candidate, "beta": candidate])
         let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: output)) as? [String: Any])
         XCTAssertEqual(config["$schema"] as? String, "example")
         XCTAssertEqual(config["commands"] as? [String: [String: Bool]], ["daily": ["json": true]])
@@ -166,7 +213,8 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         let defaults = try XCTUnwrap(config["defaults"] as? [String: Any])
         XCTAssertEqual(defaults["offline"] as? Bool, true)
         XCTAssertEqual(defaults["pricingOverrides"] as? [String: [String: Double]],
-                       ["alpha": ["inputCostPerToken": 7], "beta": ["inputCostPerToken": 2]])
+                       ["ALPHA": ["inputCostPerToken": 7], "OpenAI/GPT-5": ["inputCostPerToken": 9],
+                        "beta": ["inputCostPerToken": 2, "outputCostPerToken": 3]])
         XCTAssertEqual(try String(contentsOf: user, encoding: .utf8), source)
     }
 
@@ -228,5 +276,228 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         XCTAssertEqual(final.count, 8)
         XCTAssertFalse(final.dropLast().last?.contains("--config") ?? true)
         XCTAssertTrue(try XCTUnwrap(final.last).hasSuffix("--config " + config.path))
+    }
+}
+
+extension PricingCatalogTests {
+    func testPricingErrorUsesCurrentLocale() {
+        let failures: [(PricingCatalogError, String, String)] = [
+            (.request("LiteLLM", "timeout"), "Could not reach LiteLLM", "无法连接到 LiteLLM"),
+            (.invalidData("models.dev"), "Invalid pricing data from models.dev", "models.dev 返回的价格数据无效"),
+            (.storage("disk"), "Could not save pricing data", "无法保存价格数据")
+        ]
+        for (error, english, chinese) in failures {
+            XCTAssertEqual(error.summary(locale: Locale(identifier: "en")), english)
+            XCTAssertEqual(error.summary(locale: Locale(identifier: "zh-Hans")), chinese)
+        }
+    }
+
+    func testConcurrentRefreshSharesBothRequestsAndCommit() async throws {
+        actor Requests {
+            var counts: [String: Int] = [:]
+            func record(_ host: String) -> Int {
+                counts[host, default: 0] += 1
+                return counts[host]!
+            }
+        }
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "catalog")
+        _ = try await fixtureStore(url).refresh()
+        let requests = Requests()
+        let store = PricingCatalogStore(storageURL: url) { request in
+            let host = try XCTUnwrap(request.url?.host)
+            let count = await requests.record(host)
+            // A second, overlapping download would return a late 304 for the old ETag.
+            if count > 1 {
+                try await Task.sleep(for: .milliseconds(200))
+                return response(request, "", "stale", status: 304)
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            if host == "models.dev" { return response(request, "", "M1", status: 304) }
+            return response(request, #"{"updated":{"input_cost_per_token":1,"output_cost_per_token":2}}"#, "L2")
+        }
+        async let a = store.refresh()
+        async let b = store.refresh()
+        let (first, second) = try await (a, b)
+        let counts = await requests.counts
+        XCTAssertEqual(counts, ["models.dev": 1, "raw.githubusercontent.com": 1])
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.litellmETag, "L2")
+        XCTAssertEqual(first.pricing(for: "updated")?.outputCostPerToken, 2)
+        let inMemory = await store.load()
+        let onDisk = await PricingCatalogStore(storageURL: url).load()
+        XCTAssertEqual(inMemory, first)
+        XCTAssertEqual(onDisk, first)
+    }
+}
+
+private struct DeltaFixture {
+    let directory: URL
+    let config: URL
+    let provider: CCUsageCLIProvider
+    let executable: URL
+    var options = UsageQueryOptions()
+
+    init(in directory: URL) async throws {
+        self.directory = directory
+        config = directory.appending(path: "merged.json")
+        options.includeProjects = false
+        let store = fixtureStore(directory.appending(path: "catalog"))
+        _ = try await store.refresh()
+        let stub = try script(#"""
+        cd "$(dirname "$0")/../.." || exit 1
+        tokens='"inputTokens":1,"outputTokens":0,"cacheCreationTokens":0,"cacheReadTokens":0'
+        totals="$tokens,\"totalTokens\":1"
+        case "$*" in
+          *--config*)
+            echo config >> calls
+            if test -f pause; then exec sleep 20; fi
+            if test -f reject; then exit 2; fi
+            echo "{\"totals\":{$totals,\"totalCost\":5}}";;
+          *--offline*)
+            echo plain >> calls
+            echo "{\"totals\":{$totals,\"totalCost\":1,\"unpricedModels\":[\"alpha\",\"gpt-5\",\"beta\",\"priced\"]},
+                   \"weekly\":[{$totals,\"period\":\"2026-W03\",\"agent\":\"all\",
+                     \"modelsUsed\":[\"alpha\",\"anthropic/beta\"],
+                     \"agents\":[{$totals,\"agent\":\"codex\",\"modelBreakdowns\":[
+                       {$tokens,\"modelName\":\"OpenAI/GPT-5\",\"missingPricing\":false}]}]}],
+                   \"session\":[{$totals,\"period\":\"today\",\"agent\":\"claude\",\"modelBreakdowns\":[
+                     {$tokens,\"modelName\":\"PRICED\"}]}]}";;
+          *)
+            echo online >> calls
+            echo "{\"totals\":{$totals,\"totalCost\":9}}";;
+        esac
+        """#, in: directory)
+        executable = directory.appending(path: ".bun/bin/ccusage")
+        try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: stub, to: executable)
+        let resolver = CCUsageExecutableResolver(home: directory, isExecutable: { path in
+            path.hasPrefix(directory.path + "/") && FileManager.default.isExecutableFile(atPath: path)
+        }, shellProbe: { _ in nil })
+        provider = CCUsageCLIProvider(mode: .autoDetect, resolver: resolver, pricingStore: store,
+                                      mergedConfigURL: config, userConfigURLs: [])
+    }
+
+    func calls() throws -> [String] {
+        try String(contentsOf: directory.appending(path: "calls"), encoding: .utf8)
+            .split(separator: "\n").map(String.init)
+    }
+
+    func fetch() async throws -> RawUsagePayload {
+        try await provider.fetchRawPayload(options: options)
+    }
+}
+
+extension PricingCatalogTests {
+    func testNoOverridesShadowExistingModelPrices() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        _ = try await fixture.fetch()
+        typealias Config = [String: [String: [String: ModelPricingEntry]]]
+        let config = try JSONDecoder().decode(Config.self, from: Data(contentsOf: fixture.config))
+        let overrides = try XCTUnwrap(config["defaults"]?["pricingOverrides"])
+        // Agent breakdown protects openai/gpt-5, modelsUsed protects anthropic/beta,
+        // and a session breakdown with no missingPricing flag protects PRICED.
+        XCTAssertEqual(Set(overrides.keys), ["alpha"])
+    }
+
+    func testFailedColdRetryKeepsFirstReportAndLeavesCacheCold() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        let reject = dir.appending(path: "reject")
+        try Data().write(to: reject)
+        let first = try await fixture.fetch()
+        XCTAssertEqual(first.unified.totals.totalCost, 1)
+        XCTAssertEqual(first.warnings.count, 1)
+        XCTAssertTrue(try XCTUnwrap(first.warnings.first).hasPrefix("pricing-config:"))
+        try FileManager.default.removeItem(at: reject)
+        let second = try await fixture.fetch()
+        XCTAssertEqual(second.unified.totals.totalCost, 5)
+        XCTAssertEqual(try fixture.calls(), ["plain", "config", "plain", "config"])
+    }
+
+    func testWarmFailureFallsBackOnceAndClearsCache() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        _ = try await fixture.fetch()
+        let reject = dir.appending(path: "reject")
+        try Data().write(to: reject)
+        let fallback = try await fixture.fetch()
+        XCTAssertEqual(fallback.unified.totals.totalCost, 1)
+        XCTAssertTrue(try XCTUnwrap(fallback.warnings.last).hasPrefix("pricing-config:"))
+        try FileManager.default.removeItem(at: reject)
+        _ = try await fixture.fetch()
+        XCTAssertEqual(try fixture.calls(), ["plain", "config", "config", "plain", "plain", "config"])
+    }
+
+    func testColdAndWarmConfigWriteFailuresKeepReports() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        try FileManager.default.createDirectory(at: fixture.config, withIntermediateDirectories: false)
+        let cold = try await fixture.fetch()
+        XCTAssertEqual(cold.unified.totals.totalCost, 1)
+        XCTAssertEqual(cold.warnings.count, 1)
+        try FileManager.default.removeItem(at: fixture.config)
+        _ = try await fixture.fetch()
+        try FileManager.default.removeItem(at: fixture.config)
+        try FileManager.default.createDirectory(at: fixture.config, withIntermediateDirectories: false)
+        let warm = try await fixture.fetch()
+        XCTAssertEqual(warm.unified.totals.totalCost, 1)
+        XCTAssertEqual(warm.warnings.count, 1)
+        XCTAssertEqual(try fixture.calls(), ["plain", "plain", "config", "plain"])
+    }
+
+    func testCancelledConfigPassDoesNotFallBackOrChangeCache() async throws {
+        for warm in [false, true] {
+            let dir = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fixture = try await DeltaFixture(in: dir)
+            if warm { _ = try await fixture.fetch() }
+            let pause = dir.appending(path: "pause")
+            try Data().write(to: pause)
+            let task = Task { try await fixture.fetch() }
+            let expected = warm ? ["plain", "config", "config"] : ["plain", "config"]
+            let deadline = ContinuousClock.now + .seconds(5)
+            while (try? fixture.calls()) != expected && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            task.cancel()
+            do { _ = try await task.value; XCTFail("Expected cancellation") }
+            catch is CancellationError {}
+            catch CCUsageError.cancelled {}
+            XCTAssertEqual(try fixture.calls(), expected)
+            try FileManager.default.removeItem(at: pause)
+            _ = try await fixture.fetch()
+            XCTAssertEqual(try fixture.calls(), expected + (warm ? ["config"] : ["plain", "config"]))
+        }
+    }
+
+    func testOfflineToOnlineStartsWithoutOverrides() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var fixture = try await DeltaFixture(in: dir)
+        _ = try await fixture.fetch()
+        fixture.options.offline = false
+        let online = try await fixture.fetch()
+        XCTAssertEqual(online.unified.totals.totalCost, 9)
+        XCTAssertEqual(try fixture.calls(), ["plain", "config", "online"])
+    }
+
+    func testExecutableChangeInvalidatesWarmCache() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        _ = try await fixture.fetch()
+        let next = dir.appending(path: ".local/bin/ccusage")
+        try FileManager.default.createDirectory(at: next.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: fixture.executable, to: next)
+        _ = try await fixture.fetch()
+        XCTAssertEqual(try fixture.calls(), ["plain", "config", "plain", "config"])
     }
 }

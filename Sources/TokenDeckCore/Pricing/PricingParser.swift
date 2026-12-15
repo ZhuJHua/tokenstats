@@ -23,7 +23,7 @@ enum PricingParser {
             func cost(_ field: String) -> Double? { number(row[field]) }
             let input = cost("input_cost_per_token")
             let output = cost("output_cost_per_token")
-            guard input != nil || output != nil else { continue }
+            guard input != nil && output != nil else { continue }
             entries[key.lowercased()] = ModelPricingEntry(
                 inputCostPerToken: input, outputCostPerToken: output,
                 cacheCreationInputTokenCost: cost("cache_creation_input_token_cost"),
@@ -68,7 +68,7 @@ enum PricingParser {
         func perToken(_ value: Any?) -> Double? { number(value).map { $0 / 1_000_000 } }
         let input = perToken(cost["input"])
         let output = perToken(cost["output"])
-        guard input != nil || output != nil else { return nil }
+        guard input != nil && output != nil else { return nil }
         return ModelPricingEntry(
             inputCostPerToken: input, outputCostPerToken: output,
             cacheCreationInputTokenCost: perToken(cost["cache_write"]),
