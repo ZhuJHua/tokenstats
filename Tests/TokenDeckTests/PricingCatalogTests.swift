@@ -95,7 +95,10 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appending(path: "nested/catalog.json")
-        let catalog = try await fixtureStore(url).refresh()
+        let initial = try await fixtureStore(url).refreshDetailed()
+        XCTAssertTrue(initial.didUpdate)
+        XCTAssertNil(initial.warning)
+        let catalog = initial.catalog
         let reloaded = await PricingCatalogStore(storageURL: url).load()
         XCTAssertEqual(reloaded, catalog)
         XCTAssertEqual(catalog.modelCount, 10) // Four LiteLLM keys and six qualified models.dev IDs.
@@ -117,12 +120,18 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
             XCTAssertEqual(tag, "M1")
             return response(request, #"{"openai":{"models":{"new":{"cost":{"input":42,"output":84}}}}}"#, "M2")
         }
-        let mixed = try await store.refresh()
+        let change = try await store.refreshDetailed()
+        XCTAssertTrue(change.didUpdate)
+        XCTAssertNil(change.warning)
+        let mixed = change.catalog
         XCTAssertEqual(mixed.modelCount, 5)
         XCTAssertEqual(mixed.litellmEntries, catalog.litellmEntries)
         XCTAssertNil(mixed.pricing(for: "beta"))
         XCTAssertEqual(mixed.pricing(for: "new")?.inputCostPerToken, 42e-6)
-        let both = try await store.refresh()
+        let unchanged = try await store.refreshDetailed()
+        XCTAssertFalse(unchanged.didUpdate)
+        XCTAssertNil(unchanged.warning)
+        let both = unchanged.catalog
         XCTAssertEqual(both.litellmEntries, mixed.litellmEntries)
         XCTAssertEqual(both.modelsDevEntries, mixed.modelsDevEntries)
         XCTAssertEqual(both.modelsDevETag, "M2")
@@ -193,6 +202,55 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         }
     }
 
+    func testPartialColdCatalogRecoversMissingSourceOnNextLaunch() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "catalog")
+        let cold = PricingCatalogStore(storageURL: url) { request in
+            if request.url?.host == "models.dev" { throw URLError(.timedOut) }
+            return response(request, liteFixture, "L1")
+        }
+        let partial = try await cold.refreshDetailed()
+        XCTAssertNotNil(partial.warning)
+        XCTAssertTrue(partial.catalog.modelsDevEntries.isEmpty)
+        let relaunched = fixtureStore(url)
+        let persisted = await relaunched.load()
+        XCTAssertEqual(persisted, partial.catalog)
+        let recovered = try await relaunched.refreshDetailed()
+        XCTAssertNil(recovered.warning)
+        XCTAssertTrue(recovered.didUpdate)
+        XCTAssertEqual(recovered.catalog.litellmEntries, partial.catalog.litellmEntries)
+        XCTAssertFalse(recovered.catalog.litellmEntries.isEmpty)
+        XCTAssertFalse(recovered.catalog.modelsDevEntries.isEmpty)
+        XCTAssertEqual(recovered.catalog.modelsDevETag, "M1")
+        let disk = await PricingCatalogStore(storageURL: url).load()
+        XCTAssertEqual(disk, recovered.catalog)
+    }
+
+    func testNotModifiedAndTimeoutWarnWithoutAdvancingSync() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "catalog")
+        let original = try await fixtureStore(url).refresh()
+        let bytes = try Data(contentsOf: url)
+        for failedHost in ["models.dev", "raw.githubusercontent.com"] {
+            let store = PricingCatalogStore(storageURL: url) { request in
+                if request.url?.host == failedHost { throw URLError(.timedOut) }
+                let tag = try XCTUnwrap(request.value(forHTTPHeaderField: "If-None-Match"))
+                return response(request, "", tag, status: 304)
+            }
+            let result = try await store.refreshDetailed()
+            XCTAssertFalse(result.didUpdate)
+            guard case .request(let source, _) = result.warning else { return XCTFail("Missing warning") }
+            XCTAssertEqual(source, failedHost == "models.dev" ? "models.dev" : "LiteLLM")
+            XCTAssertEqual(result.catalog.syncedAt, original.syncedAt)
+            XCTAssertEqual(result.catalog, original)
+            let cached = await store.load()
+            XCTAssertEqual(cached, original)
+            XCTAssertEqual(try Data(contentsOf: url), bytes)
+        }
+    }
+
     func testWarmPartialRefreshPreservesFailedSourceAndTag() async throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -202,7 +260,11 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
             if request.url?.host == "models.dev" { return response(request, "", "M2", status: 500) }
             return response(request, #"{"new":{"input_cost_per_token":1,"output_cost_per_token":2}}"#, "L2")
         }
-        let updated = try await store.refresh()
+        let result = try await store.refreshDetailed()
+        XCTAssertTrue(result.didUpdate)
+        XCTAssertEqual(result.warning, .request("models.dev", "HTTP 500"))
+        let updated = result.catalog
+        XCTAssertGreaterThan(updated.syncedAt, original.syncedAt)
         XCTAssertEqual(Array(updated.litellmEntries.keys), ["new"])
         XCTAssertEqual(updated.litellmETag, "L2")
         XCTAssertEqual(updated.modelsDevEntries, original.modelsDevEntries)

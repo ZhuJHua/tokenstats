@@ -176,6 +176,7 @@ struct Preferences: Codable, Equatable {
     @ObservationIgnored private var provider: CCUsageCLIProvider
     @ObservationIgnored private var coordinator: RefreshCoordinator
     private(set) var pricingSyncedAt: Date?
+    private(set) var hasAllPricingSources = false
     private(set) var pricingModelCount = 0
     private(set) var refreshingPricing = false
     private(set) var pricingError: PricingCatalogError?
@@ -214,6 +215,7 @@ struct Preferences: Codable, Equatable {
     private func applyPricing(_ catalog: PricingCatalog) {
         pricingSyncedAt = catalog.syncedAt
         pricingModelCount = catalog.modelCount
+        hasAllPricingSources = !catalog.litellmEntries.isEmpty && !catalog.modelsDevEntries.isEmpty
     }
 
     func refreshPricingCatalog() { refreshPricingCatalog(silent: false) }
@@ -221,12 +223,17 @@ struct Preferences: Codable, Equatable {
     private func refreshPricingCatalog(silent: Bool) {
         guard !refreshingPricing else { return }
         refreshingPricing = true
-        pricingError = nil
+        attemptedAutoPricingSync = true
+        if !silent { pricingError = nil }
         Task {
             defer { refreshingPricing = false }
             do {
-                applyPricing(try await pricingStore.refresh())
-                if !silent { notify("Pricing & models refreshed") }
+                let previousSyncedAt = pricingSyncedAt
+                let result = try await pricingStore.refreshDetailed()
+                applyPricing(result.catalog)
+                if !silent || result.warning == nil { pricingError = result.warning }
+                if !silent && result.warning == nil { notify("Pricing & models refreshed") }
+                guard result.didUpdate || previousSyncedAt == nil else { return }
                 // An in-flight query may already have read the previous catalog.
                 if inFlight != nil { configureProvider() }
                 refresh(manual: false)
@@ -328,9 +335,8 @@ struct Preferences: Codable, Equatable {
             case .success(let incoming):
                 let payload = incoming.retainingFailedReports(from: raw)
                 raw = payload
-                if pricingSyncedAt == nil, !attemptedAutoPricingSync, !refreshingPricing,
+                if pricingSyncedAt == nil || !hasAllPricingSources, !attemptedAutoPricingSync, !refreshingPricing,
                    prefs.cost != .hide, filter.costMode != .hide, !payload.unified.pricingStatus.missing.isEmpty {
-                    attemptedAutoPricingSync = true
                     refreshPricingCatalog(silent: true)
                 }
                 lastUpdated = payload.fetchedAt

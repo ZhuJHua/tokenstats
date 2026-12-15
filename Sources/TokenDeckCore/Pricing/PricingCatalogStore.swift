@@ -1,6 +1,6 @@
 import Foundation
 
-public enum PricingCatalogError: LocalizedError {
+public enum PricingCatalogError: LocalizedError, Equatable {
     case request(String, String)
     case invalidData(String)
     case storage(String)
@@ -22,12 +22,19 @@ public enum PricingCatalogError: LocalizedError {
     }
 }
 
+public struct PricingRefreshResult: Equatable, Sendable {
+    public let catalog: PricingCatalog
+    public let warning: PricingCatalogError?
+    /// At least one source returned a validated HTTP 200 payload.
+    public let didUpdate: Bool
+}
+
 public actor PricingCatalogStore {
     public typealias FetchData = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
     private let storageURL: URL
     private let fetchData: FetchData
     private var cached: PricingCatalog?
-    private var inFlightRefresh: Task<PricingCatalog, Error>?
+    private var inFlightRefresh: Task<PricingRefreshResult, Error>?
 
     public init(storageURL: URL = URL.applicationSupportDirectory.appending(path: "TokenDeck/pricing_catalog_v1.json"),
                 fetchData: @escaping FetchData = { request in
@@ -50,8 +57,12 @@ public actor PricingCatalogStore {
     }
 
     public func refresh() async throws -> PricingCatalog {
+        try await refreshDetailed().catalog
+    }
+
+    public func refreshDetailed() async throws -> PricingRefreshResult {
         try Task.checkCancellation()
-        let task: Task<PricingCatalog, Error>
+        let task: Task<PricingRefreshResult, Error>
         if let existing = inFlightRefresh {
             task = existing
         } else {
@@ -67,7 +78,7 @@ public actor PricingCatalogStore {
         return try result.get()
     }
 
-    private func refreshCatalog() async throws -> PricingCatalog {
+    private func refreshCatalog() async throws -> PricingRefreshResult {
         let previous = load()
         async let lite = download(
             "LiteLLM", url: URL(string: "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json")!,
@@ -77,26 +88,49 @@ public actor PricingCatalogStore {
             etag: previous?.modelsDevETag, entries: previous?.modelsDevEntries, parse: PricingParser.modelsDev)
         let (liteResult, modelsResult) = await (lite, models)
         try Task.checkCancellation()
-        if case .failure(let error) = liteResult, case .failure = modelsResult { throw error }
-        let a: Source = (try? liteResult.get()) ?? (previous?.litellmEntries ?? [:], previous?.litellmETag)
-        let b: Source = (try? modelsResult.get()) ?? (previous?.modelsDevEntries ?? [:], previous?.modelsDevETag)
-        guard !a.entries.isEmpty || !b.entries.isEmpty else { throw PricingCatalogError.invalidData("LiteLLM / models.dev") }
+        let liteSource: Source
+        let modelsSource: Source
+        let warning: PricingCatalogError?
+        switch (liteResult, modelsResult) {
+        case (.failure(let error), .failure):
+            throw error
+        case (.failure(let error), .success(let models)):
+            liteSource = (previous?.litellmEntries ?? [:], previous?.litellmETag, false)
+            modelsSource = models
+            warning = error
+        case (.success(let lite), .failure(let error)):
+            liteSource = lite
+            modelsSource = (previous?.modelsDevEntries ?? [:], previous?.modelsDevETag, false)
+            warning = error
+        case (.success(let lite), .success(let models)):
+            liteSource = lite
+            modelsSource = models
+            warning = nil
+        }
+
+        let didUpdate = liteSource.updated || modelsSource.updated
+        // A single 304 cannot confirm that the entire cached catalog is current.
+        if !didUpdate, let warning, let previous {
+            return PricingRefreshResult(catalog: previous, warning: warning, didUpdate: false)
+        }
+
         let catalog = PricingCatalog(
             schemaVersion: 1, syncedAt: Date(),
-            modelCount: PricingCatalog.canonicalCount(liteLLM: a.entries, modelsDev: b.entries),
-            litellmETag: a.etag, modelsDevETag: b.etag, litellmEntries: a.entries, modelsDevEntries: b.entries)
+            modelCount: PricingCatalog.canonicalCount(liteLLM: liteSource.entries, modelsDev: modelsSource.entries),
+            litellmETag: liteSource.etag, modelsDevETag: modelsSource.etag,
+            litellmEntries: liteSource.entries, modelsDevEntries: modelsSource.entries)
         do {
             try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             try JSONEncoder().encode(catalog).write(to: storageURL, options: .atomic)
         } catch { throw PricingCatalogError.storage(error.localizedDescription) }
         cached = catalog
-        return catalog
+        return PricingRefreshResult(catalog: catalog, warning: warning, didUpdate: didUpdate)
     }
 
     private typealias Entries = [String: ModelPricingEntry]
 
-    private typealias Source = (entries: Entries, etag: String?)
+    private typealias Source = (entries: Entries, etag: String?, updated: Bool)
 
     private nonisolated func download(
         _ source: String, url: URL, etag: String?, entries: Entries?,
@@ -113,10 +147,10 @@ public actor PricingCatalogStore {
         switch response.statusCode {
         case 304:
             guard let entries, !entries.isEmpty else { return .failure(.invalidData(source)) }
-            return .success((entries, updatedTag ?? etag))
+            return .success((entries, updatedTag ?? etag, false))
         case 200:
             guard let parsed = try? parse(data), !parsed.isEmpty else { return .failure(.invalidData(source)) }
-            return .success((parsed, updatedTag))
+            return .success((parsed, updatedTag, true))
         default:
             return .failure(.request(source, "HTTP \(response.statusCode)"))
         }

@@ -31,7 +31,10 @@ extension CCUsageModelBreakdown: TokenFields {
     }
 }
 extension ModelSummary {
+    package var isFullyUnpriced: Bool { provenance == .unpriced && (usage.cost ?? 0) <= 0 }
+
     package func ranksBefore(_ other: ModelSummary, byCost: Bool) -> Bool {
+        if byCost && isFullyUnpriced != other.isFullyUnpriced { return !isFullyUnpriced }
         let cost = usage.cost ?? 0
         let otherCost = other.usage.cost ?? 0
         if byCost && cost != otherCost { return cost > otherCost }

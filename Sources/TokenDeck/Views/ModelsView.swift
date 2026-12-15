@@ -58,8 +58,8 @@ struct ModelsView: View {
             return models.sorted(using: order)
         }
         return models.sorted { lhs, rhs in
-            if costOrder && (lhs.provenance == .unpriced) != (rhs.provenance == .unpriced) {
-                return rhs.provenance == .unpriced
+            if costOrder && lhs.isFullyUnpriced != rhs.isFullyUnpriced {
+                return rhs.isFullyUnpriced
             }
             if order.order == .forward {
                 let comparison = order.compare(lhs, rhs)
@@ -97,7 +97,7 @@ struct ModelsView: View {
             .init("Tokens", 105, \.usage.totalTokens) { row, _ in TDFormat.tokens(row.usage.totalTokens) },
         ]
         if costs {
-            columns.append(.init("Cost", 120, \.cost, muted: { $0.provenance == .unpriced }) {
+            columns.append(.init("Cost", 120, \.cost, muted: { $0.isFullyUnpriced }) {
                 $0.costLabel(locale: $1)
             })
         }

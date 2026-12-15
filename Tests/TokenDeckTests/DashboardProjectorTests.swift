@@ -149,6 +149,82 @@ final class DashboardProjectorTests: XCTestCase {
         XCTAssertTrue(s.costSparkline.isEmpty)
         XCTAssertTrue(s.models.contains { $0.provenance == .unpriced })
     }
+    func testChartSeriesFillsInactiveWeeksAndMonthsAcrossDST() throws {
+        let calendar = DashboardProjector.calendar(timeZone: try XCTUnwrap(TimeZone(identifier: "America/New_York")))
+        func date(_ month: Int, _ day: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: month, day: day))!
+        }
+        func bucket(_ date: Date, _ tokens: Int, _ cost: Double) -> UsageBucket {
+            UsageBucket(date: date, period: "", usage: UsageAmount(totalTokens: tokens, cost: cost),
+                        byAgent: [:], agentLabel: "", models: [], provenance: .calculated)
+        }
+        // Use dates inside each period to exercise the same start normalization as pointer selection.
+        for (unit, first, last, starts, end) in [
+            (Granularity.weekly, date(3, 4), date(3, 20), [date(3, 2), date(3, 9), date(3, 16)], date(3, 23)),
+            (.monthly, date(2, 28), date(4, 15), [date(2, 1), date(3, 1), date(4, 1)], date(5, 1)),
+            (.daily, date(3, 7), date(3, 9), [date(3, 7), date(3, 8), date(3, 9)], date(3, 10))
+        ] {
+            let samples = [bucket(last, 30, 3), bucket(first, 10, 1)]
+            let series = UsageBucket.chartSeries(samples, domain: starts[0]...end, unit: unit, calendar: calendar)
+            XCTAssertEqual(series.map { unit.periodStart($0.date, calendar: calendar) }, starts)
+            XCTAssertEqual(series.map(\.usage.totalTokens), [10, 0, 30])
+            XCTAssertEqual(series.map(\.usage.cost), [1, 0, 3])
+        }
+    }
+
+    func testMenuCostSegmentsKeepInactiveDaysAndBreakAtUnknownSpend() {
+        let inactive = UsageAmount()
+        let unknown = UsageAmount(totalTokens: 12)
+        let paid = UsageAmount(totalTokens: 15, cost: 2.5)
+        let free = UsageAmount(totalTokens: 8, cost: 0)
+        XCTAssertEqual(inactive.resolvedChartCost, 0)
+        XCTAssertNil(unknown.resolvedChartCost)
+        XCTAssertEqual(paid.resolvedChartCost, 2.5)
+        XCTAssertEqual(free.resolvedChartCost, 0)
+        let segments = UsageAmount.chartCostSegments([unknown, paid, inactive, unknown, unknown, free, unknown])
+        XCTAssertEqual(segments.map { $0.map(\.index) }, [[1, 2], [5]])
+        XCTAssertEqual(segments.map { $0.map(\.cost) }, [[2.5, 0], [0]])
+        XCTAssertTrue(UsageAmount.chartCostSegments([]).isEmpty)
+        XCTAssertTrue(UsageAmount.chartCostSegments([unknown]).isEmpty)
+    }
+
+    func testMixedPricingKeepsSpendAndRanksFreeBeforeFullyUnpriced() throws {
+        var payload = try fixturePayload()
+        let template = try XCTUnwrap(payload.unified.daily.flatMap(\.modelBreakdowns).first)
+        func row(_ name: String, tokens: Int, cost: Double, missing: Bool) -> CCUsageModelBreakdown {
+            var model = template
+            model.modelName = name
+            model.inputTokens = tokens
+            model.outputTokens = 0
+            model.cacheReadTokens = 0
+            model.cacheCreationTokens = 0
+            model.storedCost = nil
+            model.cost = cost
+            model.missingPricing = missing
+            return model
+        }
+        payload.unified.daily = Array(payload.unified.daily.suffix(2))
+        payload.unified.daily[0].modelBreakdowns = [
+            row("mixed", tokens: 500_000, cost: 12, missing: false),
+            row("free", tokens: 1, cost: 0, missing: false)
+        ]
+        payload.unified.daily[1].modelBreakdowns = [
+            row("mixed", tokens: 500_000, cost: 0, missing: true),
+            row("unknown", tokens: 2_000_000, cost: 0, missing: true)
+        ]
+        let snapshot = DashboardProjector.project(payload: payload, filter: .init(), now: fixedNow, calendar: utc)
+        let ranked = snapshot.modelDistribution(byCost: true).ranked
+        XCTAssertEqual(snapshot.models.map(\.name), ["mixed", "free", "unknown"])
+        XCTAssertEqual(ranked.map(\.name), snapshot.models.map(\.name))
+        XCTAssertEqual(ranked.map(\.isFullyUnpriced), [false, false, true])
+        let mixed = try XCTUnwrap(ranked.first)
+        XCTAssertEqual(mixed.provenance, .unpriced)
+        XCTAssertEqual(mixed.usage.cost, 12)
+        XCTAssertEqual(mixed.dollarsPerMillion, 12)
+        XCTAssertEqual(mixed.costShare, 1)
+        XCTAssertEqual(snapshot.modelDistribution(byCost: false).ranked.map(\.name), ["unknown", "mixed", "free"])
+    }
+
     func testCompositeScale() {
         let scale = UsageChartScale(tokens: 990, cost: 17, average: 21)
         XCTAssertEqual(scale.tokenUpper, 1000)

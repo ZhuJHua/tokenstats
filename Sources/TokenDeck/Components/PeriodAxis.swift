@@ -3,13 +3,6 @@ import SwiftUI
 import TokenDeckCore
 
 extension Granularity {
-    var component: Calendar.Component {
-        switch self {
-        case .daily: .day
-        case .weekly: .weekOfYear
-        case .monthly: .month
-        }
-    }
     func date(_ date: Date, locale: Locale) -> String {
         self == .monthly ? TDFormat.monthYear(date, locale: locale) : TDFormat.fullDate(date, locale: locale)
     }
@@ -20,7 +13,7 @@ struct PeriodAxis {
     let unit: Granularity
     let domain: ClosedRange<Date>
     private let count: Int
-    private let calendar = DashboardProjector.calendar()
+    let calendar = DashboardProjector.calendar()
     private let weekdays: Bool
     private let spansYears: Bool
 
@@ -63,7 +56,7 @@ struct PeriodAxis {
     }
 
     func periodStart(_ date: Date) -> Date {
-        calendar.dateInterval(of: unit.component, for: date)?.start ?? date
+        unit.periodStart(date, calendar: calendar)
     }
 
     func label(_ date: Date, locale: Locale) -> String {

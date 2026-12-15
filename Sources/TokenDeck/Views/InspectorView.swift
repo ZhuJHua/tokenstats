@@ -1,12 +1,12 @@
 import SwiftUI
 import TokenDeckCore
 
-extension PricingProvenance {
-    var label: String {
-        switch self {
+private extension ModelSummary {
+    var pricingLabel: String {
+        switch provenance {
         case .calculated: "Calculated"
         case .estimated: "Estimated"
-        case .unpriced: "Unpriced"
+        case .unpriced: isFullyUnpriced ? "Unpriced" : "Partially priced"
         case .stored: "Stored"
         }
     }
@@ -71,7 +71,7 @@ struct InspectorView: View {
     }
 
     @ViewBuilder private func summary(_ usage: UsageAmount, model: ModelSummary? = nil) -> some View {
-        let showCost = costs && model?.provenance != .unpriced
+        let showCost = costs && model?.isFullyUnpriced != true
         Text(usage.metric(costs: showCost, locale: locale)).readout()
             .accessibilityLabel(
                 locale.text(showCost ? "Cost" : "Tokens") + " " + usage.metric(costs: showCost, locale: locale))
@@ -92,8 +92,8 @@ struct InspectorView: View {
         if costs {
             VStack(spacing: 0) {
                 field("$/1M tok", model.costLabel(locale: locale, perMillion: true))
-                    .foregroundStyle(model.provenance == .unpriced ? TDColor.secondary : TDColor.ink)
-                field("Pricing provenance", locale.text(model.provenance.label))
+                    .foregroundStyle(model.isFullyUnpriced ? TDColor.secondary : TDColor.ink)
+                field("Pricing provenance", locale.text(model.pricingLabel))
             }
         }
         TokenMix(usage: model.usage)
@@ -141,7 +141,7 @@ struct InspectorView: View {
                     Text(L10n.modelDisplayName(model.name, locale: locale))
                     Spacer()
                     Text(costs ? model.costLabel(locale: locale) : TDFormat.tokens(model.usage.totalTokens))
-                        .foregroundStyle(costs && model.provenance == .unpriced ? TDColor.secondary : TDColor.ink)
+                        .foregroundStyle(costs && model.isFullyUnpriced ? TDColor.secondary : TDColor.ink)
                         .fixedSize()
                 }
             }

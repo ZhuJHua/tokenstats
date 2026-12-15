@@ -5,7 +5,7 @@ extension ModelSummary {
     func fraction(byCost: Bool) -> Double { byCost ? costShare ?? 0 : tokenShare }
 
     func costLabel(locale: Locale, perMillion: Bool = false) -> String {
-        provenance == .unpriced ? locale.text("Unpriced") : locale.money(perMillion ? dollarsPerMillion : usage.cost)
+        isFullyUnpriced ? locale.text("Unpriced") : locale.money(perMillion ? dollarsPerMillion : usage.cost)
     }
 }
 
@@ -23,7 +23,7 @@ struct ModelMetrics: View {
                 .foregroundStyle(byCost ? TDColor.secondary : TDColor.ink)
                 .frame(width: compact ? nil : 86, alignment: .trailing)
             if costs {
-                let active = byCost && model.provenance != .unpriced
+                let active = byCost && !model.isFullyUnpriced
                 if compact { Text(verbatim: " · ").foregroundStyle(TDColor.secondary) }
                 Text(model.costLabel(locale: locale))
                     .fontWeight(active ? .semibold : .regular)

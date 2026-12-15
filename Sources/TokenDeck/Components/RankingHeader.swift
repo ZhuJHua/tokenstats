@@ -9,6 +9,16 @@ struct RankingHeader: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            controls
+            if showRefresh, let error = store.pricingError {
+                Text(error.summary(locale: locale))
+                    .font(.system(size: 11.5)).foregroundStyle(TDColor.warning)
+            }
+        }
+    }
+
+    private var controls: some View {
         HStack(spacing: 12) {
             Heading(title)
             if showRefresh {

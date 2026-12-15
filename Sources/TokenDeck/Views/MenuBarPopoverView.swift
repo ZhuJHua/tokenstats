@@ -122,7 +122,7 @@ private struct MenuWeekChart: View {
 
     private func metrics(_ usage: UsageAmount) -> String {
         let tokens = TDFormat.tokens(usage.totalTokens)
-        return costs ? tokens + " · " + locale.money(usage.cost ?? 0) : tokens
+        return costs ? tokens + " · " + locale.money(usage.resolvedChartCost) : tokens
     }
 
     var body: some View {
@@ -153,7 +153,7 @@ private struct MenuWeekChart: View {
                     }
                 }
                 if costs {
-                    costLine(size: geo.size, selected: selected).allowsHitTesting(false).accessibilityHidden(true)
+                    costLine(selected: selected).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 if let focus {
                     HoverPill(
@@ -165,21 +165,29 @@ private struct MenuWeekChart: View {
         }.onDisappear { hover = nil }.onExitCommand { hover = nil }
     }
 
-    private func costLine(size: CGSize, selected: Date?) -> some View {
+    @ViewBuilder private func costLine(selected: Date?) -> some View {
         let days = week.dailyBars
-        let maximum = days.compactMap(\.usage.cost).max() ?? 0
-        let points = days.enumerated().map { index, day in
-            let ratio = maximum > 0 ? (day.usage.cost ?? 0) / maximum : 0
-            return CGPoint(x: (CGFloat(index) + 0.5) * size.width / CGFloat(days.count),
-                           y: 4 + (size.height - 8) * (1 - ratio))
-        }
-        return ZStack(alignment: .topLeading) {
-            Path { $0.addLines(points) }
-                .stroke(TDColor.accent, style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
-            ForEach(days.indices, id: \.self) { index in
-                let diameter: CGFloat = days[index].date == selected ? 7 : 5
-                Circle().fill(TDColor.accent).stroke(TDColor.surface, lineWidth: 1)
-                    .frame(width: diameter, height: diameter).position(points[index])
+        if !days.isEmpty {
+            let segments = UsageAmount.chartCostSegments(days.map(\.usage))
+            let maximum = segments.joined().map(\.cost).max() ?? 0
+            Canvas { context, size in
+                for segment in segments {
+                    let points = segment.map { point in
+                        let ratio = maximum > 0 ? point.cost / maximum : 0
+                        return CGPoint(x: (CGFloat(point.index) + 0.5) * size.width / CGFloat(days.count),
+                                       y: 4 + (size.height - 8) * (1 - ratio))
+                    }
+                    let line = Path { $0.addLines(points) }
+                    context.stroke(line, with: .color(TDColor.accent),
+                                   style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+                    for (point, center) in zip(segment, points) {
+                        let diameter: CGFloat = days[point.index].date == selected ? 7 : 5
+                        let dot = Path(ellipseIn: CGRect(x: center.x - diameter / 2, y: center.y - diameter / 2,
+                                                         width: diameter, height: diameter))
+                        context.fill(dot, with: .color(TDColor.accent))
+                        context.stroke(dot, with: .color(TDColor.surface), lineWidth: 1)
+                    }
+                }
             }
         }
     }

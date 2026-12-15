@@ -45,8 +45,8 @@ struct UsageChart: View {
     var body: some View {
         let axis = PeriodAxis(range: snapshot.range, unit: unit)
         let money = !agents.isEmpty && costs && byCost
-        let samples = rows.map { PeriodBar(row: $0, agents: agents, money: money) }
-        let periods = PeriodBar.dailySeries(samples, axis: axis)
+        let periods = UsageBucket.chartSeries(rows, domain: axis.domain, unit: unit, calendar: axis.calendar)
+            .map { PeriodBar(row: $0, agents: agents, money: money) }
         if let tokenPeak = periods.max(by: { $0.tokens < $1.tokens }),
            let costPeak = periods.max(by: { ($0.cost ?? 0) < ($1.cost ?? 0) }) {
             let average = costs && agents.isEmpty && unit == .daily ? snapshot.trendAverage : nil
@@ -93,30 +93,6 @@ private struct PeriodBar {
     let direct: Int
     let cached: Int
     let segments: [Segment]
-
-    private init(emptyDay: Date) {
-        date = emptyDay
-        cost = 0
-        tokens = 0
-        direct = 0
-        cached = 0
-        segments = []
-    }
-
-    static func dailySeries(_ samples: [PeriodBar], axis: PeriodAxis) -> [PeriodBar] {
-        guard axis.unit == .daily, !samples.isEmpty else { return samples }
-        let calendar = DashboardProjector.calendar()
-        var byDay: [Date: PeriodBar] = [:]
-        for sample in samples { byDay[calendar.startOfDay(for: sample.date)] = sample }
-        var day = calendar.startOfDay(for: axis.domain.lowerBound)
-        var series: [PeriodBar] = []
-        while day < axis.domain.upperBound {
-            series.append(byDay[day] ?? PeriodBar(emptyDay: day))
-            guard let next = calendar.dateInterval(of: .day, for: day)?.end, next > day else { break }
-            day = next
-        }
-        return series
-    }
 
     init(row: UsageBucket, agents: [String], money: Bool) {
         func amount(_ usage: UsageAmount) -> Double {
