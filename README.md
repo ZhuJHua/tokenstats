@@ -35,6 +35,8 @@ TokenStats 是一款原生 macOS 用量仪表盘，通过内置的 `ccusage` 汇
 Run these commands from the repository root. 在仓库根目录执行以下命令。
 
 ```sh
+git clone https://github.com/ZhuJHua/TokenStats.git
+cd TokenStats
 ./scripts/bundle_app.sh
 open build/TokenStats.app
 ```
@@ -109,7 +111,7 @@ Version 2 is planned to add a native Swift engine for reading agent JSONL logs a
 
 ## License
 
-TokenStats is released under the [MIT License](LICENSE).
+TokenStats is released under the [MIT License](LICENSE) © 2026 [ZhuJHua](https://github.com/ZhuJHua/TokenStats).
 
 ## Acknowledgements / 致谢
 
