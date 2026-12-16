@@ -1,4 +1,4 @@
-# TokenDeck — Native macOS SwiftUI Design Specification
+# TokenStats — Native macOS SwiftUI Design Specification
 
 ## Scheme B · Quiet monochrome Swiss editorial
 
@@ -17,8 +17,8 @@ Use flat paper, 10 pt corners, hairline rules and tabular figures for charts and
 
 ## 1. Brand Identity & App Iconography
 
-- **App Name**: `TokenDeck`
-- **Brand Mark (`TokenDeckMark`)**: Isometric 3-layer stacked deck glyph (`32×32` coordinate space):
+- **App Name**: `TokenStats`
+- **Brand Mark (`TokenStatsMark`)**: Isometric 3-layer stacked deck glyph (`32×32` coordinate space):
   - Top diamond (filled): `M3 10 L16 3 L29 10 L16 17 Z`
   - Middle chevron (stroked, `3.3pt`, `.round` join): `M3 14 L16 21 L29 14`
   - Bottom chevron (stroked, `3.3pt`, `.round` join): `M3 20 L16 27 L29 20`
@@ -118,7 +118,7 @@ Implement as a `TDColor` enum backed by Asset Catalog dynamic Color Sets (or `NS
 | Page Title (`H1`) | `26` (`24`–`32`) | `.semibold` (`650`) | `.default` | `-0.8` (`-0.035em`) | Top of each main view |
 | KPI Card Primary Value | `26` (`21`–`30`) | `.medium` (`550`) | `.monospaced` | `-1.2` (`-0.06em`) | `$142.86`, `84.6M`, `89.4%`, `64%` |
 | Inspector Hero Value | `24` | `.semibold` | `.monospaced` | `-0.8` | Total tokens in right-hand drawer |
-| Sidebar Brand / Inspector H2 | `20` | `.semibold` (`650`) | `.default` | `-0.7` | `TokenDeck` wordmark & inspector title |
+| Sidebar Brand / Inspector H2 | `20` | `.semibold` (`650`) | `.default` | `-0.7` | `TokenStats` wordmark & inspector title |
 | Donut Center Value | `17` | `.semibold` | `.monospaced` | `-0.8` (`-0.06em`) | Total or hovered model value |
 | Card Title (`H2`) / Popover Brand | `15` | `.semibold` (`620`) | `.default` | `-0.25` | Chart card & table card headings |
 | Sub-section Heading (`H3`) | `13` | `.semibold` (`620`) | `.default` | `-0.15` | Popover sections, Inspector subsections |
@@ -168,7 +168,7 @@ Implement as a `TDColor` enum backed by Asset Catalog dynamic Color Sets (or `NS
 ## 5. Surface 1: Main Window Dashboard (`NavigationSplitView`)
 
 ### 5.1 Translucent Sidebar (`212pt`)
-1. **Top Brand Lockup**: `TokenDeckMark` (`30×30`) + `"TokenDeck"` (`20pt` semibold), bottom margin `24pt`.
+1. **Top Brand Lockup**: `TokenStatsMark` (`30×30`) + `"TokenStats"` (`20pt` semibold), bottom margin `24pt`.
 2. **Section `WORKSPACE`** (`9pt` uppercase secondary):
    - `Overview`
    - `Usage & Trends`
@@ -231,7 +231,7 @@ Implement as a `TDColor` enum backed by Asset Catalog dynamic Color Sets (or `NS
     1. **Total usage**: `24pt` bold mono tokens + muted `· $cost`.
     2. **Token breakdown**: 4 rows (`Input`, `Output`, `Cache read`, `Cache write`) each with label, mono count, and `5pt` semantic-colored progress bar.
     3. **Context metadata**:
-       - Session/Project mode: `Working directory` (mono wrapping path e.g. `~/Developer/tokendeck`) + `Session duration` / `Combined session duration` (`Xh Ym`).
+       - Session/Project mode: `Working directory` (mono wrapping path e.g. `~/Developer/tokenstats`) + `Session duration` / `Combined session duration` (`Xh Ym`).
        - Model mode: `Pricing provenance` pill/tag + `Effective cost per million tokens` (`$X.XX`).
     4. **Model mix**: List of models used with right-aligned `%` share.
 
@@ -270,7 +270,7 @@ A quiet day shows `$0.00`, `0` tokens and `—` for cache hit rate. Fully unpric
 
 ### 6.2 Popover Panel Anatomy (`364pt` Fixed Width)
 1. **Header Row** (`padding-bottom: 14pt`, bottom `1pt` `hairlineBorder`):
-   - Left: `TokenDeckMark` (`22×22`) + `"TokenDeck"` (`15pt` semibold).
+   - Left: `TokenStatsMark` (`22×22`) + `"TokenStats"` (`15pt` semibold).
    - Middle: Tiny segmented range switcher (`Today` | `7D` | `30D`, `10pt`).
    - Right: Compact agent picker (`All` | `Claude` | `Codex`).
 2. **Hero Metric Strip** (`padding: 16pt 0 13pt`):
@@ -353,7 +353,7 @@ Because `ccusage --json` emits daily aggregates (`daily[]`) and 5-hour billing w
 | `⌘F` | Jump to `Sessions & Projects` and focus Search field |
 | `⌘,` | Open `Settings` view in Main Dashboard |
 | `⌥⌘T` | Toggle Dashboard window visibility (global shortcut via Settings) |
-| `⌘Q` | Quit TokenDeck |
+| `⌘Q` | Quit TokenStats |
 | `Esc` | Dismiss active tooltip, close Inspector drawer, or close modal sheet |
 
 ### State & Edge-Case Contract

@@ -1,4 +1,4 @@
-# TokenDeck — Technical Architecture (v1.0)
+# TokenStats — Technical Architecture (v1.0)
 
 > Open-source native macOS SwiftUI (macOS 14.0+ Sonoma, Swift 6) usage dashboard & `MenuBarExtra` utility powered by [`ccusage`](https://github.com/ccusage/ccusage) v20.x.
 
@@ -26,12 +26,12 @@ token_dashboard/
 │   ├── ARCHITECTURE.md                     # This document
 │   └── DESIGN_SPEC.md                      # Visual tokens, typography, layout & chart specs
 ├── scripts/
-│   └── bundle_app.sh                       # Builds release binary & assembles build/TokenDeck.app
+│   └── bundle_app.sh                       # Builds release binary & assembles build/TokenStats.app
 ├── Resources/
 │   ├── Info.plist                          # Bundle metadata, LSMinimumSystemVersion 14.0
 │   └── AppIcon.icns                        # macOS app icon
 ├── Sources/
-│   ├── TokenDeckCore/                      # Pure Foundation library (headless, unit-testable)
+│   ├── TokenStatsCore/                      # Pure Foundation library (headless, unit-testable)
 │   │   ├── Contracts/
 │   │   │   ├── UsageDataProvider.swift     # Protocol for v1.0 CLI & future v2.0 native engine
 │   │   │   ├── CLIStatus.swift             # Engine version and error diagnostics
@@ -48,10 +48,10 @@ token_dashboard/
 │   │   │   ├── DashboardProjector.swift    # Fast in-memory range/agent filtering, KPIs, deltas, models
 │   │   │   └── CalendarHeatmapBuilder.swift # Weeks × 7 days heatmap from daily[] + 5h blocks strip
 │   │   └── Cache/
-│   │       ├── SnapshotDiskCache.swift     # Actor-isolated JSON cache in ~/Library/Caches/TokenDeck/
+│   │       ├── SnapshotDiskCache.swift     # Actor-isolated JSON cache in ~/Library/Caches/TokenStats/
 │   │       └── RefreshCoordinator.swift    # Single-flight coalescing, polling timer, optional mtime watcher
-│   └── TokenDeck/                          # Executable SwiftUI macOS App target
-│       ├── TokenDeckApp.swift              # @main: Window("TokenDeck") + MenuBarExtra(.window) + Settings
+│   └── TokenStats/                          # Executable SwiftUI macOS App target
+│       ├── TokenStatsApp.swift              # @main: Window("TokenStats") + MenuBarExtra(.window) + Settings
 │       ├── AppDelegate.swift               # ActivationPolicy (.regular / .accessory) & Dock toggle
 │       ├── State/
 │       │   ├── DashboardStore.swift        # @MainActor @Observable view model
@@ -77,7 +77,7 @@ token_dashboard/
 │           ├── CalendarHeatmapView.swift
 │           └── BlockProgressCard.swift
 └── Tests/
-    └── TokenDeckTests/
+    └── TokenStatsTests/
         ├── Fixtures/                       # Captured anonymized ccusage v20.x --json outputs
         ├── CCUsageJSONDecodingTests.swift  # Unified, blocks, instances, --no-cost, unpriced/estimated
         ├── ExecutableResolverTests.swift   # Bundle isolation, development lookup and version probes
@@ -89,18 +89,18 @@ token_dashboard/
 
 ### `Package.swift` & `.app` Bundle Packaging
 - **Targets**:
-  - `TokenDeckCore` (`.target`): pure `Foundation` (no SwiftUI/AppKit), ensuring headless `swift test` runs cleanly in CI.
-  - `TokenDeck` (`.executableTarget`, dependencies: `["TokenDeckCore"]`): SwiftUI + Charts + ServiceManagement + AppKit.
-  - `TokenDeckTests` (`.testTarget`, dependencies: `["TokenDeckCore"]`, resources: `[.copy("Fixtures")]`).
+  - `TokenStatsCore` (`.target`): pure `Foundation` (no SwiftUI/AppKit), ensuring headless `swift test` runs cleanly in CI.
+  - `TokenStats` (`.executableTarget`, dependencies: `["TokenStatsCore"]`): SwiftUI + Charts + ServiceManagement + AppKit.
+  - `TokenStatsTests` (`.testTarget`, dependencies: `["TokenStatsCore"]`, resources: `[.copy("Fixtures")]`).
 - **macOS `.app` Assembly (`scripts/bundle_app.sh`)**:
   - Raw SwiftPM binaries lack an `.app` bundle identity, which breaks `SMAppService.mainApp`, `UserDefaults` domain stability, app icon display, and `MenuBarExtra` polish.
-  - `scripts/bundle_app.sh` builds `swift build -c release`, assembles `build/TokenDeck.app/Contents/{MacOS,Resources}`, places the executable strictly at `Contents/MacOS/TokenDeck` (with `CFBundleExecutable = TokenDeck` in `Info.plist`), writes `Info.plist` (`CFBundleIdentifier = com.tokendeck.app`, `CFBundlePackageType = APPL`, `LSMinimumSystemVersion = 14.0`, `NSHighResolutionCapable = true`), copies `AppIcon.icns` into `Contents/Resources/`, and ad-hoc codesigns (`codesign --force --deep --sign - build/TokenDeck.app`).
-  - **Resource safety (`Bundle.module` quirk)**: SwiftPM 6.0's generated `Bundle.module` accessor searches `Bundle.main.bundleURL/<bundle>` (app root, not `Contents/Resources`) and falls back to an absolute build path. In v1.0, `TokenDeckCore` ships **zero runtime resources** (test fixtures live solely in `TokenDeckTests`), completely avoiding `Bundle.module` relocation failures. Packaging verification must launch a relocated copy of `build/TokenDeck.app` outside the build tree.
+  - `scripts/bundle_app.sh` builds `swift build -c release`, assembles `build/TokenStats.app/Contents/{MacOS,Resources}`, places the executable strictly at `Contents/MacOS/TokenStats` (with `CFBundleExecutable = TokenStats` in `Info.plist`), writes `Info.plist` (`CFBundleIdentifier = com.tokenstats.app`, `CFBundlePackageType = APPL`, `LSMinimumSystemVersion = 14.0`, `NSHighResolutionCapable = true`), copies `AppIcon.icns` into `Contents/Resources/`, and ad-hoc codesigns (`codesign --force --deep --sign - build/TokenStats.app`).
+  - **Resource safety (`Bundle.module` quirk)**: SwiftPM 6.0's generated `Bundle.module` accessor searches `Bundle.main.bundleURL/<bundle>` (app root, not `Contents/Resources`) and falls back to an absolute build path. In v1.0, `TokenStatsCore` ships **zero runtime resources** (test fixtures live solely in `TokenStatsTests`), completely avoiding `Bundle.module` relocation failures. Packaging verification must launch a relocated copy of `build/TokenStats.app` outside the build tree.
   - **Dock vs Menu-Bar-Only Mode & Reachability Guard**: `Info.plist` sets `LSUIElement = false` so launching the `.app` opens the main Dashboard window cleanly. A Settings toggle ("Menu Bar Only / Hide Dock Icon") switches `NSApp.setActivationPolicy(.accessory)` vs `.regular` at runtime. **Reachability invariant**: the app never permits both Dock icon and `MenuBarExtra` to be hidden simultaneously (disabling `showMenuBarExtra` forces `.regular` policy; closing the last window keeps the app alive in the menu bar when `MenuBarExtra` is active). Clicking "Open Dashboard" from the popover calls `NSApp.activate(ignoringOtherApps: true)` and `openWindow(id: "dashboard")`.
 
 ---
 
-## 3. Data Layer (`TokenDeckCore`)
+## 3. Data Layer (`TokenStatsCore`)
 
 ### 3.1 Provider Protocol (`UsageDataProvider`)
 ```swift
@@ -123,7 +123,7 @@ This keeps v1.0 focused cleanly on `CCUsageCLIProvider` while allowing v2.0 to d
 
 ### 3.2 `ccusage` Executable Resolution (`CCUsageExecutableResolver`)
 
-1. TokenDeck.app runs only the arm64 binary at `Contents/MacOS/ccusage`. A missing or non-executable binary produces `.missing`.
+1. TokenStats.app runs only the arm64 binary at `Contents/MacOS/ccusage`. A missing or non-executable binary produces `.missing`.
 2. Only unbundled builds without an auxiliary executable search `build/vendor/ccusage-*/ccusage`, newest executable version first. Next they check Homebrew, `/usr/local/bin` and the user’s Bun, npm, Volta, local and Nix bin directories. Concurrent callers share a final login-shell probe for `ccusage` with a two-second timeout.
 3. The provider probes `--version` with a five-second timeout. Settings shows the engine version and offers Retry on failure.
 
@@ -210,7 +210,7 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
 
 ### 3.6 Caching, Single-Flight Coalescing & Refresh Scheduling
 - **`SnapshotDiskCache` (Actor)**:
-  - Stores the last valid `RawUsagePayload` + `fetchedAt` + `queryOptions` + schema version in `~/Library/Caches/TokenDeck/snapshot_cache_v1.json` using atomic writes (`.atomic`).
+  - Stores the last valid `RawUsagePayload` + `fetchedAt` + `queryOptions` + schema version in `~/Library/Caches/TokenStats/snapshot_cache_v1.json` using atomic writes (`.atomic`).
   - Guards cache writes and `DashboardStore` UI publication with a **monotonically increasing generation counter** (`refreshGeneration: UInt64`) so a cancelled or slower in-flight refresh can never overwrite a newer result.
   - On app launch, immediately hydrates `DashboardStore` from disk cache (`<50 ms` first paint) and marks status as `"Syncing…"` while running a background refresh.
 - **`RefreshCoordinator` (Actor)**:
@@ -222,14 +222,14 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
 
 ---
 
-## 4. SwiftUI App Layer (`TokenDeck`)
+## 4. SwiftUI App Layer (`TokenStats`)
 
 - **State & Concurrency**:
   - `DashboardStore` (`@MainActor @Observable`): owns `rawPayload`, `snapshot`, `cliStatus`, `filterState` (`timeRange`, `selectedAgent`, `granularity`, `selectedSection`), `isRefreshing`, `lastUpdated`, `errorBanner`.
   - Filtering (`timeRange`, `selectedAgent`, search text, sort order) re-runs `DashboardProjector` synchronously/asynchronously in `<5 ms` without invoking `ccusage`.
   - `AppStore` persists `Preferences` in `UserDefaults`. Decoding ignores obsolete executable and path keys. `MenuBarLabelFormatter` formats today’s cost, tokens and cache hit rate for the menu bar and Settings preview.
-- **Scenes (`TokenDeckApp`)**:
-  - `Window("TokenDeck", id: "dashboard")`: single-instance main window (`defaultSize(width: 1220, height: 780)`, `minWidth: 960, minHeight: 620`, `.windowToolbarStyle(.unified)`).
+- **Scenes (`TokenStatsApp`)**:
+  - `Window("TokenStats", id: "dashboard")`: single-instance main window (`defaultSize(width: 1220, height: 780)`, `minWidth: 960, minHeight: 620`, `.windowToolbarStyle(.unified)`).
   - `MenuBarExtra(isInserted: $settings.showMenuBarExtra)`: `.menuBarExtraStyle(.window)` presenting `MenuBarPopoverView` (`364pt` wide) with dynamic menu bar label.
   - `Settings`: native `⌘,` Preferences window sharing `SettingsView`.
 - **Swift Charts**:
@@ -242,13 +242,13 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
 ## 5. Acceptance Criteria & Unit Test Plan
 
 ### Acceptance Criteria (v1.0)
-1. **Build & Test**: `swift build` and `swift test` pass cleanly under Swift 6 strict concurrency with zero warnings; `./scripts/bundle_app.sh` produces a clickable `build/TokenDeck.app`.
+1. **Build & Test**: `swift build` and `swift test` pass cleanly under Swift 6 strict concurrency with zero warnings; `./scripts/bundle_app.sh` produces a clickable `build/TokenStats.app`.
 2. **Real-Data Fidelity**: Against live `ccusage v20.x` on local logs, all KPIs, charts, model breakdowns, sessions, projects, and 5h billing blocks render accurately with zero decoding errors across `auto`, `calculate`, `display`, and `hide` (`--no-cost`) modes.
 3. **Responsiveness**: Cold launch shows cached snapshot in `<100 ms`; time-range and agent filter switches update in `<10 ms` in-memory; large `ccusage` JSON outputs (>1 MB) never deadlock subprocess pipes.
 4. **Resilience**. When the engine fails, the dashboard keeps the last valid snapshot and shows a warning with Retry. With no snapshot it shows an unavailable view with diagnostics and Retry.
 5. **Visual Parity**: Main Window (6 views + toolbar + slide-over Inspector) and `MenuBarExtra` popover match `docs/DESIGN_SPEC.md` in Light and Dark modes.
 
-### Unit Test Plan (`TokenDeckTests`)
+### Unit Test Plan (`TokenStatsTests`)
 - `CCUsageJSONDecodingTests`: decodes real captured fixtures for `daily/weekly/monthly/session --by-agent --breakdown`, `claude blocks --token-limit max`, `claude daily --instances`, `--no-cost` (omitted cost fields), `unpricedModels` / `estimatedModels`, `cacheCreation1hTokens`, and `tierBreakdowns`.
 - `ExecutableResolverTests` covers bundle isolation, development search priority, shared shell probes and version timeouts.
 - `ProcessRunnerTests`: tests >256 KB stdout payload (no pipe deadlock), stdout/stderr byte cap enforcement, stderr-flooding stub, wrapper with missing `node`, timeout termination, Swift `Task` cancellation terminating child process, and bounded wait when a descendant holds stdout open.
@@ -262,7 +262,7 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
   - Claude dedup must preserve transcript chain identity & sidechain flag (`main > sidechain`, `totalTokens`, `speedRank`, explicit cache split, recorded cost) and follow iteration -> nested -> scalar cache-write precedence without inventing remainder 5m tokens.
   - Codex parser must prefer `last_token_usage` when cumulative advances (suppressing unchanged heartbeats), handle parent/child fork replay and compaction `token_usage_record` ownership, subtract both `cached_input_tokens` and `cache_write_input_tokens` from ordinary input, and bundle a real Zstandard decoder (Apple `compression.h` does not expose `COMPRESSION_ZSTD`).
   - 5h blocks must use strict `>` 5h rollover, `(actualEndTime - firstEntryTime)` burn rate denominator (nil on single-entry blocks), and strict `> 80%` warning threshold.
-- Sparkle signed auto-updates & Homebrew Cask distribution (`brew install --cask tokendeck`).
+- Sparkle signed auto-updates & Homebrew Cask distribution (`brew install --cask tokenstats`).
 
 ---
 
@@ -272,7 +272,7 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
 - **Architectural impact of User v1.0 Scope Decision (CLI-only)**:
   - **Findings #1–#7 (Blocker/High — native Claude dedup, Codex `last_token_usage` & fork/compaction & cache-write overlap & Zstd absence, 5h block boundary/burn-rate math)**: Completely eliminated from v1.0 risk by delegating directly to `ccusage` v20.x CLI (`CCUsageCLIProvider`), while preserving every verified invariant in Section 6 for v2.0.
 - **v1.0 Findings Directly Incorporated into `ARCHITECTURE.md`**:
-  - **Finding #9 (High — `.app` bundle layout & `Bundle.module`)**: Fixed `scripts/bundle_app.sh` to place the binary at `Contents/MacOS/TokenDeck` with `CFBundleExecutable`, kept `TokenDeckCore` free of runtime `Bundle.module` lookups in v1.0, and added relocated `.app` launch verification.
+  - **Finding #9 (High — `.app` bundle layout & `Bundle.module`)**: Fixed `scripts/bundle_app.sh` to place the binary at `Contents/MacOS/TokenStats` with `CFBundleExecutable`, kept `TokenStatsCore` free of runtime `Bundle.module` lookups in v1.0, and added relocated `.app` launch verification.
   - **Finding #10 (High — CLI runner schema & bounded process lifecycle)**: Verified live `ccusage v20.1.3` JSON schemas (including `--no-cost` omitted fields, `claude daily --instances` `projects` dictionary, and `tokenLimitStatus` object), replaced synthetic 7×24 hourly heatmap with real Calendar Contribution Heatmap + 5h Blocks strip, added consistent `--timezone`/`--start-of-week`/`--no-cost` forwarding, concurrent stdout+stderr draining with byte caps, GUI `PATH` injection, and bounded post-cancel reaping.
   - **Finding #8 & #13 (High/Medium — Stale-write guards, debounce starvation, FSEvents safety)**: Added `refreshGeneration` monotonic guards on cache/UI writes, trailing debounce + max flush delay (`2s` / `15s`) so continuous writes cannot starve refreshes, and safe non-capturing `@convention(c)` FSEvents teardown contract.
   - **Finding #11 (Medium — Calendar/DST & captured `now`)**: Standardized single captured `now` + explicit Gregorian `Calendar` + half-open `[start, end)` local intervals + DST/fractional-offset unit tests.

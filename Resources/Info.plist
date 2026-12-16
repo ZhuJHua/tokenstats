@@ -3,10 +3,10 @@
 <plist version="1.0"><dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
-    <key>CFBundleIdentifier</key><string>com.tokendeck.app</string>
-    <key>CFBundleName</key><string>TokenDeck</string>
-    <key>CFBundleDisplayName</key><string>TokenDeck</string>
-    <key>CFBundleExecutable</key><string>TokenDeck</string>
+    <key>CFBundleIdentifier</key><string>com.tokenstats.app</string>
+    <key>CFBundleName</key><string>TokenStats</string>
+    <key>CFBundleDisplayName</key><string>TokenStats</string>
+    <key>CFBundleExecutable</key><string>TokenStats</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleShortVersionString</key><string>1.0.0</string>
@@ -17,5 +17,5 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>LSUIElement</key><false/>
     <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
-    <key>NSHumanReadableCopyright</key><string>Copyright © 2026 TokenDeck Contributors. MIT License.</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright © 2026 TokenStats Contributors. MIT License.</string>
 </dict></plist>

@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "TokenDeck", defaultLocalization: "en", platforms: [.macOS(.v14)],
-    products: [.library(name: "TokenDeckCore", targets: ["TokenDeckCore"]),
-               .executable(name: "TokenDeck", targets: ["TokenDeck"])],
-    targets: [.target(name: "TokenDeckCore", resources: [.process("Resources")]),
-              .executableTarget(name: "TokenDeck", dependencies: ["TokenDeckCore"]),
-              .testTarget(name: "TokenDeckTests", dependencies: ["TokenDeckCore", "TokenDeck"], resources: [.copy("Fixtures")])],
+    name: "TokenStats", defaultLocalization: "en", platforms: [.macOS(.v14)],
+    products: [.library(name: "TokenStatsCore", targets: ["TokenStatsCore"]),
+               .executable(name: "TokenStats", targets: ["TokenStats"])],
+    targets: [.target(name: "TokenStatsCore", resources: [.process("Resources")]),
+              .executableTarget(name: "TokenStats", dependencies: ["TokenStatsCore"]),
+              .testTarget(name: "TokenStatsTests", dependencies: ["TokenStatsCore", "TokenStats"], resources: [.copy("Fixtures")])],
     swiftLanguageModes: [.v6]
 )
