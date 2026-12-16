@@ -1,12 +1,37 @@
+import CoreServices
 import XCTest
 @testable import TokenDeckCore
 
 @MainActor final class CacheAndCoalescingTests: XCTestCase {
+    func testWatcherFiltersLogsAndMissingRootAncestors() {
+        let file = UInt32(kFSEventStreamEventFlagItemIsFile)
+        let directory = UInt32(kFSEventStreamEventFlagItemIsDir)
+        let scan = UInt32(kFSEventStreamEventFlagMustScanSubDirs)
+        func triggers(_ path: String, _ flags: UInt32, exists: Bool = false) -> Bool {
+            LogDirectoryWatcher.shouldTrigger(path: path, flags: flags,
+                                               roots: ["~/.gemini/tmp", "~/.claude/projects"]) { root in
+                XCTAssertEqual(root, "~/.gemini/tmp")
+                return exists
+            }
+        }
+        XCTAssertFalse(triggers("~/.gemini/antigravity/cache/log.json", file))
+        XCTAssertFalse(triggers("~/.gemini/antigravity", scan, exists: true))
+        XCTAssertTrue(triggers("~/.gemini/tmp/chat/session.json", file))
+        XCTAssertTrue(triggers("~/.claude/projects/foo/bar.jsonl", file))
+        XCTAssertTrue(triggers("~/.claude/projects/foo/bar.JSONL", file))
+        XCTAssertFalse(triggers("~/.claude/projects/foo/.DS_Store", file))
+        XCTAssertFalse(triggers("~/.claude/projects/foo/memory/note.md", file | scan))
+        XCTAssertFalse(triggers("~/.gemini", scan))
+        XCTAssertTrue(triggers("~/.gemini", directory, exists: true))
+        XCTAssertTrue(triggers("~/.gemini/tmp", scan))
+        XCTAssertTrue(triggers("~/.gemini/tmp/chat", directory | file))
+    }
+
     func testAtomicRoundtripAndGeneration() async throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let cache = SnapshotDiskCache(directory: dir), payload = try fixturePayload()
-        let written = try await cache.write(payload, generation: 9)
+        let written = try await cache.write(payload, generation: 9, contentDigest: "digest")
         XCTAssertTrue(written)
         let reopened = SnapshotDiskCache(directory: dir)
         let stale = try await reopened.write(payload, generation: 8)
@@ -14,6 +39,7 @@ import XCTest
         let entry = await reopened.load()
         XCTAssertEqual(entry?.payload, payload)
         XCTAssertEqual(entry?.generation, 9)
+        XCTAssertEqual(entry?.contentDigest, "digest")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["snapshot_cache_v1.json"])
     }
     func testCorruptAndWrongVersionRemoved() async throws {
@@ -38,6 +64,7 @@ import XCTest
         try await cache.write(payload, generation: 3)
         let file = await cache.file
         var root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        XCTAssertNil(root["contentDigest"])
         var rawPayload = try XCTUnwrap(root["payload"] as? [String: Any])
         rawPayload["blocks"] = ["blocks": []]
         var options = try XCTUnwrap(rawPayload["options"] as? [String: Any])
@@ -47,6 +74,7 @@ import XCTest
         try JSONSerialization.data(withJSONObject: root).write(to: file)
         let loaded = await SnapshotDiskCache(directory: dir).load()
         XCTAssertEqual(loaded?.generation, 3)
+        XCTAssertNil(loaded?.contentDigest)
         XCTAssertEqual(loaded?.payload, payload)
     }
     func testSingleFlightAndReplacement() async throws {
@@ -86,6 +114,30 @@ import XCTest
         let stopped = await replacedProvider
         XCTAssertThrowsError(try stopped.result.get())
     }
+    func testConditionalFlightRequiresMatchingDigest() async throws {
+        actor Calls {
+            var count = 0
+            func record() { count += 1 }
+        }
+        let calls = Calls(), payload = try fixturePayload()
+        let coordinator = RefreshCoordinator(provider: MockUsageProvider { _ in
+            await calls.record()
+            try await Task.sleep(for: .milliseconds(100))
+            return payload
+        })
+        async let old = coordinator.refreshIfChanged(options: .init(), previousDigest: "old")
+        while await calls.count == 0 { await Task.yield() }
+        async let a = coordinator.refreshIfChanged(options: .init(), previousDigest: "new")
+        async let b = coordinator.refreshIfChanged(options: .init(), previousDigest: "new")
+        let (cancelled, first, duplicate) = await (old, a, b)
+        XCTAssertThrowsError(try cancelled.result.get())
+        XCTAssertEqual(first.generation, 2)
+        XCTAssertEqual(duplicate.generation, 2)
+        XCTAssertEqual(try first.result.get(), .updated(payload, contentDigest: nil))
+        let count = await calls.count
+        XCTAssertEqual(count, 2)
+    }
+
     func testVirtualClockDebounceAndMaximumWait() {
         var scheduler = DebounceScheduler()
         XCTAssertEqual(scheduler.event(at: 0), 2)

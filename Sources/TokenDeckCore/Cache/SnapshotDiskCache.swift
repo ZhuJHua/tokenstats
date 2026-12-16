@@ -6,6 +6,7 @@ public actor SnapshotDiskCache {
         public let generation: UInt64
         public let savedAt: Date
         public let payload: RawUsagePayload
+        public let contentDigest: String?
     }
     public let file: URL
     private var lastGeneration: UInt64?
@@ -14,19 +15,20 @@ public actor SnapshotDiskCache {
     }
     public func load() -> Entry? {
         guard let data = try? Data(contentsOf: file) else { return nil }
-        guard let entry = try? JSONDecoder().decode(Entry.self, from: data), entry.schemaVersion == 1 else {
+        let decoded = autoreleasepool { try? JSONDecoder().decode(Entry.self, from: data) }
+        guard let entry = decoded, entry.schemaVersion == 1 else {
             try? FileManager.default.removeItem(at: file)
             return nil
         }
         lastGeneration = max(lastGeneration ?? 0, entry.generation)
         return entry
     }
-    @discardableResult public func write(_ payload: RawUsagePayload, generation: UInt64) throws -> Bool {
+    @discardableResult public func write(_ payload: RawUsagePayload, generation: UInt64, contentDigest: String? = nil) throws -> Bool {
         if lastGeneration == nil { _ = load() }
         guard generation >= lastGeneration ?? 0 else { return false }
-        let entry = Entry(schemaVersion: 1, generation: generation, savedAt: Date(), payload: payload)
+        let entry = Entry(schemaVersion: 1, generation: generation, savedAt: Date(), payload: payload, contentDigest: contentDigest)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(entry).write(to: file, options: .atomic)
+        try autoreleasepool { try JSONEncoder().encode(entry).write(to: file, options: .atomic) }
         lastGeneration = generation
         return true
     }

@@ -52,7 +52,8 @@ public struct CCUsageProcessRunner: Sendable {
             while waitpid(pid, nil, 0) == -1 && errno == EINTR {}
         }
         let caps = [stdoutLimit, stderrLimit]
-        var buffers = [Data(), Data()]
+        var chunks: [[Data]] = [[], []]
+        var byteCounts = [0, 0]
         var chunk = [UInt8](repeating: 0, count: 64 * 1024)
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var killAt: TimeInterval?, drainUntil: TimeInterval?, failure: CCUsageError?
@@ -90,18 +91,30 @@ public struct CCUsageProcessRunner: Sendable {
             for i in descriptors.indices where descriptors[i].revents != 0 {
                 let count = read(descriptors[i].fd, &chunk, chunk.count)
                 if count > 0 {
-                    if count > caps[i] - buffers[i].count { failure = failure ?? .outputLimitExceeded }
-                    else if failure == nil { buffers[i].append(chunk, count: count) }
+                    if count > caps[i] - byteCounts[i] { failure = failure ?? .outputLimitExceeded }
+                    else if failure == nil {
+                        chunks[i].append(Data(bytes: chunk, count: count))
+                        byteCounts[i] += count
+                    }
                 } else if count == 0 || errno != EINTR { descriptors[i].fd = -1 }
             }
         }
         if let failure { throw failure }
         if let exitStatus, exitStatus != 0 {
-            let message = String(decoding: buffers[1].prefix(4096), as: UTF8.self)
+            var diagnostic = Data(capacity: min(4096, byteCounts[1]))
+            for part in chunks[1] {
+                diagnostic.append(part.prefix(4096 - diagnostic.count))
+                if diagnostic.count == 4096 { break }
+            }
+            let message = String(decoding: diagnostic, as: UTF8.self)
                 .components(separatedBy: .controlCharacters).joined(separator: " ").trimmingCharacters(in: .whitespaces)
             throw CCUsageError.nonZeroExit(code: exitStatus, stderr: message)
         }
-        return buffers[0]
+        if chunks[0].isEmpty { return Data() }
+        if chunks[0].count == 1 { return chunks[0][0] }
+        var output = Data(capacity: byteCounts[0])
+        for part in chunks[0] { output.append(part) }
+        return output
     }
 
     private func spawn(_ command: ResolvedCommand, arguments: [String], environment: [String: String],

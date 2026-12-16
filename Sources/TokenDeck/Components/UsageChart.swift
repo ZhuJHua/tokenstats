@@ -253,7 +253,7 @@ private struct PeriodPlot: View {
                     if let focus, let bar = axis.bar(at: focus.date, plotWidth: plot.width),
                         let x = proxy.position(forX: bar.start.addingTimeInterval(bar.duration / 2))
                     {
-                        HoverPill(text: readout(focus), x: plot.minX + x, width: geo.size.width)
+                        HoverPill(text: readout(focus), x: plot.minX + x)
                             .allowsHitTesting(false)
                     }
                 }
@@ -311,21 +311,31 @@ private struct PeriodPlot: View {
 struct HoverPill: View {
     let text: String
     let x: CGFloat
-    let width: CGFloat
-    @State private var measured: CGFloat = 0
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Text(text).fixedSize()
-            Text(text).lineLimit(1).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true)
-        }.font(.system(size: 12, weight: .medium)).monospacedDigit()
-            .padding(.horizontal, 14).padding(.vertical, 8).tdGlass(Capsule())
-            .shadow(color: TDColor.shadow, radius: 6, y: 2)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.width
-            } action: {
-                measured = $0
-            }
-            .position(x: min(width - measured / 2, max(measured / 2, x)), y: 16)
+        ClampedHoverPillLayout(x: x, y: 16) {
+            Text(text).lineLimit(1).minimumScaleFactor(0.5)
+                .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                .padding(.horizontal, 14).padding(.vertical, 8).tdGlass(Capsule())
+                .shadow(color: TDColor.shadow, radius: 6, y: 2)
+        }
+    }
+}
+
+private struct ClampedHoverPillLayout: Layout {
+    let x: CGFloat
+    let y: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 0, height: 2 * y))
+        return CGSize(width: size.width.isFinite ? size.width : 0, height: size.height.isFinite ? size.height : 2 * y)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let pill = subviews[0]
+        let available = ProposedViewSize(width: bounds.width, height: nil)
+        let halfWidth = min(bounds.width, pill.sizeThatFits(available).width) / 2
+        let center = min(bounds.maxX - halfWidth, max(bounds.minX + halfWidth, bounds.minX + x))
+        pill.place(at: CGPoint(x: center, y: bounds.minY + y), anchor: .center, proposal: available)
     }
 }

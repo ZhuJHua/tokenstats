@@ -24,6 +24,7 @@ public enum PricingCatalogError: LocalizedError, Equatable {
 
 public struct PricingRefreshResult: Equatable, Sendable {
     public let catalog: PricingCatalog
+    public var meta: PricingCatalogMeta { catalog.meta }
     public let warning: PricingCatalogError?
     /// At least one source returned a validated HTTP 200 payload.
     public let didUpdate: Bool
@@ -33,7 +34,7 @@ public actor PricingCatalogStore {
     public typealias FetchData = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
     private let storageURL: URL
     private let fetchData: FetchData
-    private var cached: PricingCatalog?
+    private let metaStorageURL: URL
     private var inFlightRefresh: Task<PricingRefreshResult, Error>?
 
     public init(storageURL: URL = URL.applicationSupportDirectory.appending(path: "TokenDeck/pricing_catalog_v1.json"),
@@ -42,18 +43,44 @@ public actor PricingCatalogStore {
                     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
                     return (data, http)
                 }) {
+        let metaName = storageURL.lastPathComponent == "pricing_catalog_v1.json"
+            ? "pricing_catalog_meta_v1.json" : storageURL.deletingPathExtension().lastPathComponent + "_meta.json"
+        metaStorageURL = storageURL.deletingLastPathComponent().appending(path: metaName)
         self.storageURL = storageURL
         self.fetchData = fetchData
     }
 
     public func load() -> PricingCatalog? {
-        if let cached { return cached }
-        guard let data = try? Data(contentsOf: storageURL),
-              let decoded = try? JSONDecoder().decode(PricingCatalog.self, from: data),
-              let catalog = decoded.validated()
-        else { return nil }
-        cached = catalog
-        return catalog
+        autoreleasepool {
+            guard let data = try? Data(contentsOf: storageURL),
+                  let catalog = try? JSONDecoder().decode(PricingCatalog.self, from: data) else { return nil }
+            return catalog.validated()
+        }
+    }
+
+    public func loadMeta() -> PricingCatalogMeta? {
+        guard FileManager.default.fileExists(atPath: storageURL.path) else { return nil }
+        if let data = try? Data(contentsOf: metaStorageURL),
+           let meta = try? JSONDecoder().decode(PricingCatalogMeta.self, from: data), meta.schemaVersion == 1 {
+            return meta
+        }
+        guard let meta = load()?.meta else { return nil }
+        try? writeMeta(meta)
+        return meta
+    }
+
+    private func writeMeta(_ meta: PricingCatalogMeta) throws {
+        try JSONEncoder().encode(meta).write(to: metaStorageURL, options: .atomic)
+    }
+
+    public func lookupOverrides(for modelNames: Set<String>) -> [String: ModelPricingEntry] {
+        guard !modelNames.isEmpty else { return [:] }
+        return autoreleasepool {
+            guard let catalog = load() else { return [:] }
+            var matches: [String: ModelPricingEntry] = [:]
+            for name in modelNames { matches[name] = catalog.pricing(for: name) }
+            return matches
+        }
     }
 
     public func refresh() async throws -> PricingCatalog {
@@ -122,9 +149,15 @@ public actor PricingCatalogStore {
         do {
             try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
-            try JSONEncoder().encode(catalog).write(to: storageURL, options: .atomic)
+            // A crash between commits must leave a missing (rebuildable) sidecar, never a stale one.
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: metaStorageURL.path, isDirectory: &isDirectory) {
+                guard !isDirectory.boolValue else { throw CocoaError(.fileWriteFileExists) }
+                try FileManager.default.removeItem(at: metaStorageURL)
+            }
+            try autoreleasepool { try JSONEncoder().encode(catalog).write(to: storageURL, options: .atomic) }
+            try writeMeta(catalog.meta)
         } catch { throw PricingCatalogError.storage(error.localizedDescription) }
-        cached = catalog
         return PricingRefreshResult(catalog: catalog, warning: warning, didUpdate: didUpdate)
     }
 

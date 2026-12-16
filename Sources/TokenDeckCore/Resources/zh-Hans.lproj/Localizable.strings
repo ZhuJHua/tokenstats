@@ -61,6 +61,8 @@
 "Custom" = "自定义";
 "Daily activity intensity" = "每日活跃强度";
 "Daily average %@" = "日均 %@";
+"Done" = "完成";
+"Edit daily budget" = "编辑每日预算";
 "Daily budget" = "每日预算";
 "Daily spend over time" = "每日消费趋势";
 "Daily token usage" = "每日 Token 用量";

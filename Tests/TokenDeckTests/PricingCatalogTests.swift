@@ -481,7 +481,7 @@ private struct DeltaFixture {
             path.hasPrefix(directory.path + "/") && FileManager.default.isExecutableFile(atPath: path)
         }, shellProbe: { _ in nil }, bundledExecutableURL: nil, isAppBundle: false)
         provider = CCUsageCLIProvider(resolver: resolver, pricingStore: store,
-                                      mergedConfigURL: config, userConfigURLs: [])
+                                      mergedConfigURL: config, userConfigURLs: [directory.appending(path: "user.json")])
     }
 
     func calls() throws -> [String] {
@@ -603,5 +603,110 @@ extension PricingCatalogTests {
         try FileManager.default.moveItem(at: fixture.executable, to: next)
         _ = try await fixture.fetch()
         XCTAssertEqual(try fixture.calls(), ["plain", "config", "plain", "config"])
+    }
+}
+
+extension PricingCatalogTests {
+    func testMetadataMigrationAndLiveDiskLookup() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "pricing_catalog_v1.json")
+        let sidecar = dir.appending(path: "pricing_catalog_meta_v1.json")
+        let store = fixtureStore(file)
+        let initial = try await store.refreshDetailed()
+        XCTAssertTrue(initial.meta.hasAllSources)
+        XCTAssertEqual(try JSONDecoder().decode(PricingCatalogMeta.self, from: Data(contentsOf: sidecar)), initial.meta)
+        try FileManager.default.removeItem(at: sidecar)
+        let migrated = await store.loadMeta()
+        XCTAssertEqual(migrated, initial.meta)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sidecar.path))
+        try Data("broken".utf8).write(to: sidecar)
+        let repaired = await store.loadMeta()
+        XCTAssertEqual(repaired, migrated)
+        let names: Set<String> = ["openrouter/anthropic/Alpha", "only", "beta", "unknown"]
+        let matches = await store.lookupOverrides(for: names)
+        XCTAssertEqual(Set(matches.keys), names.subtracting(["unknown"]))
+        XCTAssertEqual(matches["openrouter/anthropic/Alpha"], initial.catalog.litellmEntries["alpha"])
+        XCTAssertEqual(matches["only"], initial.catalog.litellmEntries["google/only"])
+        XCTAssertEqual(matches["beta"], initial.catalog.modelsDevEntries["anthropic/beta"])
+        let empty = await store.lookupOverrides(for: [])
+        XCTAssertTrue(empty.isEmpty)
+
+        try Data("broken".utf8).write(to: file, options: .atomic)
+        let fresh = PricingCatalogStore(storageURL: file)
+        let metadataOnly = await fresh.loadMeta()
+        XCTAssertEqual(metadataOnly, migrated)
+        let invalid = await store.load()
+        let missing = await store.lookupOverrides(for: names)
+        XCTAssertNil(invalid)
+        XCTAssertTrue(missing.isEmpty)
+        try FileManager.default.removeItem(at: file)
+        let removed = await store.loadMeta()
+        XCTAssertNil(removed)
+    }
+
+    func testRetriedDigestMatchesWarmPassAndInvalidatesOnCatalogChange() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        let provider = fixture.provider
+        let first = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: nil)
+        guard case .updated(let payload, let digest?) = first else { return XCTFail("Missing digest") }
+        XCTAssertEqual(payload.unified.totals.totalCost, 5)
+        let warm = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .unchanged = warm else { return XCTFail("Expected configured digest") }
+        let count = await provider.decodeCount
+        XCTAssertEqual(count, 2)
+        let catalog = dir.appending(path: "catalog")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appending(path: "catalog_meta.json").path))
+        _ = try await fixtureStore(catalog).refresh()
+        let changed = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .updated(_, let next?) = changed else { return XCTFail("Expected updated catalog digest") }
+        XCTAssertNotEqual(next, digest)
+        XCTAssertEqual(try fixture.calls(), ["plain", "config", "config", "plain", "config"])
+    }
+}
+
+extension PricingCatalogTests {
+    func testDigestTracksEffectiveOverrideValuesAndIgnoresKeyOrder() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        let user = dir.appending(path: "user.json")
+        func save(_ fields: String) throws {
+            try Data(#"{"defaults":{"pricingOverrides":{"alpha":{\#(fields)}}}}"#.utf8).write(to: user)
+        }
+        try save(#""inputCostPerToken":1,"outputCostPerToken":2"#)
+        let provider = fixture.provider
+        let first = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: nil)
+        guard case .updated(_, let digest?) = first else { return XCTFail("Missing digest") }
+        try save(#""outputCostPerToken":2,"inputCostPerToken":1"#)
+        let reordered = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .unchanged = reordered else { return XCTFail("Order should not affect prices") }
+        try save(#""outputCostPerToken":3,"inputCostPerToken":1"#)
+        let repriced = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .updated(_, let next?) = repriced else { return XCTFail("Expected changed prices") }
+        XCTAssertNotEqual(next, digest)
+    }
+
+    func testRepeatedPricingFailureAndRecovery() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        let reject = dir.appending(path: "reject")
+        try Data().write(to: reject)
+        let provider = fixture.provider
+        let first = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: nil)
+        guard case .updated(let payload, let digest?) = first else { return XCTFail("Missing digest") }
+        XCTAssertTrue(payload.warnings.last?.hasPrefix("pricing-config:") == true)
+        let repeated = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .unchanged = repeated else { return XCTFail("Expected identical fallback") }
+        let count = await provider.decodeCount
+        XCTAssertEqual(count, 1)
+        try FileManager.default.removeItem(at: reject)
+        let recovered = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .updated(let retry, let next?) = recovered else { return XCTFail("Expected recovery") }
+        XCTAssertTrue(retry.warnings.isEmpty)
+        XCTAssertNotEqual(next, digest)
     }
 }

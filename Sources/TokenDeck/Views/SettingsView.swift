@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var login = SMAppService.mainApp.status
     @State private var loginBusy = false
     @State private var loginError: String?
+    @State private var editingBudget = false
     @State private var budgetDraft = 0.0
     @FocusState private var budgetFocused: Bool
 
@@ -22,14 +23,10 @@ struct SettingsView: View {
             .tint(TDColor.accent).labeledContentStyle(SettingLabel()).toggleStyle(.switch).monospacedDigit()
             .onAppear {
                 store.reprojectIfDayChanged()
-                budgetDraft = store.prefs.budget
                 login = SMAppService.mainApp.status
             }
-            .onDisappear {
-                commitBudget()
-            }
-            .onChange(of: store.prefs.budget) { budgetDraft = store.prefs.budget }
-            .onChange(of: budgetFocused) { if !budgetFocused { commitBudget() } }
+            .onDisappear { if editingBudget { commitBudget() } }
+            .onChange(of: budgetFocused) { if editingBudget && !budgetFocused { commitBudget() } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
                 _ in
                 store.reprojectIfDayChanged()
@@ -52,6 +49,7 @@ struct SettingsView: View {
     }
 
     private func commitBudget() {
+        editingBudget = false
         guard budgetDraft.isFinite, budgetDraft >= 0 else {
             budgetDraft = store.prefs.budget
             return
@@ -76,9 +74,7 @@ struct SettingsView: View {
                         .foregroundStyle(TDColor.secondary).font(.system(size: 12))
                 }
                 Spacer()
-                Text(verbatim: "$")
-                TextField(locale.text("Daily budget"), value: $budgetDraft, format: .number)
-                    .frame(width: 96).textFieldStyle(.roundedBorder).focused($budgetFocused).onSubmit(commitBudget)
+                budgetControl
             }.frame(minHeight: 48)
         }
         Hairline()
@@ -86,6 +82,39 @@ struct SettingsView: View {
             .help(locale.text("Use the built-in pricing snapshot for usage reports.")).frame(minHeight: 48)
         Hairline()
         pricing
+    }
+
+    @ViewBuilder private var budgetControl: some View {
+        if editingBudget {
+            Text(verbatim: "$")
+            TextField(locale.text("Daily budget"), value: $budgetDraft, format: .number)
+                .frame(width: 88).textFieldStyle(.roundedBorder)
+                .textContentType(nil).autocorrectionDisabled(true).focused($budgetFocused)
+                .onSubmit(commitBudget)
+                .onExitCommand {
+                    budgetDraft = store.prefs.budget
+                    editingBudget = false
+                }
+                .onAppear { budgetFocused = true }
+            Button(locale.text("Done"), action: commitBudget).controlSize(.small)
+        } else {
+            let amount = store.prefs.budget.formatted(.number.locale(locale).precision(.fractionLength(0...2)))
+            Button {
+                budgetDraft = store.prefs.budget
+                editingBudget = true
+            } label: {
+                Text(verbatim: "$" + amount).monospacedDigit()
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(TDColor.canvas, in: .rect(cornerRadius: 7))
+                    .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(TDColor.border) }
+            }.buttonStyle(.plain).accessibilityLabel(locale.text("Edit daily budget"))
+                .accessibilityValue("$" + amount).help(locale.text("Edit daily budget"))
+            Stepper(locale.text("Daily budget"), onIncrement: {
+                store.prefs.budget += 10
+            }, onDecrement: {
+                store.prefs.budget = max(0, store.prefs.budget - 10)
+            }).labelsHidden().controlSize(.small).accessibilityValue("$" + amount)
+        }
     }
 
     private var pricing: some View {

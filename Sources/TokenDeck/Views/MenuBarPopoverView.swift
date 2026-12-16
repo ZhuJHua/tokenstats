@@ -39,7 +39,7 @@ struct MenuBarPopoverView: View {
             footer
         }.padding(.top, 16).padding(.horizontal, 18).padding(.bottom, 9).frame(width: 328)
             .font(.system(size: 12)).monospacedDigit().foregroundStyle(TDColor.ink).tint(TDColor.accent)
-            .tdGlass(RoundedRectangle(cornerRadius: 14)).scrollIndicators(.never)
+            .tdGlassSurface(RoundedRectangle(cornerRadius: 14)).scrollIndicators(.never)
     }
 
     private func hero(_ s: DashboardSnapshot) -> some View {
@@ -159,7 +159,7 @@ private struct MenuWeekChart: View {
                 if let focus {
                     HoverPill(
                         text: TDFormat.shortDate(focus.date, locale: locale) + " · " + metrics(focus.usage, cost: focus.resolvedChartCost),
-                        x: geo.size.width / 2, width: geo.size.width
+                        x: geo.size.width / 2
                     ).allowsHitTesting(false)
                 }
             }.frame(height: 56)

@@ -44,6 +44,11 @@ public struct CCUsageConfigMerger: Sendable {
     }
 
     public func write(overrides: [String: ModelPricingEntry]) throws {
+        _ = try writeAndReturnPrices(overrides: overrides)
+    }
+
+    // Sign the actual merged prices, including user overrides that take precedence.
+    func writeAndReturnPrices(overrides: [String: ModelPricingEntry]) throws -> Data {
         typealias Object = [String: Any]
         var config: Object = [:]
         for url in userConfigURLs {
@@ -64,5 +69,6 @@ public struct CCUsageConfigMerger: Sendable {
         try FileManager.default.createDirectory(at: mergedConfigURL.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: config).write(to: mergedConfigURL, options: .atomic)
+        return try JSONSerialization.data(withJSONObject: prices, options: .sortedKeys)
     }
 }

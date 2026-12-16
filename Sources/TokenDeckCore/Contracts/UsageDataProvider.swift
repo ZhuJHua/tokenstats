@@ -1,8 +1,20 @@
 import Foundation
 
+public enum UsageFetchResult: Equatable, Sendable {
+    case updated(RawUsagePayload, contentDigest: String?)
+    case unchanged(fetchedAt: Date)
+}
+
 public protocol UsageDataProvider: Sendable {
     func checkStatus() async -> CCUsageCLIStatus
     func fetchRawPayload(options: UsageQueryOptions) async throws -> RawUsagePayload
+    func fetchRawPayloadIfChanged(options: UsageQueryOptions, previousDigest: String?) async throws -> UsageFetchResult
+}
+
+public extension UsageDataProvider {
+    func fetchRawPayloadIfChanged(options: UsageQueryOptions, previousDigest: String?) async throws -> UsageFetchResult {
+        .updated(try await fetchRawPayload(options: options), contentDigest: nil)
+    }
 }
 
 public struct UsageQueryOptions: Hashable, Codable, Sendable {

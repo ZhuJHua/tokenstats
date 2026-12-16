@@ -77,3 +77,19 @@ import Darwin
         XCTAssertLessThan(Date().timeIntervalSince(start), 2.75)
     }
 }
+
+extension ProcessRunnerTests {
+    func testExactCapsAndTruncatedDiagnostic() async throws {
+        var runner = CCUsageProcessRunner()
+        runner.stdoutLimit = 131_072
+        runner.stderrLimit = 8192
+        let data = try await runner.run(shell, arguments: ["head -c 131072 /dev/zero; head -c 8192 /dev/zero >&2"])
+        XCTAssertEqual(data, Data(count: runner.stdoutLimit))
+        do {
+            _ = try await runner.run(shell, arguments: ["printf 'start' >&2; printf '%08187d' 0 >&2; exit 3"])
+            XCTFail("Expected nonzero exit")
+        } catch {
+            XCTAssertEqual(error as? CCUsageError, .nonZeroExit(code: 3, stderr: "start" + String(repeating: "0", count: 4091)))
+        }
+    }
+}

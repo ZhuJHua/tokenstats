@@ -1,5 +1,14 @@
 import Foundation
 
+public struct PricingCatalogMeta: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let syncedAt: Date
+    public let modelCount: Int
+    public let hasAllSources: Bool
+    public let litellmETag: String?
+    public let modelsDevETag: String?
+}
+
 public struct PricingCatalog: Codable, Equatable, Sendable {
     public let schemaVersion: Int
     public let syncedAt: Date
@@ -8,6 +17,12 @@ public struct PricingCatalog: Codable, Equatable, Sendable {
     public let modelsDevETag: String?
     public let litellmEntries: [String: ModelPricingEntry]
     public let modelsDevEntries: [String: ModelPricingEntry]
+
+    public var meta: PricingCatalogMeta {
+        PricingCatalogMeta(schemaVersion: schemaVersion, syncedAt: syncedAt, modelCount: modelCount,
+                           hasAllSources: !litellmEntries.isEmpty && !modelsDevEntries.isEmpty,
+                           litellmETag: litellmETag, modelsDevETag: modelsDevETag)
+    }
 
     static func canonicalCount(liteLLM: [String: ModelPricingEntry], modelsDev: [String: ModelPricingEntry]) -> Int {
         // models.dev also generates bare lookup aliases for its provider-qualified IDs.

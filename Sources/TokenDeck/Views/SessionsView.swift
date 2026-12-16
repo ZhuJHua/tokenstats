@@ -23,6 +23,7 @@ struct SessionsView: View {
                 HStack(spacing: 4) {
                     ToolIcon.search.frame(width: 15, height: 15).accessibilityHidden(true)
                     TextField(locale.text("Search activity"), text: $store.sessionSearchText)
+                        .textContentType(nil).autocorrectionDisabled(true)
                         .textFieldStyle(.plain).focused($focused).frame(width: 225).foregroundStyle(TDColor.ink)
                     if store.sessionSearchText.isEmpty {
                         Text(verbatim: "⌘F").font(.system(size: 12))

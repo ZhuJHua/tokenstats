@@ -1,37 +1,41 @@
 import SwiftUI
 
-private struct TDGlass<S: InsettableShape>: ViewModifier {
-    let shape: S
-    let interactive: Bool
+struct TDGlassContainer<Content: View>: View {
+    @ViewBuilder let content: Content
 
-    func body(content: Content) -> some View {
+    var body: some View {
         #if compiler(>=6.2)
             if #available(macOS 26.0, *) {
-                if interactive {
-                    base(content).glassEffect(.regular.interactive(), in: shape)
-                } else {
-                    base(content).glassEffect(.regular, in: shape)
-                }
+                GlassEffectContainer(spacing: 10) { content }
             } else {
-                fallback(content)
+                content
             }
         #else
-            fallback(content)
+            content
         #endif
-    }
-
-    private func base(_ content: Content) -> some View {
-        content.background(TDColor.glass, in: shape)
-            .overlay { shape.strokeBorder(TDColor.border).allowsHitTesting(false) }
-    }
-
-    private func fallback(_ content: Content) -> some View {
-        base(content).background(.regularMaterial, in: shape)
     }
 }
 
 extension View {
-    func tdGlass<S: InsettableShape>(_ shape: S, interactive: Bool = false) -> some View {
-        modifier(TDGlass(shape: shape, interactive: interactive))
+    private func glassBase<S: InsettableShape>(_ shape: S) -> some View {
+        background(TDColor.glass, in: shape)
+            .overlay { shape.strokeBorder(TDColor.border).allowsHitTesting(false) }
+    }
+
+    func tdGlassSurface<S: InsettableShape>(_ shape: S) -> some View {
+        glassBase(shape).background(.regularMaterial, in: shape)
+    }
+
+    @ViewBuilder func tdGlass<S: InsettableShape>(_ shape: S, interactive: Bool = false) -> some View {
+        #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                let style: Glass = interactive ? .regular.interactive() : .regular
+                glassBase(shape).glassEffect(style, in: shape)
+            } else {
+                tdGlassSurface(shape)
+            }
+        #else
+            tdGlassSurface(shape)
+        #endif
     }
 }

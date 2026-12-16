@@ -120,6 +120,7 @@ extension Appearance {
     private(set) var cli: CCUsageCLIStatus?
     private(set) var refreshing = false
     private(set) var lastUpdated: Date?
+    @ObservationIgnored private var lastContentDigest: String?
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
     @ObservationIgnored private var projectionGeneration: UInt64 = 0
     @ObservationIgnored private var ready = false
@@ -162,19 +163,20 @@ extension Appearance {
         if let entry = await cache.load() {
             refreshGeneration = entry.generation
             raw = entry.payload
+            lastContentDigest = entry.contentDigest
             lastUpdated = entry.payload.fetchedAt
             project()
         }
-        if let catalog = await pricingStore.load() { applyPricing(catalog) }
+        if let meta = await pricingStore.loadMeta() { applyPricing(meta) }
         ready = true
         watcher = LogDirectoryWatcher { [weak self] in Task { @MainActor in self?.refresh() } }
         schedule()
         refresh()
     }
-    private func applyPricing(_ catalog: PricingCatalog) {
-        pricingSyncedAt = catalog.syncedAt
-        pricingModelCount = catalog.modelCount
-        hasAllPricingSources = !catalog.litellmEntries.isEmpty && !catalog.modelsDevEntries.isEmpty
+    private func applyPricing(_ meta: PricingCatalogMeta) {
+        pricingSyncedAt = meta.syncedAt
+        pricingModelCount = meta.modelCount
+        hasAllPricingSources = meta.hasAllSources
     }
 
     func refreshPricingCatalog() { refreshPricingCatalog(silent: false) }
@@ -189,7 +191,7 @@ extension Appearance {
             do {
                 let previousSyncedAt = pricingSyncedAt
                 let result = try await pricingStore.refreshDetailed()
-                applyPricing(result.catalog)
+                applyPricing(result.meta)
                 if !silent || result.warning == nil { pricingError = result.warning }
                 if !silent && result.warning == nil { notify("Pricing & models refreshed") }
                 guard result.didUpdate || previousSyncedAt == nil || (!silent && result.warning == nil) else { return }
@@ -245,6 +247,7 @@ extension Appearance {
         cli = nil
     }
     func retry() {
+        lastContentDigest = nil
         configureProvider()
         refresh(manual: true)
     }
@@ -288,25 +291,34 @@ extension Appearance {
                 return
             case .ready: break
             }
-            let outcome = await coordinator.refresh(options: options)
+            let outcome = await coordinator.refreshIfChanged(options: options, previousDigest: raw == nil ? nil : lastContentDigest)
             guard generation == refreshGeneration else { return }
             switch outcome.result {
-            case .success(let incoming):
-                let payload = incoming.retainingFailedReports(from: raw)
-                raw = payload
+            case .success(let result):
+                if case .updated(let incoming, let digest) = result {
+                    raw = incoming.retainingFailedReports(from: raw)
+                    lastContentDigest = digest
+                }
+                guard let payload = raw else { return }
                 if pricingSyncedAt == nil || !hasAllPricingSources, !attemptedAutoPricingSync, !refreshingPricing,
                    prefs.cost != .hide, filter.costMode != .hide, !payload.unified.pricingStatus.missing.isEmpty {
                     refreshPricingCatalog(silent: true)
                 }
-                lastUpdated = payload.fetchedAt
                 banner = payload.warnings.isEmpty ? nil : "Some reports could not be refreshed"
                 bannerDetail = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")
-                project()
                 if manualToast { notify("Usage refreshed via ccusage") }
-                do { try await cache.write(payload, generation: generation) } catch {
-                    if generation == refreshGeneration {
-                        banner = "Could not save the usage cache"
-                        bannerDetail = error.localizedDescription
+                switch result {
+                case .unchanged(let fetchedAt):
+                    lastUpdated = fetchedAt
+                    reprojectIfDayChanged()
+                case .updated(_, let digest):
+                    lastUpdated = payload.fetchedAt
+                    project()
+                    do { try await cache.write(payload, generation: generation, contentDigest: digest) } catch {
+                        if generation == refreshGeneration {
+                            banner = "Could not save the usage cache"
+                            bannerDetail = error.localizedDescription
+                        }
                     }
                 }
             case .failure(let error):

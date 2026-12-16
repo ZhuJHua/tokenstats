@@ -57,7 +57,7 @@ struct InspectorView: View {
         }.padding(20).labeledContentStyle(SettingLabel()).monospacedDigit().foregroundStyle(TDColor.ink).tint(
             TDColor.accent
         )
-        .tdGlass(RoundedRectangle(cornerRadius: 14)).padding(8)
+        .tdGlassSurface(RoundedRectangle(cornerRadius: 14)).padding(8)
     }
 
     private func title(_ name: String, _ subtitle: String) -> some View {

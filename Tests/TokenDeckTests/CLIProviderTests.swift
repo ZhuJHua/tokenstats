@@ -78,3 +78,68 @@ import XCTest
         catch CCUsageError.invalidJSON(let context) { XCTAssertTrue(context.hasPrefix("unified:")) }
     }
 }
+
+extension CLIProviderTests {
+    func testConditionalFetchHashesBytesAndAllOptionsBeforeDecoding() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let unified = dir.appending(path: "unified")
+        let instances = dir.appending(path: "instances")
+        try FileManager.default.copyItem(at: fixtureURL("unified_by_agent_breakdown"), to: unified)
+        try FileManager.default.copyItem(at: fixtureURL("claude_daily_instances"), to: instances)
+        let url = try script(#"""
+        cd "$(dirname "$0")" || exit 1
+        case "$1" in
+          --version) echo 'ccusage 20.1.3' ;;
+          daily) cat unified ;;
+          claude) cat instances ;;
+        esac
+        """#, in: dir)
+        let provider = CCUsageCLIProvider(resolver: .init(bundledExecutableURL: url))
+        var digest: String?
+        var expectedDecodes = 0
+        func expectUpdate(_ options: UsageQueryOptions = .init()) async throws {
+            let result = try await provider.fetchRawPayloadIfChanged(options: options, previousDigest: digest)
+            guard case .updated(let payload, let next?) = result else { return XCTFail("Expected new digest") }
+            XCTAssertEqual(payload.options, options)
+            XCTAssertNotEqual(digest, next)
+            XCTAssertEqual(next.count, 64)
+            digest = next
+            expectedDecodes += 1
+            let count = await provider.decodeCount
+            XCTAssertEqual(count, expectedDecodes)
+        }
+        func expectUnchanged() async throws {
+            let result = try await provider.fetchRawPayloadIfChanged(options: .init(), previousDigest: digest)
+            guard case .unchanged = result else { return XCTFail("Expected unchanged report") }
+            let count = await provider.decodeCount
+            XCTAssertEqual(count, expectedDecodes)
+        }
+        try await expectUpdate()
+        try await expectUnchanged()
+        for file in [unified, instances] {
+            try (Data(contentsOf: file) + Data(" ".utf8)).write(to: file)
+            try await expectUpdate()
+        }
+        _ = await provider.checkStatus()
+        try await expectUpdate()
+        try FileManager.default.removeItem(at: instances)
+        try await expectUpdate()
+        try await expectUnchanged()
+        var options = UsageQueryOptions()
+        options.offline = false
+        try await expectUpdate(options)
+        options.costMode = .hide
+        try await expectUpdate(options)
+        options.timezoneIdentifier = "Asia/Shanghai"
+        try await expectUpdate(options)
+        options.startOfWeek = "monday"
+        try await expectUpdate(options)
+        options.sinceYYYYMMDD = "20260101"
+        try await expectUpdate(options)
+        options.untilYYYYMMDD = "20261201"
+        try await expectUpdate(options)
+        options.includeProjects = false
+        try await expectUpdate(options)
+    }
+}

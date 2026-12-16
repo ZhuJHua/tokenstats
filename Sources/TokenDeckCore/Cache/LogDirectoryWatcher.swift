@@ -36,7 +36,7 @@ public final class LogDirectoryWatcher: @unchecked Sendable {
 
     public init(roots: [URL]? = nil, onChange: @escaping @Sendable () -> Void) {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        self.roots = (roots ?? [".claude/projects", ".config/claude/projects", ".codex/sessions", ".gemini"].map { home.appendingPathComponent($0) }).map { $0.standardizedFileURL.path }
+        self.roots = (roots ?? [".claude/projects", ".config/claude/projects", ".codex/sessions", ".gemini/tmp"].map { home.appendingPathComponent($0) }).map { $0.standardizedFileURL.path }
         changed = onChange
         queue.setSpecific(key: key, value: true)
     }
@@ -63,7 +63,8 @@ public final class LogDirectoryWatcher: @unchecked Sendable {
                 let names = paths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
                 for i in 0..<count {
                     let path = String(cString: names[i]).trimmingSuffixSlash
-                    if flags[i] & UInt32(kFSEventStreamEventFlagMustScanSubDirs) != 0 || owner.roots.contains(where: { path == $0 || path.hasPrefix($0 + "/") || $0.hasPrefix(path + "/") }) {
+                    if LogDirectoryWatcher.shouldTrigger(path: path, flags: flags[i], roots: owner.roots,
+                                                         fileExists: FileManager.default.fileExists(atPath:)) {
                         owner.schedule()
                         break
                     }
@@ -90,6 +91,20 @@ public final class LogDirectoryWatcher: @unchecked Sendable {
             return true
         }
     }
+    package static func shouldTrigger(path: String, flags: FSEventStreamEventFlags, roots: [String],
+                                      fileExists: (String) -> Bool) -> Bool {
+        for root in roots {
+            if path == root || path.hasPrefix(root + "/") {
+                guard flags & UInt32(kFSEventStreamEventFlagItemIsFile) != 0,
+                      flags & UInt32(kFSEventStreamEventFlagItemIsDir) == 0 else { return true }
+                let suffix = path.suffix(6).lowercased()
+                return suffix.hasSuffix(".jsonl") || suffix.hasSuffix(".json")
+            }
+            if root.hasPrefix(path + "/"), fileExists(root) { return true }
+        }
+        return false
+    }
+
     private func schedule() {
         let now = ProcessInfo.processInfo.systemUptime
         if debounce.fire(at: now) {

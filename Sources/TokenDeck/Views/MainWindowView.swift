@@ -9,16 +9,9 @@ struct MainWindowView: View {
         HStack(spacing: 0) {
             Sidebar(store: store)
             VStack(spacing: 0) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) {
-                        title
-                        Spacer()
-                        tools
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        title
-                        HStack(spacing: 10) { tools }
-                    }
+                HeaderBarLayout {
+                    title
+                    TDGlassContainer { HStack(spacing: 10) { tools } }
                 }.padding(.top, 18).frame(minHeight: 88).padding(.horizontal, 32)
                 if store.page == .settings {
                     SettingsView(store: store)
@@ -70,6 +63,37 @@ struct MainWindowView: View {
             }.buttonStyle(.plain).accessibilityLabel(locale.text("Refresh usage"))
                 .help(locale.text("Refresh usage") + "  ⌘R")
                 .disabled(store.refreshing)
+        }
+    }
+}
+
+private struct HeaderBarLayout: Layout {
+    private let rowSpacing: CGFloat = 6
+
+    private func fits(_ title: CGSize, _ tools: CGSize, width: CGFloat) -> Bool {
+        tools.width == 0 || title.width + 20 + tools.width <= width
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let title = subviews[0].sizeThatFits(.unspecified)
+        let tools = subviews[1].sizeThatFits(.unspecified)
+        let ideal = title.width + 20 + tools.width
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? ideal
+        let height = fits(title, tools, width: width)
+            ? max(title.height, tools.height) : title.height + rowSpacing + tools.height
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let title = subviews[0].sizeThatFits(.unspecified)
+        let tools = subviews[1].sizeThatFits(.unspecified)
+        if fits(title, tools, width: bounds.width) {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+            subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
+        } else {
+            subviews[0].place(at: bounds.origin, proposal: .unspecified)
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + title.height + rowSpacing),
+                              proposal: .unspecified)
         }
     }
 }
