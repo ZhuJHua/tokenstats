@@ -39,7 +39,7 @@ Run these commands from the repository root. 在仓库根目录执行以下命�
 open build/TokenDeck.app
 ```
 
-The bundler fetches the pinned macOS arm64 package from npm and verifies SHA-256 checksums for both the archive and executable. It reuses the verified copy in `build/vendor/` offline. No CLI binaries are committed. The script signs the CLI first and the app last, then verifies the bundle. Signing is ad hoc by default. Set `CODESIGN_IDENTITY` for hardened runtime and timestamped signing. Pass `--regen-icon` to redraw the icon.
+The bundler fetches the pinned macOS arm64 package from npm and verifies SHA-256 checksums for both the archive and executable. It reuses the verified copy in `build/vendor/` offline. No CLI binaries are committed. The script signs the CLI first and the app last, then verifies the bundle. Signing is ad hoc by default. Set `CODESIGN_IDENTITY` for hardened runtime and timestamped signing. With Xcode installed, the bundler compiles `Resources/AppIcon.icon` for Liquid Glass and earlier macOS versions. Pass `--regen-icon` to refresh the checked-in `Resources/AppIcon.icns` used for builds with only Command Line Tools.
 
 TokenDeck.app uses only its bundled arm64 `ccusage`. Check the engine version or retry a failed refresh in **Settings → System → Engine**. Unbundled development runs (`swift run TokenDeck`) look first in `build/vendor/ccusage-*/ccusage`, then in common installation directories and the login shell’s PATH. Use the packaged app for Launch at Login.
 

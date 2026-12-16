@@ -17,9 +17,9 @@ extension View {
             }.overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(TDColor.border).allowsHitTesting(false) }
     }
 
-    func readout(_ size: CGFloat = 31) -> some View {
+    func readout(_ size: CGFloat = 31, minimumScale: CGFloat = 0.55) -> some View {
         font(.system(size: size, weight: .bold)).tracking(-1.2).monospacedDigit()
-            .lineLimit(1).minimumScaleFactor(0.55)
+            .lineLimit(1).minimumScaleFactor(minimumScale)
     }
 
     func rowHover() -> some View { modifier(RowHover()) }

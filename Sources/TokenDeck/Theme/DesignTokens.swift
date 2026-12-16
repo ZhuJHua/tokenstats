@@ -48,24 +48,22 @@ enum TDColor {
 }
 struct TokenDeckMark: Shape {
     func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.addLines([CGPoint(x: 1, y: 6.5), CGPoint(x: 12, y: 1), CGPoint(x: 23, y: 6.5), CGPoint(x: 12, y: 12)])
-        path.closeSubpath()
-        path.addLines([
-            CGPoint(x: 1, y: 10), CGPoint(x: 12, y: 15.5), CGPoint(x: 23, y: 10), CGPoint(x: 23, y: 13.5),
-            CGPoint(x: 12, y: 19), CGPoint(x: 1, y: 13.5),
-        ])
-        path.closeSubpath()
-        path.addLines([
-            CGPoint(x: 1, y: 16.5), CGPoint(x: 12, y: 22), CGPoint(x: 23, y: 16.5), CGPoint(x: 23, y: 19),
-            CGPoint(x: 12, y: 24), CGPoint(x: 1, y: 19),
-        ])
-        path.closeSubpath()
-        return
-            path
-            .applying(.init(scaleX: rect.width / 24, y: rect.height / 24))
+        // Cubic centerline of the 18 pt template, with PH slope parameters 0.11 and 0.205.
+        var curve = Path()
+        curve.move(to: CGPoint(x: 2.475, y: 6.218569608237196))
+        curve.addCurve(
+            to: CGPoint(x: 15.525, y: 2),
+            control1: CGPoint(x: 6.885079276166694, y: 5.236468747060282),
+            control2: CGPoint(x: 11.248508761427484, y: 3.830278877647884))
+        var path = curve.strokedPath(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+        let radius = CGSize(width: 1, height: 1)
+        path.addRoundedRect(in: CGRect(x: 2, y: 12, width: 3, height: 4), cornerSize: radius)
+        path.addRoundedRect(in: CGRect(x: 7.5, y: 9, width: 3, height: 7), cornerSize: radius)
+        path.addRoundedRect(in: CGRect(x: 13, y: 6.5, width: 3, height: 9.5), cornerSize: radius)
+        return path.applying(.init(scaleX: rect.width / 18, y: rect.height / 18))
             .offsetBy(dx: rect.minX, dy: rect.minY)
     }
+
     @MainActor static let template: NSImage = {
         let path = TokenDeckMark().path(in: CGRect(x: 0, y: 0, width: 18, height: 18)).cgPath
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
