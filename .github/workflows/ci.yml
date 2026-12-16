@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Test & Bundle (macOS arm64)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain info
+        run: |
+          uname -m
+          sw_vers
+          swift --version
+          xcodebuild -version
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build release binary
+        run: swift build -c release
+
+      - name: Bundle TokenStats.app
+        run: ./scripts/bundle_app.sh
+
+      - name: Verify code signature and binary hygiene
+        run: |
+          codesign --verify --deep --strict --verbose=2 build/TokenStats.app
+          otool -l build/TokenStats.app/Contents/MacOS/TokenStats | awk '
+            $1 == "cmd" && $2 == "LC_RPATH" { in_rpath = 1; next }
+            in_rpath && $1 == "path" {
+              sub(/^[[:space:]]*path[[:space:]]+/, "")
+              sub(/[[:space:]]+\(offset[[:space:]]+[0-9]+\)$/, "")
+              print "LC_RPATH:", $0
+              if ($0 !~ /^(\/usr\/lib\/|\/System\/Library\/|@)/) {
+                print "error: unexpected non-system LC_RPATH:", $0 > "/dev/stderr"
+                exit 1
+              }
+              in_rpath = 0
+            }
+          '

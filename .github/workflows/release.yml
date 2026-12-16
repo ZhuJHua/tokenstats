@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-dmg:
+    name: Build & Publish DMG (macOS arm64)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "Building TokenStats v${VERSION}"
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Configure signing and notarization (optional)
+        env:
+          P12_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          SIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          if [[ -n "$P12_BASE64" && -n "$P12_PASSWORD" && -n "$SIGN_IDENTITY" ]]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/tokenstats-signing.keychain-db"
+            KEYCHAIN_PASSWORD="$(uuidgen)"
+            CERT_PATH="$RUNNER_TEMP/developer-id.p12"
+
+            printf '%s' "$P12_BASE64" | base64 --decode > "$CERT_PATH"
+
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+            security default-keychain -s "$KEYCHAIN_PATH"
+            rm -f "$CERT_PATH"
+
+            echo "SIGNING_KEYCHAIN=${KEYCHAIN_PATH}" >> "$GITHUB_ENV"
+            echo "CODESIGN_IDENTITY=${SIGN_IDENTITY}" >> "$GITHUB_ENV"
+
+            if [[ -n "$APPLE_ID" && -n "$APPLE_TEAM_ID" && -n "$APPLE_APP_SPECIFIC_PASSWORD" ]]; then
+              xcrun notarytool store-credentials "ci-notary" \
+                --apple-id "$APPLE_ID" \
+                --team-id "$APPLE_TEAM_ID" \
+                --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+                --keychain "$KEYCHAIN_PATH"
+              echo "NOTARY_PROFILE=ci-notary" >> "$GITHUB_ENV"
+              echo "ENABLE_NOTARIZE=true" >> "$GITHUB_ENV"
+              echo "Configured Developer ID signing and Apple notarization."
+            else
+              echo "ENABLE_NOTARIZE=false" >> "$GITHUB_ENV"
+              echo "Configured Developer ID signing (notarization secrets not set; skipping notarization)."
+            fi
+          else
+            echo "CODESIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            echo "ENABLE_NOTARIZE=false" >> "$GITHUB_ENV"
+            echo "Developer ID secrets not configured; building ad-hoc signed DMG."
+          fi
+
+      - name: Build DMG and SHA-256 checksum
+        run: |
+          args=(--version "$RELEASE_VERSION" --identity "$CODESIGN_IDENTITY" --output dist)
+          if [[ "$ENABLE_NOTARIZE" == "true" ]]; then
+            args+=(--notary-profile "$NOTARY_PROFILE")
+          else
+            args+=(--skip-notarize)
+          fi
+          ./scripts/release_dmg.sh "${args[@]}"
+
+      - name: Clean up temporary signing keychain
+        if: always()
+        run: |
+          if [[ -n "${SIGNING_KEYCHAIN:-}" && -f "$SIGNING_KEYCHAIN" ]]; then
+            security delete-keychain "$SIGNING_KEYCHAIN" || true
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/TokenStats-${{ env.RELEASE_VERSION }}-arm64.dmg
+            dist/TokenStats-${{ env.RELEASE_VERSION }}-arm64.dmg.sha256

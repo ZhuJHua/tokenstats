@@ -1,120 +1,151 @@
 # TokenStats
 
-A native macOS dashboard and menu bar monitor for local AI coding usage, powered by `ccusage`.
+English | [简体中文](README.zh-CN.md)
 
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-555555) ![Swift 6](https://img.shields.io/badge/Swift-6-F05138) ![MIT License](https://img.shields.io/badge/license-MIT-12724E)
+A native macOS dashboard and menu bar monitor for local AI coding usage — fast, private, and powered by a built-in native `arm64` `ccusage` engine.
 
-## Features
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111318) ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-3451D1) ![Swift 6](https://img.shields.io/badge/Swift-6-F05138) ![MIT License](https://img.shields.io/badge/license-MIT-12724E)
 
-- **Overview** shows total spend, token volume, cache efficiency, daily average with active days and peak, usage charts, and model rankings.
-- **Usage & Trends** plots token volume and cost together by day, week, or month, supports grouping by coding agent, and includes a sortable usage ledger.
-- **Models** ranks by tokens by default. Switch to cost in Overview or Models to update both rankings, the menu bar, and grouped agent bars.
-- **Sessions & Projects** provides searchable records and inspectors with token, model, and service-tier breakdowns where available. **Settings** controls polling, cost display, daily budget, menu bar, Dock, and login behavior.
-- **Settings → System → Menu bar label** previews seven styles live. Show the icon alone, today’s cost, today’s tokens, cache hit rate, or any pair of those metrics. Hide Cost replaces cost with tokens without changing your selection or repeating the token count.
-- The menu bar popover has its own Today, 7D, and 30D ranges, a seven-day chart, and top-model shortcuts. System, Light, and Dark appearances are available.
-- **Settings → Cost and budget → Refresh pricing & models** downloads the LiteLLM and models.dev catalogs on demand. TokenStats adds prices only for models that ccusage reports as unpriced. Your own `ccusage.json` overrides take priority.
-- The CLI uses offline pricing by default. If costs are enabled and a report contains unpriced models, TokenStats attempts one automatic sync per launch while either pricing source is missing. A manual refresh counts as that attempt. If one source fails, its cached prices are retained. Token-only mode hides spend throughout the dashboard and menu bar.
+## Highlights
 
-## 中文简介
+- **Modern Minimalist macOS Design**: Built in native SwiftUI with Light (porcelain) and Dark (obsidian) themes, refined cobalt accents, and adaptive macOS 26 Liquid Glass icon and chrome (with graceful material fallbacks on macOS 14–15).
+- **Unified Dual-Axis Usage Chart**: Plots token volume bars alongside a smooth cost trend curve, daily average reference line, and interactive hover readout across daily, weekly, or monthly buckets — plus optional multi-agent stacking.
+- **At-a-Glance Overview**: A 4-column metric strip surfaces Total Cost, Total Tokens (with cache hit rate and estimated savings), Daily Average (with active days and peak), and Tokens per Day, adapting cleanly when Hide Cost is enabled.
+- **Token-First Model Rankings**: Models rank by token volume by default and can switch to cost from **Overview** or **Models**, staying synchronized across rankings, the menu bar popover, and grouped agent charts.
+- **7 Customizable Menu Bar Styles**: Live-preview and choose between Icon Only, Today's Cost, Today's Tokens, Cache Hit Rate, or any two-metric combination in **Settings → System → Menu bar label**. The popover provides independent **Today / 7D / 30D** views, a 7-day mini chart, and quick jumps to top models.
+- **Sessions, Projects & Inspector**: Searchable, sortable ledgers with a trailing inspector showing input/output/cache breakdowns, per-model splits, pricing provenance, and service tiers.
+- **Zero-Dependency Built-In Engine**: Ships with native `arm64` `ccusage v20.1.3` inside `TokenStats.app` — no Node.js, Bun, or separate CLI installation required.
+- **One-Click Pricing & Models Sync**: Download supplemental pricing from [LiteLLM](https://github.com/BerriAI/litellm) and [models.dev](https://models.dev) in **Settings → Cost and budget → Refresh pricing & models**. TokenStats fills in only models reported as unpriced while preserving your own `ccusage.json` overrides.
+- **Lightweight & Efficient**: ~69 MB typical memory footprint with SHA-256 skip-on-unchanged refreshes, metadata-only pricing lookups, and off-main-thread snapshot projection.
+- **Full Localization**: Complete English (`en`) and Simplified Chinese (`zh-Hans`) support, following macOS system language or selectable in Settings.
 
-TokenStats 是一款原生 macOS 用量仪表盘，通过内置的 `ccusage` 汇总多个 AI 编程工具的令牌用量、费用、日均消耗及缓存命中率。可以在菜单栏快速查看今日、近 7 天或近 30 天用量与热门模型，也可以打开主窗口在概览、趋势、模型分布与会话页面按日期、模型、会话或项目查看明细。默认使用离线价格数据。
+## Requirements
 
-在「设置 → 系统 → 菜单栏显示内容」中可实时预览七种样式。可以仅显示图标，也可以单独显示今日费用、今日 Token 数或缓存命中率，或任选两项组合显示。启用「隐藏费用」后，菜单栏会用 Token 数代替费用，自动避免重复显示，并保留原来的样式选择。
+- **Runtime**: Apple Silicon (`arm64`) Mac running **macOS 14 Sonoma** or later.
+- **Building from source**: Xcode 16 or later with **Swift 6**.
 
-在「设置」的「费用与预算」中点击「刷新价格表与模型」，即可从 LiteLLM 和 models.dev 同步价格。TokenStats 只为 ccusage 缺少价格的模型补充报价，优先保留用户在 `ccusage.json` 中设置的价格。价格更新后会立即重新计算用量，单个来源出错时会保留该来源的旧价格，并更新成功的来源。启用费用显示后，如果报告中有未定价模型且本地缺少任一来源的价格表，应用会在每次启动后自动尝试同步一次。手动刷新也算作本次尝试。
+## Installation
 
-## Requirements / 系统要求
+### Download from GitHub Releases
 
-- Apple Silicon (`arm64`), macOS 14 Sonoma or later. TokenStats.app includes native `ccusage v20.1.3` and needs no separate CLI, Node.js, or Bun installation.
-- Building from source requires Xcode 16 or later with Swift 6.
+1. Download the latest `TokenStats-<version>-arm64.dmg` (and optional `.sha256` checksum) from [GitHub Releases](https://github.com/ZhuJHua/TokenStats/releases).
+2. *(Optional)* Verify the checksum:
+   ```sh
+   shasum -a 256 -c TokenStats-1.0.0-arm64.dmg.sha256
+   ```
+3. Open the `.dmg` and drag **`TokenStats.app`** into **`/Applications`**.
+4. Launch **TokenStats** from `/Applications`.
 
-需要搭载 Apple Silicon（`arm64`）的 Mac 和 macOS 14 或更高版本。应用内置原生 `ccusage v20.1.3`，无需另装命令行工具、Node.js 或 Bun。从源码构建需要 Xcode 16 或更高版本及 Swift 6。
+> **Launch at Login note:** Drag `TokenStats.app` into `/Applications` before enabling **Launch at login** in Settings. Registering `SMAppService.mainApp` from a mounted disk image or translocated Downloads folder is restricted by macOS.
 
-## Quick start / 快速开始
+> **Unsigned / development builds:** Official Developer ID–signed and notarized releases open without Gatekeeper warnings. If you download an ad-hoc development build (or build locally without a Developer ID certificate) and macOS blocks the first launch, either allow it in **System Settings → Privacy & Security → Open Anyway**, or run:
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/TokenStats.app
+> ```
 
-Run these commands from the repository root. 在仓库根目录执行以下命令。
+### Build from Source
 
 ```sh
 git clone https://github.com/ZhuJHua/TokenStats.git
 cd TokenStats
+swift test
 ./scripts/bundle_app.sh
 open build/TokenStats.app
 ```
 
-The bundler fetches the pinned macOS arm64 package from npm and verifies SHA-256 checksums for both the archive and executable. It reuses the verified copy in `build/vendor/` offline. No CLI binaries are committed. The script signs the CLI first and the app last, then verifies the bundle. Signing is ad hoc by default. Set `CODESIGN_IDENTITY` for hardened runtime and timestamped signing. With Xcode installed, the bundler compiles `Resources/AppIcon.icon` for Liquid Glass and earlier macOS versions. Pass `--regen-icon` to refresh the checked-in `Resources/AppIcon.icns` used for builds with only Command Line Tools.
+On the first run, `scripts/bundle_app.sh` downloads the pinned `ccusage` `darwin-arm64` binary via `scripts/fetch_ccusage.sh`, verifies SHA-256 checksums for both the archive and executable (reusing `build/vendor/` offline afterward), compiles `Resources/AppIcon.icon` via `actool` when Xcode is available, strips non-system `LC_RPATH` entries, signs `ccusage` and `TokenStats.app` bottom-up, and verifies the bundle with `codesign --verify --deep --strict`.
 
-TokenStats.app uses only its bundled arm64 `ccusage`. Check the engine version or retry a failed refresh in **Settings → System → Engine**. Unbundled development runs (`swift run TokenStats`) look first in `build/vendor/ccusage-*/ccusage`, then in common installation directories and the login shell’s PATH. Use the packaged app for Launch at Login.
+Pass `--regen-icon` to `./scripts/bundle_app.sh` when updating `Resources/AppIcon.icon` to refresh the checked-in `Resources/AppIcon.icns` fallback.
 
-首次打包时，脚本会从 npm 下载指定版本，分别校验压缩包和可执行文件的 SHA-256，再依次签名命令行工具与应用并验证签名。后续可离线复用 `build/vendor/` 中通过校验的缓存，仓库不提交命令行工具二进制文件。
-
-TokenStats.app 仅使用内置的 arm64 版 `ccusage`。在「设置 → 系统 → 引擎」中可查看版本，刷新失败时可点击「重试」。仅在开发时直接运行未打包的程序（如 `swift run TokenStats`）时，才会先查找 `build/vendor/ccusage-*/ccusage`，再查找常用安装目录和登录 Shell 的 PATH。
-
-## Architecture
-
-```text
-local agent logs → ccusage CLI → RawUsagePayload → DashboardProjector → SwiftUI + Charts
-                                     ↕                    ↑
-                              SnapshotDiskCache       UI filters
-```
-
-`TokenStatsCore` resolves the CLI, runs reports, decodes JSON, coalesces refreshes, caches the last successful payload, and projects records into display data. `TokenStats` owns window and menu bar lifecycle, preferences, and UI state. Range, agent, search, and granularity changes project the cached payload in memory. The dashboard retains the last successful snapshot if a later refresh fails.
-
-[Architecture](docs/ARCHITECTURE.md) · [Design specification](docs/DESIGN_SPEC.md)
-
-## Screenshots
-
-Planned screenshot locations are listed here until captures are available.
-
-| Surface | Placeholder path |
-| --- | --- |
-| Overview, dark | `docs/screenshots/overview-dark.png` |
-| Overview, light | `docs/screenshots/overview-light.png` |
-| Menu bar popover | `docs/screenshots/menu-bar.png` |
-
-## Keyboard shortcuts
+## Keyboard Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | `⌘R` | Refresh usage |
-| `⌘D` | Open or focus the dashboard |
-| `⌘F` | Open Sessions & Projects and focus search |
-| `⌘,` | Open dashboard settings |
-| `Esc` | Close the inspector, date sheet, or active chart selection |
-| `⌘Q` | Quit |
-| `⌥⌘T` | Reserved global shortcut, displayed in Settings only |
+| `⌘D` | Open or focus the main dashboard window |
+| `⌘F` | Switch to Sessions & Projects and focus search |
+| `⌘,` | Open Settings |
+| `Esc` | Dismiss inspector, custom date sheet, or active chart hover |
+| `⌘Q` | Quit TokenStats |
 
-## Development
+## Architecture Overview
 
-```sh
-swift build
-swift build -c release
-swift test
+```text
+Local AI agent logs ──▶ Built-in ccusage (arm64) ──▶ CCUsageCLIProvider (SHA-256 digest)
+                                                            │
+                                                            ▼
+SwiftUI + Charts UI ◀── AppStore (@Observable) ◀── DashboardProjector ◀── SnapshotDiskCache
 ```
 
-The standard suite uses local fixtures and subprocess stubs. To exercise the development engine against your local usage history, run `TOKENSTATS_REAL_SMOKE=1 swift test --filter RealCCUsageSmokeTests`.
+TokenStats is structured into two Swift 6 targets:
 
-## Privacy / 隐私
+- **`TokenStatsCore`** (`Foundation` + `CryptoKit`): CLI resolution (`CCUsageExecutableResolver`), subprocess execution (`CCUsageProcessRunner`), JSON decoding, SHA-256 change detection & refresh coalescing (`RefreshCoordinator`), disk snapshot caching (`SnapshotDiskCache`), on-demand pricing catalog & config merging (`PricingCatalogStore`, `CCUsageConfigMerger`), pure snapshot projection (`DashboardProjector`), formatting, and `en` / `zh-Hans` localization (`L10n`).
+- **`TokenStats`** (`SwiftUI` + `AppKit` + `Charts` + `ServiceManagement`): Window & `MenuBarExtra` lifecycle (`TokenStatsApp`, `AppDelegate`), observable UI state (`AppStore`), design system & Liquid Glass helpers (`DesignTokens`, `TDGlass`), views, and custom chart/ledger components.
 
-Usage logs and reports stay on your Mac. TokenStats has no telemetry or account requirement. Normal refreshes use `--offline` by default. Automatic and manual pricing refreshes contact GitHub (LiteLLM) and models.dev for public catalogs without sending usage logs or model names. Turning off offline mode allows ccusage to fetch prices.
+For deeper details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md).
 
-用量日志和报告保留在本机，无需账号，也不收集遥测数据。常规刷新默认使用 `--offline`。自动或手动刷新价格表时，应用会从 GitHub（LiteLLM）和 models.dev 下载公开数据，不会上传用量日志或模型名称。关闭离线模式后，ccusage 可联网获取价格。
+## Privacy & Local Data
 
-| Local data / 本地数据 | Path / 路径 |
+All usage logs and reports stay on your Mac. TokenStats requires no account and collects zero telemetry.
+
+- Regular refreshes run `ccusage` with `--offline` by default.
+- Manual or first-launch supplemental pricing refreshes fetch only public catalogs from GitHub (`BerriAI/litellm`) and `models.dev` — no local logs, prompts, or model usage data are ever sent.
+
+| Local Data | Path |
 | --- | --- |
-| Usage snapshot / 用量快照 | `~/Library/Caches/TokenStats/snapshot_cache_v1.json` |
-| Pricing catalog / 价格表 | `~/Library/Application Support/TokenStats/pricing_catalog_v1.json` |
-| Merged user config and missing prices / 用户配置与补充价格 | `~/Library/Caches/TokenStats/merged_ccusage_config.json` |
+| Usage snapshot cache | `~/Library/Caches/TokenStats/snapshot_cache_v1.json` |
+| Merged `ccusage` config (missing model prices) | `~/Library/Caches/TokenStats/merged_ccusage_config.json` |
+| Synced pricing catalog | `~/Library/Application Support/TokenStats/pricing_catalog_v1.json` |
+| Pricing catalog metadata sidecar | `~/Library/Application Support/TokenStats/pricing_catalog_meta_v1.json` |
 
-## Roadmap
+## Signing, Notarization & Release Guide
 
-Version 2 is planned to add a native Swift engine for reading agent JSONL logs and a bundled pricing snapshot behind the existing provider interface.
+`scripts/release_dmg.sh` builds `TokenStats.app`, stages it alongside an `/Applications` symlink, creates a compressed UDZO DMG using native `hdiutil`, signs and notarizes when configured, and writes a `.sha256` checksum file.
 
-## License
+### Local Ad-Hoc DMG (Testing)
 
-TokenStats is released under the [MIT License](LICENSE) © 2026 [ZhuJHua](https://github.com/ZhuJHua/TokenStats).
+```sh
+./scripts/release_dmg.sh --skip-notarize
+# Produces dist/TokenStats-1.0.0-arm64.dmg and dist/TokenStats-1.0.0-arm64.dmg.sha256
+```
 
-## Acknowledgements / 致谢
+### Signed & Notarized Release DMG (Developer ID)
 
-TokenStats includes [ccusage](https://github.com/ryoppippi/ccusage) v20.1.3 by ryoppippi (Copyright © 2025 ryoppippi, MIT License) for local usage parsing and pricing. The license ships at `Contents/Resources/THIRD_PARTY_LICENSES/ccusage-LICENSE`. Additional pricing comes from [LiteLLM](https://github.com/BerriAI/litellm) and [models.dev](https://models.dev).
+1. Install a **Developer ID Application** certificate in your login Keychain (`security find-identity -v -p codesigning`).
+2. Store an App Store Connect API or Apple ID notary profile once:
+   ```sh
+   xcrun notarytool store-credentials "TokenStats-Notary" \
+     --apple-id "you@example.com" \
+     --team-id "YOUR_TEAM_ID" \
+     --password "xxxx-xxxx-xxxx-xxxx"
+   ```
+3. Build, sign, notarize, staple, and Gatekeeper-verify the DMG:
+   ```sh
+   ./scripts/release_dmg.sh \
+     --version 1.0.0 \
+     --identity "Developer ID Application: Your Name (YOUR_TEAM_ID)" \
+     --notary-profile "TokenStats-Notary"
+   ```
 
-感谢 ryoppippi 开发并以 MIT 许可证发布的 ccusage。应用随附其许可证原文。感谢 LiteLLM 和 models.dev 提供补充价格数据。
+Tagging a release (`git tag v1.0.0 && git push origin v1.0.0`) also triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) on `macos-15` (`arm64`). When Developer ID and notarization secrets are configured in repository settings, CI automatically signs and notarizes the DMG before publishing it to GitHub Releases.
+
+## Development & Testing
+
+```sh
+swift test
+swift build -c release
+```
+
+The standard test suite runs offline using local fixtures and subprocess stubs. To run the optional smoke test against your machine's real local usage history:
+
+```sh
+TOKENSTATS_REAL_SMOKE=1 swift test --filter RealCCUsageSmokeTests
+```
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## License & Attribution
+
+- **TokenStats** is released under the [MIT License](LICENSE) — Copyright © 2026 [ZhuJHua](https://github.com/ZhuJHua/TokenStats).
+- **ccusage** (`v20.1.3`) is developed by [ryoppippi](https://github.com/ryoppippi/ccusage) — Copyright © 2025 ryoppippi, MIT License. Its license is bundled at `TokenStats.app/Contents/Resources/THIRD_PARTY_LICENSES/ccusage-LICENSE`.
+- Supplemental model pricing metadata is sourced on demand from [LiteLLM](https://github.com/BerriAI/litellm) and [models.dev](https://models.dev).

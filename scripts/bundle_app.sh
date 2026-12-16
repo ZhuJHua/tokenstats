@@ -44,6 +44,37 @@ if [[ -d "$bin/TokenStats_TokenStatsCore.bundle" ]]; then
     cp -R "$bin/TokenStats_TokenStatsCore.bundle" "$app/Contents/Resources/"
 fi
 plutil -lint "$app/Contents/Info.plist"
+while IFS= read -r rpath; do
+    [[ -n "$rpath" ]] || continue
+    case "$rpath" in
+        /usr/lib/*|/System/Library/*|@*) ;;
+        *)
+            install_name_tool -delete_rpath "$rpath" "$app/Contents/MacOS/TokenStats"
+            ;;
+    esac
+done < <(otool -l "$app/Contents/MacOS/TokenStats" | awk '
+    $1 == "cmd" && $2 == "LC_RPATH" { in_rpath = 1; next }
+    in_rpath && $1 == "path" {
+        sub(/^[[:space:]]*path[[:space:]]+/, "")
+        sub(/[[:space:]]+\(offset[[:space:]]+[0-9]+\)$/, "")
+        print
+        in_rpath = 0
+    }
+')
+remaining_bad_rpaths=$(otool -l "$app/Contents/MacOS/TokenStats" | awk '
+    $1 == "cmd" && $2 == "LC_RPATH" { in_rpath = 1; next }
+    in_rpath && $1 == "path" {
+        sub(/^[[:space:]]*path[[:space:]]+/, "")
+        sub(/[[:space:]]+\(offset[[:space:]]+[0-9]+\)$/, "")
+        if ($0 !~ /^(\/usr\/lib\/|\/System\/Library\/|@)/) print
+        in_rpath = 0
+    }
+')
+if [[ -n "$remaining_bad_rpaths" ]]; then
+    echo "error: non-system LC_RPATH entries remain in TokenStats:" >&2
+    printf '%s\n' "$remaining_bad_rpaths" >&2
+    exit 1
+fi
 CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
 sign_flags=(--force --sign "$CODESIGN_IDENTITY")
 if [[ "$CODESIGN_IDENTITY" != "-" ]]; then

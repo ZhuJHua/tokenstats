@@ -1,0 +1,69 @@
+name: Bug Report
+description: Report an unexpected issue or regression in TokenStats
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please include enough detail to reproduce the issue.
+        Note: avoid pasting private prompts or sensitive file paths from local logs.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and concisely.
+      placeholder: Expected vs. actual behavior...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this issue?
+      placeholder: |
+        1. Open TokenStats
+        2. Go to '...'
+        3. Click '...'
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: TokenStats version
+      description: Version from About TokenStats or release tag (e.g., 1.0.0)
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version & Mac model
+      description: e.g., macOS 15.4 on MacBook Pro M3 Pro
+      placeholder: "macOS 15.x, Apple Silicon"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation method
+      options:
+        - GitHub Release DMG
+        - Built from source (./scripts/bundle_app.sh)
+        - Unbundled swift run
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics / Error details
+      description: Copy any error banner text from Settings → System → Engine or Console output (redact personal paths).
+      render: text
+    validations:
+      required: false
