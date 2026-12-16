@@ -9,7 +9,7 @@ struct SettingsView: View {
     @State private var loginBusy = false
     @State private var loginError: String?
     @State private var editingBudget = false
-    @State private var budgetDraft = 0.0
+    @State private var budgetText = ""
     @FocusState private var budgetFocused: Bool
 
     var body: some View {
@@ -26,6 +26,9 @@ struct SettingsView: View {
                 login = SMAppService.mainApp.status
             }
             .onDisappear { if editingBudget { commitBudget() } }
+            .onChange(of: store.prefs.cost) {
+                if store.prefs.cost == .hide && editingBudget { commitBudget() }
+            }
             .onChange(of: budgetFocused) { if editingBudget && !budgetFocused { commitBudget() } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
                 _ in
@@ -50,11 +53,21 @@ struct SettingsView: View {
 
     private func commitBudget() {
         editingBudget = false
-        guard budgetDraft.isFinite, budgetDraft >= 0 else {
-            budgetDraft = store.prefs.budget
-            return
+        guard let amount = Self.parseBudget(budgetText, locale: locale) else { return }
+        if store.prefs.budget != amount { store.prefs.budget = amount }
+    }
+
+    static func parseBudget(_ text: String, locale: Locale) -> Double? {
+        var number = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if number.hasPrefix("$") {
+            number = number.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        if store.prefs.budget != budgetDraft { store.prefs.budget = budgetDraft }
+        // Require a complete number. Double(_:format:) also accepts numeric prefixes like "12abc".
+        let format = FloatingPointFormatStyle<Double>.number.locale(locale)
+        guard let value = number.wholeMatch(of: format)?.output ?? Double(number),
+              value.isFinite, value >= 0 else { return nil }
+        let cents = (value * 100).rounded()
+        return cents.isFinite ? cents / 100 : nil
     }
 
     @ViewBuilder private var budget: some View {
@@ -87,20 +100,17 @@ struct SettingsView: View {
     @ViewBuilder private var budgetControl: some View {
         if editingBudget {
             Text(verbatim: "$")
-            TextField(locale.text("Daily budget"), value: $budgetDraft, format: .number)
+            TextField(locale.text("Daily budget"), text: $budgetText)
                 .frame(width: 88).textFieldStyle(.roundedBorder)
                 .textContentType(nil).autocorrectionDisabled(true).focused($budgetFocused)
                 .onSubmit(commitBudget)
-                .onExitCommand {
-                    budgetDraft = store.prefs.budget
-                    editingBudget = false
-                }
+                .onExitCommand { editingBudget = false }
                 .onAppear { budgetFocused = true }
             Button(locale.text("Done"), action: commitBudget).controlSize(.small)
         } else {
             let amount = store.prefs.budget.formatted(.number.locale(locale).precision(.fractionLength(0...2)))
             Button {
-                budgetDraft = store.prefs.budget
+                budgetText = amount
                 editingBudget = true
             } label: {
                 Text(verbatim: "$" + amount).monospacedDigit()

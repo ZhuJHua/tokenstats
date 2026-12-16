@@ -121,6 +121,7 @@ extension Appearance {
     private(set) var refreshing = false
     private(set) var lastUpdated: Date?
     @ObservationIgnored private var lastContentDigest: String?
+    @ObservationIgnored private var cacheWritePending = false
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
     @ObservationIgnored private var projectionGeneration: UInt64 = 0
     @ObservationIgnored private var ready = false
@@ -295,32 +296,7 @@ extension Appearance {
             guard generation == refreshGeneration else { return }
             switch outcome.result {
             case .success(let result):
-                if case .updated(let incoming, let digest) = result {
-                    raw = incoming.retainingFailedReports(from: raw)
-                    lastContentDigest = digest
-                }
-                guard let payload = raw else { return }
-                if pricingSyncedAt == nil || !hasAllPricingSources, !attemptedAutoPricingSync, !refreshingPricing,
-                   prefs.cost != .hide, filter.costMode != .hide, !payload.unified.pricingStatus.missing.isEmpty {
-                    refreshPricingCatalog(silent: true)
-                }
-                banner = payload.warnings.isEmpty ? nil : "Some reports could not be refreshed"
-                bannerDetail = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")
-                if manualToast { notify("Usage refreshed via ccusage") }
-                switch result {
-                case .unchanged(let fetchedAt):
-                    lastUpdated = fetchedAt
-                    reprojectIfDayChanged()
-                case .updated(_, let digest):
-                    lastUpdated = payload.fetchedAt
-                    project()
-                    do { try await cache.write(payload, generation: generation, contentDigest: digest) } catch {
-                        if generation == refreshGeneration {
-                            banner = "Could not save the usage cache"
-                            bannerDetail = error.localizedDescription
-                        }
-                    }
-                }
+                await applyRefresh(result)
             case .failure(let error):
                 if error as? CCUsageError == .notInstalled { cli = .missing }
                 switch error as? CCUsageError {
@@ -347,6 +323,41 @@ extension Appearance {
             }
         }
     }
+
+    func applyRefresh(_ result: UsageFetchResult) async {
+        if case .updated(let incoming, let digest) = result {
+            raw = incoming.retainingFailedReports(from: raw)
+            lastContentDigest = digest
+        }
+        guard let payload = raw else { return }
+        if pricingSyncedAt == nil || !hasAllPricingSources, !attemptedAutoPricingSync, !refreshingPricing,
+           prefs.cost != .hide, filter.costMode != .hide, !payload.unified.pricingStatus.missing.isEmpty {
+            refreshPricingCatalog(silent: true)
+        }
+        banner = payload.warnings.isEmpty ? nil : "Some reports could not be refreshed"
+        bannerDetail = payload.warnings.isEmpty ? nil : payload.warnings.joined(separator: "\n")
+        if manualToast { notify("Usage refreshed via ccusage") }
+        switch result {
+        case .unchanged(let fetchedAt):
+            lastUpdated = fetchedAt
+            reprojectIfDayChanged()
+        case .updated:
+            lastUpdated = payload.fetchedAt
+            project()
+            cacheWritePending = true
+        }
+        guard cacheWritePending else { return }
+        let generation = refreshGeneration
+        do {
+            let written = try await cache.write(payload, generation: generation, contentDigest: lastContentDigest)
+            if generation == refreshGeneration && written { cacheWritePending = false }
+        } catch {
+            guard generation == refreshGeneration else { return }
+            banner = "Could not save the usage cache"
+            bannerDetail = error.localizedDescription
+        }
+    }
+
     func notify(_ text: String) {
         toastTimer?.cancel()
         toast = text

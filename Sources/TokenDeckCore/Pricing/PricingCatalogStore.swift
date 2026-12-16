@@ -73,10 +73,22 @@ public actor PricingCatalogStore {
         try JSONEncoder().encode(meta).write(to: metaStorageURL, options: .atomic)
     }
 
-    public func lookupOverrides(for modelNames: Set<String>) -> [String: ModelPricingEntry] {
+    private func invalidateMeta() throws {
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: metaStorageURL.path, isDirectory: &isDirectory),
+           !isDirectory.boolValue {
+            try FileManager.default.removeItem(at: metaStorageURL)
+        }
+    }
+
+    /// A nil result means the catalog could not be read. Only a successful lookup can establish a miss.
+    public func lookupOverrides(for modelNames: Set<String>) -> [String: ModelPricingEntry]? {
         guard !modelNames.isEmpty else { return [:] }
         return autoreleasepool {
-            guard let catalog = load() else { return [:] }
+            guard let catalog = load() else {
+                try? invalidateMeta()
+                return nil
+            }
             var matches: [String: ModelPricingEntry] = [:]
             for name in modelNames { matches[name] = catalog.pricing(for: name) }
             return matches
@@ -150,13 +162,9 @@ public actor PricingCatalogStore {
             try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             // A crash between commits must leave a missing (rebuildable) sidecar, never a stale one.
-            var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(atPath: metaStorageURL.path, isDirectory: &isDirectory) {
-                guard !isDirectory.boolValue else { throw CocoaError(.fileWriteFileExists) }
-                try FileManager.default.removeItem(at: metaStorageURL)
-            }
+            try invalidateMeta()
             try autoreleasepool { try JSONEncoder().encode(catalog).write(to: storageURL, options: .atomic) }
-            try writeMeta(catalog.meta)
+            try? writeMeta(catalog.meta)
         } catch { throw PricingCatalogError.storage(error.localizedDescription) }
         return PricingRefreshResult(catalog: catalog, warning: warning, didUpdate: didUpdate)
     }

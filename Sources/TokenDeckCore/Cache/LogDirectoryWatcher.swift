@@ -93,6 +93,10 @@ public final class LogDirectoryWatcher: @unchecked Sendable {
     }
     package static func shouldTrigger(path: String, flags: FSEventStreamEventFlags, roots: [String],
                                       fileExists: (String) -> Bool) -> Bool {
+        // Drops affect the whole stream and can arrive with "/" as the event path.
+        if flags & UInt32(kFSEventStreamEventFlagUserDropped | kFSEventStreamEventFlagKernelDropped) != 0 {
+            return true
+        }
         for root in roots {
             if path == root || path.hasPrefix(root + "/") {
                 guard flags & UInt32(kFSEventStreamEventFlagItemIsFile) != 0,

@@ -100,15 +100,12 @@ public actor CCUsageCLIProvider: UsageDataProvider {
             guard let pending else { return first }
             updated = pending.overrides
         case .updated(let payload, _):
-            let models = payload.unified.pricingStatus
-            let candidates = models.missing.filter { name in
-                active[name] == nil && !checkedMissingModels.contains(name) &&
-                !models.priced.contains { PricingOverrideMatcher.matches(overrideKey: name, modelName: $0) }
-            }
+            let candidates = pricingCandidates(in: payload.unified, excluding: active)
             guard !candidates.isEmpty else { return first }
             let matches = await pricingStore.lookupOverrides(for: candidates)
             try Task.checkCancellation()
             guard deltaCacheKey == key else { return first }
+            guard let matches else { return .updated(payload, contentDigest: nil) }
             // Remember misses immediately. A rejected or cancelled config must remain retryable.
             checkedMissingModels.formUnion(candidates.subtracting(matches.keys))
             guard !matches.isEmpty else { return first }
@@ -122,6 +119,11 @@ public actor CCUsageCLIProvider: UsageDataProvider {
                 checkedMissingModels.formUnion(updated.keys)
                 rejectedRetry = nil
             }
+            // A configured run may pick up newer logs. Leave another pricing pass possible.
+            if case .updated(let payload, _) = retry,
+               !pricingCandidates(in: payload.unified, excluding: updated).isEmpty {
+                return .updated(payload, contentDigest: nil)
+            }
             return retry
         } catch {
             try Self.rethrowCancellation(error)
@@ -131,6 +133,15 @@ public actor CCUsageCLIProvider: UsageDataProvider {
             if fallbackDigest == previousDigest { return .unchanged(fetchedAt: Date()) }
             payload.warnings.append(warning)
             return .updated(payload, contentDigest: fallbackDigest)
+        }
+    }
+
+    private func pricingCandidates(in report: CCUsageUnifiedReport,
+                                   excluding overrides: [String: ModelPricingEntry]) -> Set<String> {
+        let models = report.pricingStatus
+        return models.missing.filter { name in
+            overrides[name] == nil && !checkedMissingModels.contains(name) &&
+            !models.priced.contains { PricingOverrideMatcher.matches(overrideKey: name, modelName: $0) }
         }
     }
 

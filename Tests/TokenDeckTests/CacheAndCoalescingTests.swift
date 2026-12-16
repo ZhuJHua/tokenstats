@@ -27,6 +27,16 @@ import XCTest
         XCTAssertTrue(triggers("~/.gemini/tmp/chat", directory | file))
     }
 
+    func testDroppedEventsTriggerRegardlessOfPath() {
+        for drop in [kFSEventStreamEventFlagUserDropped, kFSEventStreamEventFlagKernelDropped] {
+            let flags = UInt32(kFSEventStreamEventFlagMustScanSubDirs | drop)
+            XCTAssertTrue(LogDirectoryWatcher.shouldTrigger(path: "/", flags: flags, roots: ["/home/.gemini/tmp"]) { _ in
+                XCTFail("A stream-wide drop should bypass path filtering")
+                return false
+            })
+        }
+    }
+
     func testAtomicRoundtripAndGeneration() async throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }

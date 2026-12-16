@@ -458,6 +458,10 @@ private struct DeltaFixture {
             echo config >> calls
             if test -f pause; then exec sleep 20; fi
             if test -f reject; then exit 2; fi
+            if test -f discover && ! grep -q '"gamma"' merged.json; then
+                echo "{\"totals\":{$totals,\"unpricedModels\":[\"gamma\"]}}"
+                exit 0
+            fi
             echo "{\"totals\":{$totals,\"totalCost\":5}}";;
           *--offline*)
             echo plain >> calls
@@ -624,13 +628,14 @@ extension PricingCatalogTests {
         let repaired = await store.loadMeta()
         XCTAssertEqual(repaired, migrated)
         let names: Set<String> = ["openrouter/anthropic/Alpha", "only", "beta", "unknown"]
-        let matches = await store.lookupOverrides(for: names)
+        let lookup = await store.lookupOverrides(for: names)
+        let matches = try XCTUnwrap(lookup)
         XCTAssertEqual(Set(matches.keys), names.subtracting(["unknown"]))
         XCTAssertEqual(matches["openrouter/anthropic/Alpha"], initial.catalog.litellmEntries["alpha"])
         XCTAssertEqual(matches["only"], initial.catalog.litellmEntries["google/only"])
         XCTAssertEqual(matches["beta"], initial.catalog.modelsDevEntries["anthropic/beta"])
         let empty = await store.lookupOverrides(for: [])
-        XCTAssertTrue(empty.isEmpty)
+        XCTAssertEqual(empty, [:])
 
         try Data("broken".utf8).write(to: file, options: .atomic)
         let fresh = PricingCatalogStore(storageURL: file)
@@ -639,7 +644,8 @@ extension PricingCatalogTests {
         let invalid = await store.load()
         let missing = await store.lookupOverrides(for: names)
         XCTAssertNil(invalid)
-        XCTAssertTrue(missing.isEmpty)
+        XCTAssertNil(missing)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sidecar.path))
         try FileManager.default.removeItem(at: file)
         let removed = await store.loadMeta()
         XCTAssertNil(removed)
@@ -708,5 +714,74 @@ extension PricingCatalogTests {
         guard case .updated(let retry, let next?) = recovered else { return XCTFail("Expected recovery") }
         XCTAssertTrue(retry.warnings.isEmpty)
         XCTAssertNotEqual(next, digest)
+    }
+}
+
+extension PricingCatalogTests {
+    func testUnreadableCatalogDoesNotCacheMissOrDigest() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        let file = dir.appending(path: "catalog")
+        let sidecar = dir.appending(path: "catalog_meta.json")
+        let original = try Data(contentsOf: file)
+        try Data("corrupt".utf8).write(to: file, options: .atomic)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sidecar.path))
+
+        let first = try await fixture.provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: nil)
+        guard case .updated(let plain, let digest) = first else { return XCTFail("Expected plain usage") }
+        XCTAssertEqual(plain.unified.totals.totalCost, 1)
+        XCTAssertNil(digest)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sidecar.path))
+
+        // Restore the same sync timestamp so a stale negative lookup would still suppress alpha.
+        try original.write(to: file, options: .atomic)
+        let next = try await fixture.provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .updated(let priced, _?) = next else { return XCTFail("Expected reusable priced report") }
+        XCTAssertEqual(priced.unified.totals.totalCost, 5)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sidecar.path))
+        XCTAssertEqual(try fixture.calls(), ["plain", "plain", "config"])
+    }
+
+    func testConfiguredRetryDiscoversNewMissingModel() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = try await DeltaFixture(in: dir)
+        try Data().write(to: dir.appending(path: "discover"))
+        let provider = fixture.provider
+        let first = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: nil)
+        guard case .updated(let report, let digest) = first else { return XCTFail("Expected first retry") }
+        XCTAssertEqual(report.unified.pricingStatus.missing, ["gamma"])
+        XCTAssertNil(digest)
+
+        let second = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: digest)
+        guard case .updated(let priced, let finalDigest?) = second else { return XCTFail("Expected priced retry") }
+        XCTAssertEqual(priced.unified.totals.totalCost, 5)
+        typealias Config = [String: [String: [String: ModelPricingEntry]]]
+        let config = try JSONDecoder().decode(Config.self, from: Data(contentsOf: fixture.config))
+        let overrides = try XCTUnwrap(config["defaults"]?["pricingOverrides"])
+        XCTAssertEqual(Set(overrides.keys), ["alpha", "gamma"])
+        let third = try await provider.fetchRawPayloadIfChanged(options: fixture.options, previousDigest: finalDigest)
+        guard case .unchanged = third else { return XCTFail("Expected stable digest") }
+        XCTAssertEqual(try fixture.calls(), ["plain", "config", "config", "config", "config"])
+    }
+
+    func testSidecarDirectoryDoesNotPreventCatalogCommitOrMetadataFallback() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "catalog.json")
+        let sidecar = dir.appending(path: "catalog_meta.json")
+        try FileManager.default.createDirectory(at: sidecar, withIntermediateDirectories: false)
+        let marker = sidecar.appending(path: "keep")
+        try Data().write(to: marker)
+        let result = try await fixtureStore(file).refreshDetailed()
+        XCTAssertTrue(result.didUpdate)
+        XCTAssertNil(result.warning)
+        let reopened = PricingCatalogStore(storageURL: file)
+        let catalog = await reopened.load()
+        let metadata = await reopened.loadMeta()
+        XCTAssertEqual(catalog, result.catalog)
+        XCTAssertEqual(metadata, result.meta)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
     }
 }
