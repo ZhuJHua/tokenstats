@@ -82,8 +82,6 @@ SwiftUI + Charts 界面 ◀── AppStore (@Observable) ◀── DashboardProj
 - **`TokenStatsCore`**（`Foundation` + `CryptoKit`）：负责引擎解析（`CCUsageExecutableResolver`）、子进程调度（`CCUsageProcessRunner`）、JSON 解码、SHA-256 变更检测与并发刷新合并（`RefreshCoordinator`）、磁盘快照缓存（`SnapshotDiskCache`）、按需价格表同步与配置合并（`PricingCatalogStore`、`CCUsageConfigMerger`）、纯函数数据投影（`DashboardProjector`）、格式化及双语本地化（`L10n`）。
 - **`TokenStats`**（`SwiftUI` + `AppKit` + `Charts` + `ServiceManagement`）：负责窗口与菜单栏生命周期（`TokenStatsApp`、`AppDelegate`）、可观测状态管理（`AppStore`）、设计 Token 与 Liquid Glass 封装（`DesignTokens`、`TDGlass`），以及全部页面与图表/账本组件。
 
-详细设计请阅读 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md)。
-
 ## 隐私与本地数据
 
 所有用量日志与统计报告均保留在您的 Mac 本机。TokenStats 无需注册账号，不收集任何遥测数据。

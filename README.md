@@ -82,8 +82,6 @@ TokenStats is structured into two Swift 6 targets:
 - **`TokenStatsCore`** (`Foundation` + `CryptoKit`): CLI resolution (`CCUsageExecutableResolver`), subprocess execution (`CCUsageProcessRunner`), JSON decoding, SHA-256 change detection & refresh coalescing (`RefreshCoordinator`), disk snapshot caching (`SnapshotDiskCache`), on-demand pricing catalog & config merging (`PricingCatalogStore`, `CCUsageConfigMerger`), pure snapshot projection (`DashboardProjector`), formatting, and `en` / `zh-Hans` localization (`L10n`).
 - **`TokenStats`** (`SwiftUI` + `AppKit` + `Charts` + `ServiceManagement`): Window & `MenuBarExtra` lifecycle (`TokenStatsApp`, `AppDelegate`), observable UI state (`AppStore`), design system & Liquid Glass helpers (`DesignTokens`, `TDGlass`), views, and custom chart/ledger components.
 
-For deeper details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md).
-
 ## Privacy & Local Data
 
 All usage logs and reports stay on your Mac. TokenStats requires no account and collects zero telemetry.
