@@ -1,7 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://socialify.git.ci/ZhuJHua/TokenStats/image?custom_description=A+native+macOS+dashboard+and+menu+bar+monitor+for+local+AI+coding+usage.&description=1&font=Jost&name=1&pattern=Plus&theme=Dark">
-  <source media="(prefers-color-scheme: light)" srcset="https://socialify.git.ci/ZhuJHua/TokenStats/image?custom_description=A+native+macOS+dashboard+and+menu+bar+monitor+for+local+AI+coding+usage.&description=1&font=Jost&name=1&pattern=Plus&theme=Light">
-  <img alt="TokenStats" src="https://socialify.git.ci/ZhuJHua/TokenStats/image?custom_description=A+native+macOS+dashboard+and+menu+bar+monitor+for+local+AI+coding+usage.&description=1&font=Jost&name=1&pattern=Plus&theme=Light">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg">
+  <img alt="TokenStats" src="./assets/banner-light.svg">
 </picture>
 
 <p align="center">简体中文 | <a href="README.md">English</a></p>
@@ -13,13 +13,6 @@
   <img alt="GitHub Stars" src="https://img.shields.io/github/stars/ZhuJHua/TokenStats?style=for-the-badge&color=965f8a">
   <img alt="GitHub Release" src="https://img.shields.io/github/v/release/ZhuJHua/TokenStats?style=for-the-badge&color=4f5e7f">
   <img alt="MIT License" src="https://img.shields.io/github/license/ZhuJHua/TokenStats?style=for-the-badge&color=4ac6b7">
-</p>
-
-<p align="center">
-  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-111318?style=for-the-badge&logo=apple&logoColor=white">
-  <img alt="Apple Silicon arm64" src="https://img.shields.io/badge/Apple%20Silicon-arm64-3451d1?style=for-the-badge">
-  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-f05138?style=for-the-badge&logo=swift&logoColor=white">
-  <img alt="内置 ccusage v20.1.3" src="https://img.shields.io/badge/ccusage-v20.1.3-12724e?style=for-the-badge">
 </p>
 
 ## ✨ 功能
