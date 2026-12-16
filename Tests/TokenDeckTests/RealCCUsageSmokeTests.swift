@@ -6,25 +6,15 @@ import XCTest
 /// Skipped unless `TOKENDECK_REAL_SMOKE=1` is set, so CI never needs ccusage or network.
 ///
 ///     TOKENDECK_REAL_SMOKE=1 swift test --filter RealCCUsageSmokeTests
-///
-/// Optional: `TOKENDECK_SMOKE_MODE=auto|bunx|npx` (default `auto` with package-runner fallback).
 final class RealCCUsageSmokeTests: XCTestCase {
     private func skipUnlessEnabled() throws {
         let env = ProcessInfo.processInfo.environment
         try XCTSkipUnless(env["TOKENDECK_REAL_SMOKE"] == "1", "Set TOKENDECK_REAL_SMOKE=1 to run against local ccusage")
     }
 
-    private var mode: CCUsageExecutableMode {
-        switch ProcessInfo.processInfo.environment["TOKENDECK_SMOKE_MODE"] {
-        case "bunx": .bunx
-        case "npx": .npx
-        default: .autoDetect
-        }
-    }
-
     func testRealPayloadDecodesAndProjectsInAllCostModes() async throws {
         try skipUnlessEnabled()
-        let provider = CCUsageCLIProvider(mode: mode, allowPackageRunners: true)
+        let provider = CCUsageCLIProvider()
         let status = await provider.checkStatus()
         print("[smoke] status: \(status)")
         for costMode in CostMode.allCases {

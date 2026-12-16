@@ -1,4 +1,5 @@
 import SwiftUI
+import TokenDeckCore
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {

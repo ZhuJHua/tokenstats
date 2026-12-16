@@ -11,7 +11,7 @@ public struct MockUsageProvider: UsageDataProvider {
         }
     }
     public func checkStatus() async -> CCUsageCLIStatus {
-        .ready(command: .init(executableURL: URL(fileURLWithPath: "/preview/ccusage"), prefixArguments: [], displayName: "Preview", isPackageRunner: false), version: "20.1.3")
+        .ready(command: .init(executableURL: URL(fileURLWithPath: "/preview/ccusage"), displayName: "ccusage", isBundled: true), version: "20.1.3")
     }
     public func fetchRawPayload(options: UsageQueryOptions) async throws -> RawUsagePayload { try await load(options) }
 }

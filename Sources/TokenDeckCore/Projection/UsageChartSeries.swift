@@ -75,6 +75,13 @@ extension DashboardSnapshot {
 }
 
 extension PopoverSummary {
+    public var resolvedTodayCost: Double? {
+        guard today.totalTokens > 0 else { return 0 }
+        // The projector ends the seven-day series with today's provenance-bearing bucket.
+        guard let last = dailyBars.last, last.usage == today else { return today.resolvedChartCost }
+        return last.resolvedChartCost
+    }
+
     package var resolvedWeekCost: Double? {
         let active = dailyBars.filter { $0.usage.totalTokens > 0 }
         if !active.isEmpty && active.allSatisfy({ $0.resolvedChartCost == nil }) { return nil }

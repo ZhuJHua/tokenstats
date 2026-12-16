@@ -3,7 +3,7 @@ import Darwin
 @testable import TokenDeckCore
 
 @MainActor final class ProcessRunnerTests: XCTestCase {
-    private let shell = ResolvedCommand(executableURL: URL(fileURLWithPath: "/bin/sh"), prefixArguments: ["-c"], displayName: "sh", isPackageRunner: false)
+    private let shell = ResolvedCommand(executableURL: URL(fileURLWithPath: "/bin/sh"), prefixArguments: ["-c"], displayName: "sh")
     func testConcurrentLargeOutput() async throws {
         for count in [300_000, 5_242_880] {
             let data = try await CCUsageProcessRunner().run(shell, arguments: ["head -c 200000 /dev/zero >&2 & head -c \(count) /dev/zero; wait"])

@@ -344,7 +344,7 @@ private func fixtureStore(_ url: URL) -> PricingCatalogStore {
         esac
         """#, in: dir)
         let config = dir.appending(path: "merged config.json")
-        let provider = CCUsageCLIProvider(mode: .customPath(cli.path), pricingStore: store,
+        let provider = CCUsageCLIProvider(resolver: .init(bundledExecutableURL: cli), pricingStore: store,
                                           mergedConfigURL: config, userConfigURLs: [])
         func calls() throws -> [Substring] {
             try String(contentsOf: dir.appending(path: "calls"), encoding: .utf8).split(separator: "\n")
@@ -477,10 +477,10 @@ private struct DeltaFixture {
         try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: stub, to: executable)
-        let resolver = CCUsageExecutableResolver(home: directory, isExecutable: { path in
+        let resolver = CCUsageExecutableResolver(home: directory, currentDirectory: directory, isExecutable: { path in
             path.hasPrefix(directory.path + "/") && FileManager.default.isExecutableFile(atPath: path)
-        }, shellProbe: { _ in nil })
-        provider = CCUsageCLIProvider(mode: .autoDetect, resolver: resolver, pricingStore: store,
+        }, shellProbe: { _ in nil }, bundledExecutableURL: nil, isAppBundle: false)
+        provider = CCUsageCLIProvider(resolver: resolver, pricingStore: store,
                                       mergedConfigURL: config, userConfigURLs: [])
     }
 

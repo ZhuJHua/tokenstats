@@ -15,8 +15,9 @@ import TokenDeckCore
             MenuBarPopoverView(store: store).environment(\.locale, store.effectiveLocale).preferredColorScheme(
                 store.prefs.appearance.scheme)
         } label: {
+            let text = store.menuText
             Image(nsImage: TokenDeckMark.template)
-            if !store.menuText.isEmpty { Text(store.menuText).font(.caption.monospacedDigit()) }
+            if !text.isEmpty { Text(text).font(.caption.monospacedDigit()) }
         }.menuBarExtraStyle(.window)
         Settings {
             SettingsView(store: store).padding(.top, 18).background(TDColor.canvas).frame(width: 620, height: 560)

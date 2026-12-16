@@ -28,17 +28,4 @@ final class CCUsageJSONDecodingTests: XCTestCase {
         XCTAssertEqual(model.storedCost, 0)
         XCTAssertEqual(model.estimatedPricing, true)
     }
-    func testMenuBarLabelStyleLegacyFallbackDecoding() throws {
-        func decodeStyle(_ raw: String) throws -> MenuBarLabelStyle {
-            try JSONDecoder().decode(MenuBarLabelStyle.self, from: Data("\"\(raw)\"".utf8))
-        }
-        XCTAssertEqual(try decodeStyle("Today Cost"), .todayCost)
-        XCTAssertEqual(try decodeStyle("todayCost"), .todayCost)
-        XCTAssertEqual(try decodeStyle("Icon Only"), .iconOnly)
-        XCTAssertEqual(try decodeStyle("iconOnly"), .iconOnly)
-        XCTAssertEqual(try decodeStyle("icon"), .iconOnly)
-        for legacy in ["blockPercent", "5h Block %", "Cost & block", "block", "both", "unknownLegacy"] {
-            XCTAssertEqual(try decodeStyle(legacy), .todayCost, "Expected legacy \(legacy) to decode as .todayCost")
-        }
-    }
 }

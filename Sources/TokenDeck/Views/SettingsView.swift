@@ -8,15 +8,12 @@ struct SettingsView: View {
     @State private var login = SMAppService.mainApp.status
     @State private var loginBusy = false
     @State private var loginError: String?
-    @State private var path = ""
     @State private var budgetDraft = 0.0
-    @FocusState private var pathFocused: Bool
     @FocusState private var budgetFocused: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
-                group("Data source") { source }
                 group("Cost and budget") { budget }
                 group("Appearance and language") { appearance }
                 group("sidebar.system") { system }
@@ -25,17 +22,13 @@ struct SettingsView: View {
             .tint(TDColor.accent).labeledContentStyle(SettingLabel()).toggleStyle(.switch).monospacedDigit()
             .onAppear {
                 store.reprojectIfDayChanged()
-                path = store.prefs.path
                 budgetDraft = store.prefs.budget
                 login = SMAppService.mainApp.status
             }
             .onDisappear {
-                commitPath()
                 commitBudget()
             }
-            .onChange(of: store.prefs.path) { path = store.prefs.path }
             .onChange(of: store.prefs.budget) { budgetDraft = store.prefs.budget }
-            .onChange(of: pathFocused) { if !pathFocused { commitPath() } }
             .onChange(of: budgetFocused) { if !budgetFocused { commitBudget() } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
                 _ in
@@ -58,62 +51,12 @@ struct SettingsView: View {
         }
     }
 
-    private func commitPath() {
-        if store.prefs.executable == .custom && store.prefs.path != path { store.prefs.path = path }
-    }
-
     private func commitBudget() {
         guard budgetDraft.isFinite, budgetDraft >= 0 else {
             budgetDraft = store.prefs.budget
             return
         }
         if store.prefs.budget != budgetDraft { store.prefs.budget = budgetDraft }
-    }
-
-    @ViewBuilder private var source: some View {
-        LabeledContent(locale.text("ccusage CLI")) {
-            choice($store.prefs.executable, title: "ccusage CLI")
-        }.frame(minHeight: 48)
-        if store.prefs.executable == .custom {
-            Hairline()
-            HStack {
-                TextField(locale.text("Custom executable path"), text: $path)
-                    .textFieldStyle(.roundedBorder).focused($pathFocused).onSubmit(commitPath)
-                Button(locale.text("Browse…"), action: store.browse)
-            }.frame(minHeight: 48)
-        }
-        Hairline()
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(store.engine(locale: locale))
-                if case .ready = store.cli {
-                    Text(resolvedPath).font(.caption.monospaced()).textSelection(.enabled)
-                }
-                if let message = store.syncWarning {
-                    Text(locale.text(message)).foregroundStyle(TDColor.warning)
-                } else if let toast = store.toast {
-                    Text(locale.text(toast))
-                }
-                if let detail = store.bannerDetail {
-                    Text(detail).font(.caption.monospaced()).textSelection(.enabled)
-                }
-            }.font(.system(size: 12)).foregroundStyle(TDColor.secondary).padding(.vertical, 8)
-            Spacer()
-            if store.refreshing { ProgressView().controlSize(.mini) }
-            Button(locale.text("Test Connection")) {
-                commitPath()
-                store.retry()
-            }.buttonStyle(.plain).foregroundStyle(TDColor.accent).disabled(store.refreshing)
-        }.frame(minHeight: 48)
-        Hairline()
-        LabeledContent(locale.text("Refresh interval")) {
-            Segments(
-                options: [(30, "30s"), (60, "1m"), (300, "5m"), (0, "Manual")],
-                selection: $store.prefs.interval, title: "Refresh interval")
-        }.frame(minHeight: 48)
-        Hairline()
-        settingSwitch("Offline mode (--offline)", $store.prefs.offline)
-            .help(locale.text("Use the CLI’s bundled pricing snapshot.")).frame(minHeight: 48)
     }
 
     @ViewBuilder private var budget: some View {
@@ -138,6 +81,9 @@ struct SettingsView: View {
                     .frame(width: 96).textFieldStyle(.roundedBorder).focused($budgetFocused).onSubmit(commitBudget)
             }.frame(minHeight: 48)
         }
+        Hairline()
+        settingSwitch("Offline mode (--offline)", $store.prefs.offline)
+            .help(locale.text("Use the built-in pricing snapshot for usage reports.")).frame(minHeight: 48)
         Hairline()
         pricing
     }
@@ -186,18 +132,12 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var system: some View {
-        HStack {
-            Text(locale.text("Menu bar label"))
-            Spacer()
-            HStack(spacing: 4) {
-                Image(nsImage: TokenDeckMark.template).renderingMode(.template).accessibilityHidden(true)
-                if !store.menuText.isEmpty { Text(store.menuText).font(.callout) }
-            }.padding(6).background(TDColor.track, in: .capsule)
-            Picker(locale.text("Menu bar label"), selection: $store.prefs.menuLabel) {
-                Text(locale.text(store.prefs.cost == .hide ? "Today tokens" : "Today Cost")).tag(
-                    MenuBarLabelStyle.todayCost)
-                Text(locale.text("Icon Only")).tag(MenuBarLabelStyle.iconOnly)
-            }.labelsHidden().fixedSize()
+        MenuBarLabelSetting(store: store)
+        Hairline()
+        LabeledContent(locale.text("Refresh interval")) {
+            Segments(
+                options: [(30, "30s"), (60, "1m"), (300, "5m"), (0, "Manual")],
+                selection: $store.prefs.interval, title: "Refresh interval")
         }.frame(minHeight: 48)
         Hairline()
         settingSwitch("Show menu bar item", $store.prefs.showMenu).frame(minHeight: 48)
@@ -216,11 +156,29 @@ struct SettingsView: View {
                 Button(locale.text("Approve in System Settings")) { SMAppService.openSystemSettingsLoginItems() }
             }
         }.padding(.vertical, 10)
+        Hairline()
+        engine
     }
-    private var resolvedPath: String {
-        if case .ready(let command, _) = store.cli { return command.executableURL.path }
-        return locale.text(store.banner ?? "Detecting executable")
+
+    private var engine: some View {
+        let status = store.engine(locale: locale)
+        return VStack(alignment: .leading, spacing: 4) {
+            LabeledContent(locale.text("Engine")) {
+                Text(status).foregroundStyle(TDColor.secondary)
+                if store.syncWarning != nil {
+                    Button(locale.text("Retry"), action: store.retry)
+                        .buttonStyle(.plain).foregroundStyle(TDColor.accent).disabled(store.refreshing)
+                }
+            }
+            if let warning = store.syncWarning, locale.text(warning) != status {
+                Text(locale.text(warning)).font(.caption).foregroundStyle(TDColor.warning)
+            }
+            if let detail = store.bannerDetail {
+                Text(detail).font(.caption.monospaced()).textSelection(.enabled)
+            }
+        }.padding(.vertical, 10).frame(minHeight: 48)
     }
+
     private var loginMessage: String {
         if let loginError { return loginError }
         switch login {
@@ -248,13 +206,6 @@ struct SettingsView: View {
                 loginError = nil
             } catch { loginError = "Could not update login settings" }
         }
-    }
-    private func choice<T: CaseIterable & Hashable & RawRepresentable>(_ binding: Binding<T>, title: String)
-        -> some View
-    where T.RawValue == String {
-        Picker(locale.text(title), selection: binding) {
-            ForEach(Array(T.allCases), id: \.self) { Text(locale.text($0.rawValue)).tag($0) }
-        }.labelsHidden().fixedSize()
     }
 }
 extension CostMode { var label: String { self == .hide ? "Hide Cost" : rawValue.capitalized } }

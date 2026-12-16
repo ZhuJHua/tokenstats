@@ -166,8 +166,7 @@ struct Feedback: View {
                         if store.bannerDetail != nil {
                             Button(locale.text("Details")) { expanded.toggle() }
                         }
-                        Button(locale.text("Retry connection"), action: store.retry)
-                        Button(locale.text("Setup…")) { store.page = .settings }
+                        Button(locale.text("Retry"), action: store.retry)
                         Button(locale.text("Dismiss"), systemImage: "xmark", action: store.dismissBanner)
                             .labelStyle(.iconOnly)
                     }

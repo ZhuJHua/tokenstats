@@ -139,14 +139,4 @@ extension AppStore {
     func costs(_ snapshot: DashboardSnapshot) -> Bool {
         filter.costMode != .hide && prefs.cost != .hide && snapshot.costVisible
     }
-    func browse() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let path = panel.url?.path else { return }
-        var next = prefs
-        next.path = path
-        next.executable = .custom
-        if prefs == next { retry() } else { prefs = next }
-    }
 }

@@ -3,8 +3,6 @@ import Foundation
 public actor CCUsageCLIProvider: UsageDataProvider {
     public enum Query: String, Sendable { case unified, instances }
     private let resolver: CCUsageExecutableResolver
-    private let mode: CCUsageExecutableMode
-    private let allowPackageRunners: Bool
     private let runner: CCUsageProcessRunner
     private let pricingStore: PricingCatalogStore?
     private let configMerger: CCUsageConfigMerger
@@ -17,13 +15,10 @@ public actor CCUsageCLIProvider: UsageDataProvider {
     private var cachedDeltaModels: [String: ModelPricingEntry] = [:]
     private var version: (command: ResolvedCommand, value: String)?
 
-    public init(mode: CCUsageExecutableMode = .bundled, allowPackageRunners: Bool = false,
-                resolver: CCUsageExecutableResolver = .init(), runner: CCUsageProcessRunner = .init(),
+    public init(resolver: CCUsageExecutableResolver = .init(), runner: CCUsageProcessRunner = .init(),
                 pricingStore: PricingCatalogStore? = nil, mergedConfigURL: URL? = nil, userConfigURLs: [URL]? = nil) {
         self.pricingStore = pricingStore
         configMerger = CCUsageConfigMerger(mergedConfigURL: mergedConfigURL, userConfigURLs: userConfigURLs)
-        self.mode = mode
-        self.allowPackageRunners = allowPackageRunners
         self.resolver = resolver
         self.runner = runner
     }
@@ -31,7 +26,7 @@ public actor CCUsageCLIProvider: UsageDataProvider {
     public func checkStatus() async -> CCUsageCLIStatus {
         var resolved: ResolvedCommand?
         do {
-            let command = try await resolver.resolve(mode, allowPackageRunners: allowPackageRunners)
+            let command = try await resolver.resolve()
             resolved = command
             let value = try await resolver.probeVersion(command)
             version = (command, value)
@@ -57,7 +52,7 @@ public actor CCUsageCLIProvider: UsageDataProvider {
     }
 
     public func fetchRawPayload(options: UsageQueryOptions) async throws -> RawUsagePayload {
-        let command = try await resolver.resolve(mode, allowPackageRunners: allowPackageRunners)
+        let command = try await resolver.resolve()
         guard options.costMode != .hide, let catalog = await pricingStore?.load(), catalog.modelCount > 0 else {
             return try await runReports(command, options: options, configPath: nil)
         }

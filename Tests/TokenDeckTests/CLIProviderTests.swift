@@ -56,7 +56,7 @@ import XCTest
           *) exit 2 ;;
         esac
         """#, in: dir)
-        let provider = CCUsageCLIProvider(mode: .customPath(url.path))
+        let provider = CCUsageCLIProvider(resolver: .init(bundledExecutableURL: url))
         _ = await provider.checkStatus()
         let first = try await provider.fetchRawPayload(options: .init())
         XCTAssertEqual(first.cliVersion, "20.1.3")

@@ -27,6 +27,11 @@ final class LocalizationAndFormattingTests: XCTestCase {
         let english = try translations(en)
         let chinese = try translations(zh)
         XCTAssertEqual(Set(english.keys), Set(chinese.keys))
+        XCTAssertEqual(MenuBarLabelStyle.allCases.map { english[$0.localizationKey] },
+                       ["Icon only", "Today's cost", "Today's tokens", "Cache hit rate", "Cost & tokens",
+                        "Tokens & cache hit", "Cost & cache hit"])
+        XCTAssertEqual(MenuBarLabelStyle.allCases.map { chinese[$0.localizationKey] },
+                       ["仅图标", "今日费用", "今日 Token", "缓存命中率", "费用与 Token", "Token 与缓存命中率", "费用与缓存命中率"])
         XCTAssertEqual(chinese["Unpriced"], "未定价")
         XCTAssertEqual(chinese["Unpriced models · Refresh pricing"], "含未定价模型 · 刷新价格表")
         XCTAssertEqual(english["sidebar.workspace"], "Workspace")

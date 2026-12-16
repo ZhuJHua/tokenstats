@@ -14,52 +14,12 @@ enum Inspection {
     case model(ModelSummary)
     case record(RecordRow)
 }
-enum ExecutableChoice: String, CaseIterable, Codable {
-    case bundled = "Built-in (ccusage)"
-    case auto = "Auto-detect (ccusage)"
-    case custom = "Custom Path"
-    case bunx = "bunx ccusage"
-    case npx = "npx -y ccusage"
-}
-enum Appearance: String, CaseIterable, Codable {
-    case system = "System"
-    case light = "Light"
-    case dark = "Dark"
+extension Appearance {
     var scheme: ColorScheme? {
         switch self {
         case .system: nil
         case .light: .light
         case .dark: .dark
-        }
-    }
-}
-struct Preferences: Codable, Equatable {
-    var executable: ExecutableChoice = .bundled, path = "", interval = 60, offline = true, cost: CostMode = .auto
-    var menuLabel: MenuBarLabelStyle = .todayCost, showMenu = true, hideDock = false,
-        appearance: Appearance = .system, budget = 30.0
-    var language: AppLanguage = .system
-    init() {}
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        language = try values.decodeIfPresent(AppLanguage.self, forKey: .language) ?? language
-        executable = try values.decodeIfPresent(ExecutableChoice.self, forKey: .executable) ?? executable
-        path = try values.decodeIfPresent(String.self, forKey: .path) ?? path
-        interval = try values.decodeIfPresent(Int.self, forKey: .interval) ?? interval
-        offline = try values.decodeIfPresent(Bool.self, forKey: .offline) ?? offline
-        cost = try values.decodeIfPresent(CostMode.self, forKey: .cost) ?? cost
-        menuLabel = try values.decodeIfPresent(MenuBarLabelStyle.self, forKey: .menuLabel) ?? menuLabel
-        showMenu = try values.decodeIfPresent(Bool.self, forKey: .showMenu) ?? showMenu
-        hideDock = try values.decodeIfPresent(Bool.self, forKey: .hideDock) ?? hideDock
-        appearance = try values.decodeIfPresent(Appearance.self, forKey: .appearance) ?? appearance
-        budget = try values.decodeIfPresent(Double.self, forKey: .budget) ?? budget
-    }
-    var mode: CCUsageExecutableMode {
-        switch executable {
-        case .bundled: .bundled
-        case .auto: .autoDetect
-        case .custom: .customPath(path)
-        case .bunx: .bunx
-        case .npx: .npx
         }
     }
 }
@@ -75,8 +35,7 @@ struct Preferences: Codable, Equatable {
             if oldValue.interval != prefs.interval { schedule() }
             if oldValue.budget != prefs.budget { filter.dailyBudget = prefs.budget }
             if oldValue.cost != prefs.cost { filter.costMode = prefs.cost }
-            if oldValue.mode != prefs.mode { configureProvider() }
-            if oldValue.mode != prefs.mode || oldValue.offline != prefs.offline {
+            if oldValue.offline != prefs.offline {
                 refresh()
             }
         }
@@ -144,7 +103,7 @@ struct Preferences: Codable, Equatable {
     var syncWarning: String? {
         if let banner { return banner }
         switch cli {
-        case .missing: return "ccusage CLI not found"
+        case .missing: return "Built-in ccusage is unavailable"
         case .error: return "Connection failed"
         case .ready, nil: return nil
         }
@@ -191,7 +150,7 @@ struct Preferences: Codable, Equatable {
             } ?? Preferences()
         if !p.showMenu { p.hideDock = false }
         prefs = p
-        let provider = CCUsageCLIProvider(mode: p.mode, allowPackageRunners: true, pricingStore: pricingStore)
+        let provider = CCUsageCLIProvider(pricingStore: pricingStore)
         self.provider = provider
         coordinator = RefreshCoordinator(provider: provider)
         filter.costMode = p.cost
@@ -280,7 +239,7 @@ struct Preferences: Codable, Equatable {
         refreshGeneration += 1
         let previous = coordinator
         Task { await previous.cancel() }
-        provider = CCUsageCLIProvider(mode: prefs.mode, allowPackageRunners: true, pricingStore: pricingStore)
+        provider = CCUsageCLIProvider(pricingStore: pricingStore)
         coordinator = RefreshCoordinator(provider: provider)
         inFlight = nil
         cli = nil
@@ -320,7 +279,7 @@ struct Preferences: Codable, Equatable {
             }
             switch status {
             case .missing:
-                banner = "ccusage CLI not found"
+                banner = "Built-in ccusage is unavailable"
                 bannerDetail = nil
                 return
             case .error(_, let diagnostic):
@@ -354,7 +313,7 @@ struct Preferences: Codable, Equatable {
                 if error as? CCUsageError == .notInstalled { cli = .missing }
                 switch error as? CCUsageError {
                 case .notInstalled:
-                    banner = "ccusage CLI not found"
+                    banner = "Built-in ccusage is unavailable"
                     bannerDetail = nil
                 case .timeout:
                     banner = "ccusage timed out"
@@ -451,25 +410,16 @@ struct Preferences: Codable, Equatable {
         }
     }
     var menuText: String {
-        switch prefs.menuLabel {
-        case .iconOnly: return ""
-        case .todayCost:
-            guard let popSnapshot else { return "" }
-            guard filter.costMode != .hide, popSnapshot.costVisible else {
-                return TDFormat.tokens(popSnapshot.popover.today.totalTokens)
-            }
-            return effectiveLocale.money(popSnapshot.popover.today.cost)
-        }
+        MenuBarLabelFormatter.format(style: prefs.menuLabel, snapshot: popSnapshot,
+                                     costVisible: popSnapshot.map { costs($0) } ?? false, locale: effectiveLocale)
     }
     func engine(locale: Locale) -> String {
         switch cli {
-        case .ready(let cmd, let v):
-            if cmd.isBundled { return locale.format("Built-in ccusage v%@", v) }
-            let label = "\(cmd.isPackageRunner ? cmd.displayName : "ccusage") v\(v)"
-            return prefs.executable == .bundled ? locale.format("%@ (fallback)", label) : label
-        case .missing: return locale.text("Not installed")
-        case .error: return locale.text("Connection failed")
-        case nil: return raw?.cliVersion ?? locale.text("Detecting ccusage…")
+        case .ready(let command, let version):
+            locale.format(command.isBundled ? "Built-in ccusage v%@" : "ccusage v%@ (dev)", version)
+        case .missing: locale.text("Engine unavailable")
+        case .error: locale.text("Connection failed")
+        case nil: locale.text("Detecting ccusage…")
         }
     }
 }

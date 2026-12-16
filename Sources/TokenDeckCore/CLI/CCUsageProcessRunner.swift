@@ -13,7 +13,6 @@ public struct CCUsageProcessRunner: Sendable {
     public var stdoutLimit = 64 * 1024 * 1024
     public var stderrLimit = 256 * 1024
     public var directTimeout: TimeInterval = 30
-    public var packageTimeout: TimeInterval = 60
     public init() {}
 
     public func run(_ command: ResolvedCommand, arguments: [String], timeout: TimeInterval? = nil) async throws -> Data {
@@ -22,7 +21,7 @@ public struct CCUsageProcessRunner: Sendable {
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .utility).async {
                     continuation.resume(with: Result {
-                        try execute(command, arguments, timeout ?? (command.isPackageRunner ? packageTimeout : directTimeout), cancellation)
+                        try execute(command, arguments, timeout ?? directTimeout, cancellation)
                     })
                 }
             }

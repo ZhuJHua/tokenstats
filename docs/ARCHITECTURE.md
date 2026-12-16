@@ -34,11 +34,12 @@ token_dashboard/
 │   ├── TokenDeckCore/                      # Pure Foundation library (headless, unit-testable)
 │   │   ├── Contracts/
 │   │   │   ├── UsageDataProvider.swift     # Protocol for v1.0 CLI & future v2.0 native engine
-│   │   │   ├── CLIStatus.swift             # Executable mode, detected version, error diagnostics
+│   │   │   ├── CLIStatus.swift             # Engine version and error diagnostics
+│   │   │   ├── Preferences.swift           # Saved preferences and legacy decoding
 │   │   │   ├── CostMode.swift              # auto, calculate, display, hide (--no-cost)
 │   │   │   └── TimeRange.swift             # today, last7d, last30d, thisMonth, allTime, custom
 │   │   ├── CLI/
-│   │   │   ├── CCUsageExecutableResolver.swift # Auto-detect binary + login-shell PATH + bunx/npx fallback
+│   │   │   ├── CCUsageExecutableResolver.swift # Bundled binary and unbundled development lookup
 │   │   │   ├── CCUsageProcessRunner.swift  # Async Process runner (concurrent pipe drain, cancel, timeout)
 │   │   │   ├── CCUsageJSONModels.swift     # Verified v20.x Codable DTOs (unified, blocks, instances)
 │   │   │   └── CCUsageCLIProvider.swift    # UsageDataProvider impl orchestrating parallel CLI queries
@@ -64,8 +65,9 @@ token_dashboard/
 │       │   ├── ModelsView.swift            # Per-model bars, cache hit %, pricing provenance pills
 │       │   ├── SessionsView.swift          # Sessions & Projects (--instances) + slide-over Inspector
 │       │   ├── BillingBlocksView.swift     # Active 5h block hero + historical blocks/gaps timeline
-│       │   ├── SettingsView.swift          # CLI path/runner/test, refresh interval, CLI flags, Login Item
-│       │   ├── CLIOnboardingView.swift     # Friendly "ccusage not found" install guide + Retry/Fallback
+│       │   ├── SettingsView.swift          # Pricing, appearance, system settings and engine status
+│       │   ├── MenuBarLabelSetting.swift   # Style picker and live preview
+│       │   ├── CLIOnboardingView.swift     # Engine error and Retry
 │       │   └── MenuBarPopoverView.swift    # Compact 364pt MenuBarExtra popover
 │       └── Components/
 │           ├── KPICardView.swift
@@ -78,7 +80,8 @@ token_dashboard/
     └── TokenDeckTests/
         ├── Fixtures/                       # Captured anonymized ccusage v20.x --json outputs
         ├── CCUsageJSONDecodingTests.swift  # Unified, blocks, instances, --no-cost, unpriced/estimated
-        ├── ExecutableResolverTests.swift   # Path discovery, custom path, bunx/npx fallback, missing CLI
+        ├── ExecutableResolverTests.swift   # Bundle isolation, development lookup and version probes
+        ├── MenuBarLabelTests.swift         # Formatting, pricing provenance and preference migration
         ├── ProcessRunnerTests.swift        # Large stdout (>64KB pipe), stderr, timeout, cancellation
         ├── DashboardProjectorTests.swift   # Range/agent filtering, KPIs, deltas, cache hit %, heatmap
         └── CacheAndCoalescingTests.swift   # Disk cache roundtrip & single-flight refresh coalescing
@@ -119,33 +122,16 @@ public protocol UsageDataProvider: Sendable {
 This keeps v1.0 focused cleanly on `CCUsageCLIProvider` while allowing v2.0 to drop in `NativeJSONLProvider` cleanly.
 
 ### 3.2 `ccusage` Executable Resolution (`CCUsageExecutableResolver`)
-GUI `.app` bundles launched from Finder/Spotlight receive a minimal `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`) and **do not** see Homebrew, Bun, npm, nvm, or Volta binaries. `CCUsageExecutableResolver` solves this deterministically:
 
-1. **Executable Modes (user-configurable in Settings)**:
-   - `.autoDetect` *(default)*: resolves a direct `ccusage` binary first, then optionally falls back to `bunx` / `npx` if enabled.
-   - `.customPath(String)`: uses the user-specified binary path verbatim (validated for executable permission).
-   - `.bunx`: invokes `<resolved-bunx> ccusage ...`.
-   - `.npx`: invokes `<resolved-npx> -y ccusage ...`.
-2. **Search Strategy for `.autoDetect`**:
-   - Check known absolute paths first (zero subprocess cost):
-     - `/opt/homebrew/bin/ccusage` (Apple Silicon Homebrew)
-     - `/usr/local/bin/ccusage` (Intel Homebrew / global npm)
-     - `~/.bun/bin/ccusage`
-     - `~/.npm-global/bin/ccusage`
-     - `~/.volta/bin/ccusage`
-     - `~/.local/bin/ccusage`
-     - `~/.nix-profile/bin/ccusage`
-   - If not found, run a one-time cached login-shell probe (`/bin/zsh -lc "command -v ccusage"`, `2s` timeout) to pick up nvm/asdf/mise/custom shell installations.
-   - Same path resolution applies to locating `bunx` / `npx` when fallback or explicit runner mode is active.
-3. **Version & Diagnostics**:
-   - Runs `<resolved> --version` (`5s` timeout) and parses `ccusage 20.1.3`.
-   - If no executable is found, emits `.missing` so the UI renders `CLIOnboardingView` with one-click copyable install commands (`npm i -g ccusage` / `bun i -g ccusage`), `Use bunx / npx Fallback`, `Configure Path`, and `Retry Detection`.
+1. TokenDeck.app runs only the arm64 binary at `Contents/MacOS/ccusage`. A missing or non-executable binary produces `.missing`.
+2. Only unbundled builds without an auxiliary executable search `build/vendor/ccusage-*/ccusage`, newest executable version first. Next they check Homebrew, `/usr/local/bin` and the user’s Bun, npm, Volta, local and Nix bin directories. Concurrent callers share a final login-shell probe for `ccusage` with a two-second timeout.
+3. The provider probes `--version` with a five-second timeout. Settings shows the engine version and offers Retry on failure.
 
 ### 3.3 Safe Async Subprocess Execution (`CCUsageProcessRunner`)
 - **Direct URL execution**: Launches via `Process.executableURL` + explicit `arguments: [String]` (never shell string interpolation).
 - **Pipe deadlock & memory-cap protection**: On macOS, stdout/stderr pipes have a ~64 KB kernel buffer. Because `ccusage --sections daily,weekly,monthly,session --by-agent --json` can exceed several megabytes (e.g., 3,800+ sessions), `CCUsageProcessRunner` drains **both** `stdout` and `stderr` asynchronously on concurrent tasks from launch through EOF *before* awaiting process exit, enforcing bounded caps (e.g., `64 MB` stdout cap, `256 KB` stderr cap) so runaway output cannot exhaust memory.
-- **Clean GUI environment & consistent flags**: Injects `LOG_LEVEL=0`, `NO_COLOR=1`, and a GUI-appropriate `PATH` (`/opt/homebrew/bin:/usr/local/bin:~/.bun/bin:~/.volta/bin:~/.npm-global/bin:/usr/bin:/bin`) so `bunx`/`npx`/Node wrappers find their interpreter. Passes `--timezone`, `--start-of-week`, `--offline`, and `--mode` / `--no-cost` consistently across `daily` and `blocks` queries.
-- **Cancellation, Timeout & Reaping**: Wraps execution in `withTaskCancellationHandler` so cancelling a Swift `Task` sends `SIGTERM` (escalating to `SIGKILL` after 1s), reaps the child, and bounds the post-exit pipe drain wait (e.g., `1s`) so an orphaned descendant holding stdout open cannot hang cancellation. Default timeouts: `30s` for direct binary, `60s` for first-run `bunx`/`npx`.
+- **Environment and flags**. The runner sets `LOG_LEVEL=0`, `NO_COLOR=1` and a predictable search path for development interpreters. Both report commands receive the selected offline, cost and date options.
+- **Cancellation and timeout**. Reports time out after 30 seconds. Cancellation terminates the process group and bounds the wait for pipe drainage.
 - **Exit handling**: Non-zero exit codes surface sanitized `stderr` excerpts in a typed `CCUsageError` (`.notInstalled`, `.timeout`, `.nonZeroExit(code, stderr)`, `.outputLimitExceeded`, `.invalidJSON(context)`).
 
 ### 3.4 Verified Live `ccusage` v20.1.3 `--json` Contracts
@@ -241,7 +227,7 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
 - **State & Concurrency**:
   - `DashboardStore` (`@MainActor @Observable`): owns `rawPayload`, `snapshot`, `cliStatus`, `filterState` (`timeRange`, `selectedAgent`, `granularity`, `selectedSection`), `isRefreshing`, `lastUpdated`, `errorBanner`.
   - Filtering (`timeRange`, `selectedAgent`, search text, sort order) re-runs `DashboardProjector` synchronously/asynchronously in `<5 ms` without invoking `ccusage`.
-  - `SettingsStore`: `@AppStorage` / `UserDefaults` wrapper for CLI executable mode, custom path, refresh interval, `offline`, `costMode`, `tokenLimit`, menu bar display style (`Icon Only` / `$ Today` / `5h Block %`), Dock visibility, and appearance.
+  - `AppStore` persists `Preferences` in `UserDefaults`. Decoding ignores obsolete executable and path keys. `MenuBarLabelFormatter` formats today’s cost, tokens and cache hit rate for the menu bar and Settings preview.
 - **Scenes (`TokenDeckApp`)**:
   - `Window("TokenDeck", id: "dashboard")`: single-instance main window (`defaultSize(width: 1220, height: 780)`, `minWidth: 960, minHeight: 620`, `.windowToolbarStyle(.unified)`).
   - `MenuBarExtra(isInserted: $settings.showMenuBarExtra)`: `.menuBarExtraStyle(.window)` presenting `MenuBarPopoverView` (`364pt` wide) with dynamic menu bar label.
@@ -259,12 +245,12 @@ ccusage claude daily --instances --json [--offline] [--mode ... | --no-cost]
 1. **Build & Test**: `swift build` and `swift test` pass cleanly under Swift 6 strict concurrency with zero warnings; `./scripts/bundle_app.sh` produces a clickable `build/TokenDeck.app`.
 2. **Real-Data Fidelity**: Against live `ccusage v20.x` on local logs, all KPIs, charts, model breakdowns, sessions, projects, and 5h billing blocks render accurately with zero decoding errors across `auto`, `calculate`, `display`, and `hide` (`--no-cost`) modes.
 3. **Responsiveness**: Cold launch shows cached snapshot in `<100 ms`; time-range and agent filter switches update in `<10 ms` in-memory; large `ccusage` JSON outputs (>1 MB) never deadlock subprocess pipes.
-4. **Resilience**: Missing `ccusage` binary shows the friendly onboarding view with working `bunx`/`npx` fallback and custom path picker; CLI timeouts/errors preserve the last valid snapshot with a non-blocking banner.
+4. **Resilience**. When the engine fails, the dashboard keeps the last valid snapshot and shows a warning with Retry. With no snapshot it shows an unavailable view with diagnostics and Retry.
 5. **Visual Parity**: Main Window (6 views + toolbar + slide-over Inspector) and `MenuBarExtra` popover match `docs/DESIGN_SPEC.md` in Light and Dark modes.
 
 ### Unit Test Plan (`TokenDeckTests`)
 - `CCUsageJSONDecodingTests`: decodes real captured fixtures for `daily/weekly/monthly/session --by-agent --breakdown`, `claude blocks --token-limit max`, `claude daily --instances`, `--no-cost` (omitted cost fields), `unpricedModels` / `estimatedModels`, `cacheCreation1hTokens`, and `tierBreakdowns`.
-- `ExecutableResolverTests`: verifies search priority, custom path validation, `bunx`/`npx` fallback construction, and `.missing` state.
+- `ExecutableResolverTests` covers bundle isolation, development search priority, shared shell probes and version timeouts.
 - `ProcessRunnerTests`: tests >256 KB stdout payload (no pipe deadlock), stdout/stderr byte cap enforcement, stderr-flooding stub, wrapper with missing `node`, timeout termination, Swift `Task` cancellation terminating child process, and bounded wait when a descendant holds stdout open.
 - `DashboardProjectorTests`: verifies `Today`/`7D`/`30D`/`This Month`/`All Time` half-open local intervals (including DST 23h/25h days and fractional-offset zones like `Asia/Kathmandu`), agent slicing from `agents[]`, KPI delta math, cache hit %, `Hide Cost` behavior, model aggregation + provenance priority, and Calendar Contribution Heatmap bucketing.
 - `CacheAndCoalescingTests`: verifies atomic disk cache persistence/recovery, generation-counter stale-write rejection, and single-flight coalescing / cancellation on changed `UsageQueryOptions`.

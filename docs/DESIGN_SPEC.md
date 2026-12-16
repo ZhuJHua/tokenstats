@@ -178,10 +178,7 @@ Implement as a `TDColor` enum backed by Asset Catalog dynamic Color Sets (or `NS
 3. **Hairline Divider** (`1pt`, `15pt` vertical margin) + **Section `SYSTEM`**:
    - `Settings`
 4. **Sidebar Row Styling**: Min height `34pt`, `6pt` radius, `10pt` icon-to-label gap. Selected state uses `activeSurface` fill, `1pt` `hairlineBorder`, `brandAccent` icon tint, and `primaryText` (`560` weight).
-5. **Bottom CLI Status Card** (pinned to bottom via `Spacer()`, `cardSurface`, `8pt` radius, `10pt` padding, `1pt` `hairlineBorder`):
-   - Row 1: Status dot + state label (`11pt` semibold) on left — green pulsing `"Live"`, amber `"Syncing…"`, or red `"CLI Missing"` — paired with relative age (`"2s ago"` / `"Just now"`, `10pt` mono secondary) on right.
-   - Row 2: Terminal icon (`12pt`) + detected CLI version & runner (`"ccusage v20.x"` or `"bunx ccusage"` / `"Not installed"`).
-   - Row 3: Agents icon (`12pt`) + active agents dynamically detected from `ccusage` output (e.g., `"Claude Code · Codex"` or `"3 agents"`).
+5. **Sync status**. Show the last sync time or a warning in the sidebar. The tooltip gives the engine version or the current issue.
 
 ### 5.2 Unified Top Toolbar (`48pt`)
 - **Leading**: Native sidebar toggle (`NavigationSplitView` automatic) + **Time Range Segmented Control**: `Today` | `7D` | `30D` | `Month` | `All` | `Custom`.
@@ -256,33 +253,20 @@ Implement as a `TDColor` enum backed by Asset Catalog dynamic Color Sets (or `NS
      - Col 3: Bold mono block cost (`$21.63`).
    - Between non-contiguous blocks: subtle inset divider bar (`windowBackground`, `4pt` radius, `6pt 9pt` padding, `10pt` secondary text): `Gap · 19h inactive`.
 
-### 5.9 View 6: `Settings` (3 Grouped Cards — v1.0 `ccusage` CLI)
-Each card uses `setting-row` layout (leading bold title + secondary subtitle; trailing control; `13pt` vertical padding; `1pt` `hairlineBorder` dividers):
-1. **Card 1 — Data source (`ccusage` CLI)**:
-   - `Executable mode`: Dropdown (`Auto-detect (ccusage)` | `Custom Path` | `bunx ccusage` | `npx -y ccusage`).
-   - `Custom executable path` *(shown when `Custom Path` selected)*: Monospaced `TextField` + `"Browse…"` button.
-   - `CLI status & version`: Detected resolved path + version tag (e.g. `ccusage v20.1.3` emerald pill, or red `Not found` pill) + trailing `"Test Connection"` button (shows inline result toast/badge).
-   - `Refresh interval`: Segmented/Dropdown (`30s` | `1m` | `5m` | `Manual`).
-2. **Card 2 — CLI options & limits**:
-   - `Offline mode (--offline)`: Native `Toggle` (`Use ccusage bundled offline pricing snapshots without network calls`).
-   - `Default cost mode (--mode)`: Dropdown (`Auto` | `Calculate` | `Display` | `Hide Cost`).
-   - `5h block token limit (--token-limit)`: Numeric `TextField` (`128pt` wide, mono, positive integer validation; `0`/blank uses `ccusage` historical max).
-3. **Card 3 — Menu bar & system**:
-   - `Menu bar label`: Live inline preview (`layers` icon + rendered status text) + Dropdown (`Cost & block` | `Icon Only` | `Today Cost` | `5h Block %`).
-   - `Launch at login`: Native `Toggle` (`SMAppService.mainApp`).
-   - `Global shortcut`: Shortcut recorder / keycap tag (`⌥⌘T`).
-   - `Appearance`: Segmented picker (`System` | `Light` | `Dark`).
+### 5.9 View 6 — Settings
+
+1. **Cost and budget** includes cost mode, daily budget when costs are visible, offline mode, pricing status and the pricing refresh action.
+2. **Appearance and language** provides the theme and language pickers.
+3. **System** contains the label picker with a live capsule preview, refresh interval, menu bar visibility, Dock visibility and launch at login. A read-only engine row shows status, diagnostics and Retry on failure. The preview marks sample data until the first snapshot arrives.
 
 ---
 
 ## 6. Surface 2: Menu Bar Popover (`MenuBarExtra(.window)`)
 
 ### 6.1 Menu Bar Status Item (`MenuBarExtra` Label)
-- Displays `TokenDeckMark` (`18×18` template) + optional monospaced label driven by Settings:
-  - `Cost & block` *(default)*: `$18.42 · 64%` *(falls back to `64%` when `Hide Cost`)*
-  - `Today Cost`: `$18.42` *(falls back to `64%` when `Hide Cost`)*
-  - `5h Block %`: `64%`
-  - `Icon Only`: glyph only
+The 18×18 template mark appears alone or with a single line of monospaced digits. The picker offers Icon only, Today's cost (default), Today's tokens, Cache hit rate, Cost & tokens, Tokens & cache hit, and Cost & cache hit. Pairs use a centered dot, as in `42.3M · 96.9%`. The actual menu bar shows only the mark until a snapshot arrives.
+
+A quiet day shows `$0.00`, `0` tokens and `—` for cache hit rate. Fully unpriced activity shows `—` for cost. Mixed activity retains the known spend.
 
 ### 6.2 Popover Panel Anatomy (`364pt` Fixed Width)
 1. **Header Row** (`padding-bottom: 14pt`, bottom `1pt` `hairlineBorder`):
@@ -373,10 +357,8 @@ Because `ccusage --json` emits daily aggregates (`daily[]`) and 5-hour billing w
 | `Esc` | Dismiss active tooltip, close Inspector drawer, or close modal sheet |
 
 ### State & Edge-Case Contract
-- **`ccusage` Not Found / Onboarding State** *(graceful full-pane card in Main Window + compact banner in Popover)*:
-  - Centered card (`maxWidth: 460pt`, `cardSurface`, `10pt` radius, `24pt` padding, `1pt` `hairlineBorder`) with `terminal` icon (`28pt`, `brandAccent`), title `"ccusage CLI not found"`, concise subtitle (`"TokenDeck reads local AI coding usage via the open-source ccusage CLI."`), monospaced copyable install command strip (`npm i -g ccusage` or `brew install ryoppippi/tap/ccusage` with one-click Copy button + checkmark feedback), and primary action row: `"Retry Detection"` (`brandAccent` tint), `"Use bunx / npx Fallback"`, and `"Configure Path in Settings…"`.
-  - In `MenuBarExtra` popover: compact inset warning strip (`warningSoftFill`) with `"ccusage not found"` + `"Setup…"` button opening Main Window onboarding.
-- **`Hide Cost` Mode**: Automatically hides USD values across KPI cards (`"Hidden"` / `"Spend hidden"`), switches Overview Donut & Trend and Popover Hero/7D/Top Models from Cost to Tokens, locks unit toggles to `Tokens`, hides Budget `RuleMark`, and switches Menu Bar label from `$ Today` to `5h Block %`.
+- **Engine unavailable**. Show the error, available diagnostics and Retry. Keep any cached dashboard visible with a dismissible warning. Show a compact warning in the popover.
+- **Hide Cost**. Hide spend and budget displays. In the menu bar, substitute tokens for cost, keep cache hit rate when selected and avoid duplicate token counts. Preserve the selected style.
 - **Empty States**: Centered `30pt`-padded secondary message (`"No usage in this period."`, `"No matching sessions. Change your search or time range."`, `"No completed blocks in this period."`).
 - **Pricing Provenance Badges**:
   - `Stored` → Emerald pill (`accentSoftFill` / `brandAccent`)

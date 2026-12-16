@@ -2,90 +2,107 @@ import XCTest
 @testable import TokenDeckCore
 
 @MainActor final class ExecutableResolverTests: XCTestCase {
-    func testBundledDefaultAndExplicitAutoDetection() async throws {
-        let url = URL(fileURLWithPath: "/TokenDeck.app/Contents/MacOS/ccusage")
-        let resolver = CCUsageExecutableResolver(
-            isExecutable: { $0 == url.path || $0 == "/usr/local/bin/ccusage" },
-            shellProbe: { _ in nil }, bundledExecutableURL: url)
-        let builtIn = try await resolver.resolve()
-        XCTAssertEqual(builtIn, ResolvedCommand(executableURL: url, displayName: "ccusage", isBundled: true))
-        let system = try await resolver.resolve(.autoDetect)
-        XCTAssertFalse(system.isBundled)
-        XCTAssertEqual(system.executableURL.path, "/usr/local/bin/ccusage")
-    }
+    private let bundled = URL(fileURLWithPath: "/TokenDeck.app/Contents/MacOS/ccusage")
 
-    func testUnbundledFallback() async throws {
-        let system = CCUsageExecutableResolver(isExecutable: { $0 == "/usr/local/bin/ccusage" },
-                                               shellProbe: { _ in nil }, bundledExecutableURL: nil)
-        let direct = try await system.resolve(.bundled)
-        XCTAssertEqual(direct.executableURL.path, "/usr/local/bin/ccusage")
-        XCTAssertFalse(direct.isBundled)
-        let runners = CCUsageExecutableResolver(isExecutable: { $0 == "/opt/homebrew/bin/bunx" },
-                                                shellProbe: { _ in nil }, bundledExecutableURL: nil)
-        do { _ = try await runners.resolve(); XCTFail() }
-        catch { XCTAssertEqual(error as? CCUsageError, .notInstalled) }
-        let bun = try await runners.resolve(allowPackageRunners: true)
-        XCTAssertFalse(bun.isBundled)
-        XCTAssertTrue(bun.isPackageRunner)
-        XCTAssertEqual(bun.prefixArguments, ["ccusage"])
-    }
-
-    func testPrioritiesAndPrefixArguments() async throws {
-        func resolver(_ paths: Set<String>) -> CCUsageExecutableResolver {
-            .init(home: URL(fileURLWithPath: "/test"), isExecutable: { paths.contains($0) }, shellProbe: { _ in nil })
+    func testBundledAlwaysWins() async throws {
+        for packaged in [true, false] {
+            let resolver = CCUsageExecutableResolver(
+                isExecutable: { _ in true }, shellProbe: { _ in XCTFail("Unexpected probe"); return nil },
+                bundledExecutableURL: bundled, isAppBundle: packaged)
+            let command = try await resolver.resolve()
+            XCTAssertEqual(command, ResolvedCommand(executableURL: bundled, displayName: "ccusage", isBundled: true))
         }
-        let direct = resolver(["/usr/local/bin/ccusage", "/opt/homebrew/bin/ccusage", "/test/.bun/bin/bunx"])
-        let command = try await direct.resolve(.autoDetect, allowPackageRunners: true)
-        XCTAssertEqual(command.executableURL.path, "/opt/homebrew/bin/ccusage")
-        XCTAssertEqual(command.prefixArguments, [])
-        let fallback = resolver(["/test/.bun/bin/bunx", "/usr/local/bin/npx"])
-        let bun = try await fallback.resolve(.autoDetect, allowPackageRunners: true)
-        let npx = try await fallback.resolve(.npx)
-        XCTAssertEqual(bun.prefixArguments, ["ccusage"])
-        XCTAssertTrue(bun.isPackageRunner)
-        XCTAssertEqual(npx.prefixArguments, ["-y", "ccusage"])
-        let missing = await CCUsageCLIProvider(resolver: fallback).checkStatus()
-        XCTAssertEqual(missing, .missing)
     }
-    func testCustomAndVersion() async throws {
-        let dir = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let resolver = CCUsageExecutableResolver()
-        let url = try script("echo ccusage 20.1.3", in: dir)
-        let command = try await resolver.resolve(.customPath(url.path))
-        let version = try await resolver.probeVersion(command)
-        XCTAssertEqual(version, "20.1.3")
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        for path in [url.path, dir.appendingPathComponent("missing").path, dir.path] {
-            do { _ = try await resolver.resolve(.customPath(path)); XCTFail() }
+
+    func testMissingOrInvalidBundleNeverSearchesElsewhere() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appending(path: "build/vendor/ccusage-20"),
+                                                withIntermediateDirectories: true)
+        for (url, packaged) in [(nil as URL?, true), (bundled, true), (bundled, false)] {
+            let resolver = CCUsageExecutableResolver(currentDirectory: root, isExecutable: { path in
+                XCTAssertEqual(path, url?.path)
+                return path != url?.path
+            }, shellProbe: { _ in XCTFail("Unexpected probe"); return nil },
+               bundledExecutableURL: url, isAppBundle: packaged)
+            do { _ = try await resolver.resolve(); XCTFail("Expected missing engine") }
             catch { XCTAssertEqual(error as? CCUsageError, .notInstalled) }
         }
     }
-    func testPackageVersionProbeAllowsColdStart() async throws {
+
+    func testDevelopmentPrefersNewestExecutableVendorThenStandardPaths() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["ccusage-9", "ccusage-10", "ccusage-11", "zzz"] {
+            try FileManager.default.createDirectory(at: root.appending(path: "build/vendor/" + name),
+                                                    withIntermediateDirectories: true)
+        }
+        let vendor = root.appending(path: "build/vendor/ccusage-10/ccusage")
+        let paths = ["/opt/homebrew/bin/ccusage", "/usr/local/bin/ccusage", "/test/.bun/bin/ccusage",
+                     "/test/.npm-global/bin/ccusage", "/test/.volta/bin/ccusage", "/test/.local/bin/ccusage",
+                     "/test/.nix-profile/bin/ccusage"]
+        let choices = [vendor.path, root.appending(path: "build/vendor/ccusage-9/ccusage").path] + paths
+        for index in choices.indices {
+            let valid = Set(choices[index...]).union([root.appending(path: "build/vendor/zzz/ccusage").path])
+            let resolver = CCUsageExecutableResolver(home: URL(fileURLWithPath: "/test"), currentDirectory: root,
+                isExecutable: { valid.contains($0) }, shellProbe: { _ in XCTFail("Unexpected probe"); return nil },
+                bundledExecutableURL: nil, isAppBundle: false)
+            let command = try await resolver.resolve()
+            XCTAssertEqual(command.executableURL.path, choices[index])
+            XCTAssertFalse(command.isBundled)
+            XCTAssertEqual(command.displayName, "ccusage")
+        }
+    }
+
+    func testNoPackageRunnerFallback() async {
+        let resolver = CCUsageExecutableResolver(isExecutable: { path in
+            XCTAssertTrue(path.hasSuffix("/ccusage"))
+            return path.hasSuffix("/bunx") || path.hasSuffix("/npx")
+        }, shellProbe: { name in
+            XCTAssertEqual(name, "ccusage")
+            return nil
+        }, bundledExecutableURL: nil, isAppBundle: false)
+        let status = await CCUsageCLIProvider(resolver: resolver).checkStatus()
+        XCTAssertEqual(status, .missing)
+    }
+
+    func testVersionAndExecutablePermission() async throws {
         let dir = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let url = try script("sleep 0.2; echo ccusage 20.1.3", in: dir)
-        var runner = CCUsageProcessRunner()
-        runner.packageTimeout = 1.5
-        let resolver = CCUsageExecutableResolver(directVersionTimeout: 0.05, versionRunner: runner)
-        let direct = ResolvedCommand(executableURL: url, displayName: "ccusage")
-        do { _ = try await resolver.probeVersion(direct); XCTFail("Expected direct timeout") }
-        catch { XCTAssertEqual(error as? CCUsageError, .timeout) }
-        let package = ResolvedCommand(executableURL: url, displayName: "bunx ccusage", isPackageRunner: true)
-        let version = try await resolver.probeVersion(package)
+        let url = try script("test \"$1\" = --version && echo ccusage 20.1.3", in: dir)
+        let resolver = CCUsageExecutableResolver(bundledExecutableURL: url, isAppBundle: true)
+        let command = try await resolver.resolve()
+        let version = try await resolver.probeVersion(command)
         XCTAssertEqual(version, "20.1.3")
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        do { _ = try await resolver.resolve(); XCTFail("Expected non-executable rejection") }
+        catch { XCTAssertEqual(error as? CCUsageError, .notInstalled) }
     }
+
+    func testVersionTimeout() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = try script("sleep 1; echo ccusage 20.1.3", in: dir)
+        let resolver = CCUsageExecutableResolver(directVersionTimeout: 0.05, bundledExecutableURL: url)
+        let command = try await resolver.resolve()
+        do { _ = try await resolver.probeVersion(command); XCTFail("Expected timeout") }
+        catch { XCTAssertEqual(error as? CCUsageError, .timeout) }
+    }
+
     func testLoginProbeRunsOnce() async throws {
         actor Counter { var value = 0; func increment() { value += 1 } }
         let counter = Counter()
         let resolver = CCUsageExecutableResolver(isExecutable: { $0 == "/custom/ccusage" }, shellProbe: { name in
+            XCTAssertEqual(name, "ccusage")
             await counter.increment()
             return "/custom/" + name
-        })
+        }, bundledExecutableURL: nil, isAppBundle: false)
         async let first = resolver.resolve()
         async let second = resolver.resolve()
         let pair = try await (first, second)
         XCTAssertEqual(pair.0, pair.1)
+        XCTAssertEqual(pair.0.executableURL.path, "/custom/ccusage")
+        XCTAssertFalse(pair.0.isBundled)
         let calls = await counter.value
         XCTAssertEqual(calls, 1)
     }
