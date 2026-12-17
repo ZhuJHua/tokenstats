@@ -55,7 +55,9 @@ struct UsageChart: View {
         if let tokenPeak = periods.max(by: { $0.tokens < $1.tokens }) {
             let segments = costs ? UsageBucket.chartCostSegments(buckets) : []
             let peak = segments.joined().max { $0.cost < $1.cost }
-            let average = costs && agents.isEmpty && unit == .daily ? (averageOverride ?? snapshot.trendAverage) : nil
+            let average = costs && agents.isEmpty && unit == .daily
+                ? (rangeOverride != nil ? averageOverride : (averageOverride ?? snapshot.trendAverage))
+                : nil
             let scale = UsageChartScale(tokens: tokenPeak.tokens, cost: peak?.cost ?? 0, average: average)
             PeriodPlot(
                 buckets: buckets, periods: periods, tokenPeak: tokenPeak.date,

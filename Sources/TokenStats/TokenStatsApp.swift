@@ -46,12 +46,12 @@ private struct DashboardCommands: Commands {
                 store.stepDay(by: -1)
             }
             .keyboardShortcut("[", modifiers: .command)
-            .disabled(store.snapshot?.isSingleDay != true)
+            .disabled(!store.isSingleDayFilter)
             Button(L10n.string("Next day", locale: store.effectiveLocale)) {
                 store.stepDay(by: 1)
             }
             .keyboardShortcut("]", modifiers: .command)
-            .disabled(store.snapshot?.isSingleDay != true || store.snapshot?.isToday == true)
+            .disabled(!store.isSingleDayFilter || store.isTodayFilter)
         }
         CommandGroup(replacing: .appSettings) {
             Button(L10n.string("Settings…", locale: store.effectiveLocale)) {

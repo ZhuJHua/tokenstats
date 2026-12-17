@@ -52,12 +52,20 @@ struct InspectorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     switch store.inspection {
-                    case .model(let model):
-                        title(
-                            L10n.modelDisplayName(model.name, locale: locale),
-                            store.snapshot.map { TDFormat.dateRange($0.range, locale: locale) } ?? "")
+                    case .model(let model, let context):
+                        let rangeSubtitle: String = {
+                            if let context {
+                                let dateText = TDFormat.dateRange(context.range, locale: locale)
+                                if let agent = context.agent {
+                                    return DashboardProjector.agentName(agent) + " · " + dateText
+                                }
+                                return dateText
+                            }
+                            return store.snapshot.map { TDFormat.dateRange($0.range, locale: locale) } ?? ""
+                        }()
+                        title(L10n.modelDisplayName(model.name, locale: locale), rangeSubtitle)
                         summary(model.usage, model: model)
-                        modelDetails(model, showViewSessions: true)
+                        modelDetails(model, showViewSessions: true, context: context)
                     case .record(let row):
                         recordDetails(row.record)
                     case .period(let period):
@@ -109,7 +117,9 @@ struct InspectorView: View {
         }
     }
 
-    @ViewBuilder private func modelDetails(_ model: ModelSummary, showViewSessions: Bool = false) -> some View {
+    @ViewBuilder private func modelDetails(
+        _ model: ModelSummary, showViewSessions: Bool = false, context: ModelInspectionContext? = nil
+    ) -> some View {
         if costs {
             VStack(spacing: 0) {
                 field("$/1M tok", model.costLabel(locale: locale, perMillion: true))
@@ -132,7 +142,7 @@ struct InspectorView: View {
         }
         if showViewSessions {
             inspectorButton(locale.text("View sessions"), prominent: false) {
-                store.jumpToSessions(range: nil, search: model.name)
+                store.jumpToSessions(range: context?.range, agent: context?.agent, search: model.name)
             }
         }
     }
@@ -293,7 +303,10 @@ struct InspectorView: View {
             VStack(spacing: 2) {
                 ForEach(Array(ranked.prefix(5)), id: \.name) { model in
                     Button {
-                        store.inspection = .model(model)
+                        let context = ModelInspectionContext(
+                            range: period.range, unit: period.unit, date: period.date,
+                            clipRange: period.clipRange, agent: period.agent)
+                        store.inspection = .model(model, context: context)
                     } label: {
                         HStack(spacing: 6) {
                             Text(L10n.modelDisplayName(model.name, locale: locale))
@@ -322,7 +335,8 @@ struct InspectorView: View {
         case .weekly: "Focus this week"
         case .monthly: "Focus this month"
         }
-        let canFocus = store.snapshot?.range != period.range
+        let clampedFocus = store.clampedFocusRange(period.range)
+        let canFocus = clampedFocus != nil && store.snapshot?.range != clampedFocus
         VStack(spacing: 8) {
             if canFocus {
                 inspectorButton(locale.text(focusTitle), prominent: true) {
@@ -330,7 +344,7 @@ struct InspectorView: View {
                 }
             }
             inspectorButton(locale.text("View sessions"), prominent: false, disabled: period.activeSessionCount == 0) {
-                store.jumpToSessions(range: period.range, search: nil)
+                store.jumpToSessions(range: period.range, agent: period.agent, search: nil)
             }
         }.padding(.top, 4)
     }

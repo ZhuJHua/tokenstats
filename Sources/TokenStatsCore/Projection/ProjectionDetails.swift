@@ -20,7 +20,7 @@ extension DashboardProjector {
         return (sorted(records, by: filter.sort), activeCount, latestActivity)
     }
     static func projects(_ report: CCUsageInstancesReport?, _ range: Range<Date>, _ filter: DashboardFilter,
-                         _ showCost: Bool, _ dates: inout ReportDates) -> [UsageRecord] {
+                         _ showCost: Bool, ignoreSearch: Bool = false, _ dates: inout ReportDates) -> [UsageRecord] {
         guard let report, filter.agent == nil || filter.agent == "claude" else { return [] }
         var result: [UsageRecord] = []
         for (id, rows) in report.projects {
@@ -39,7 +39,8 @@ extension DashboardProjector {
                 path = id[..<marker.lowerBound].replacingOccurrences(of: "-", with: "/") + "/Developer/" + id[marker.upperBound...]
             } else { path = id.hasPrefix("-") ? id.replacingOccurrences(of: "-", with: "/") : id }
             let models = names.sorted()
-            if let q = filter.sessionSearch, !q.isEmpty, !([path, id, "Claude Code"] + models).contains(where: { $0.localizedCaseInsensitiveContains(q) }) { continue }
+            if !ignoreSearch, let q = filter.sessionSearch, !q.isEmpty,
+               !([path, id, "Claude Code"] + models).contains(where: { $0.localizedCaseInsensitiveContains(q) }) { continue }
             result.append(.init(id: id, name: URL(fileURLWithPath: path).lastPathComponent, agent: "claude", path: path,
                                 firstActive: days.min(), lastActive: last, daysActive: days.count, usage: sum, models: models,
                                 modelMix: mix.ranked(byCost: showCost)))

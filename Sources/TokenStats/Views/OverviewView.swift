@@ -31,7 +31,7 @@ struct OverviewView: View {
                         rows: s.overviewBuckets, unit: unit, costs: costs, snapshot: s,
                         selectedDate: store.inspectedPeriodDate
                     ) { bucket in
-                        store.inspectPeriod(bucket, unit: unit)
+                        store.inspectPeriod(bucket, unit: unit, clipRange: unit == .daily ? nil : s.range)
                     }
                     .frame(height: 159)
                 }.panel()
@@ -135,13 +135,17 @@ struct OverviewView: View {
 
     private var singleDayCostNote: String {
         if s.totals.totalTokens > 0 {
-            if let delta = s.costDeltaPercent {
+            if let current = resolvedCost, let prior = s.priorDayResolvedCost, prior > 0 {
+                let delta = 100 * (current - prior) / prior
                 return locale.format(s.isToday ? "vs. yesterday %@" : "vs. prior day %@", locale.signedPercent(delta))
             }
             return locale.text("No prior day")
         }
-        if let prior = s.priorDayUsage, prior.totalTokens > 0, let priorCost = prior.cost {
-            return locale.format(s.isToday ? "Yesterday %@" : "Prior day %@", locale.money(priorCost))
+        if let prior = s.priorDayUsage, prior.totalTokens > 0 {
+            if let priorCost = s.priorDayResolvedCost {
+                return locale.format(s.isToday ? "Yesterday %@" : "Prior day %@", locale.money(priorCost))
+            }
+            return locale.format(s.isToday ? "Yesterday %@" : "Prior day %@", TDFormat.tokens(prior.totalTokens))
         }
         return locale.text(s.isToday ? "No usage yet today" : "No prior day")
     }
@@ -275,7 +279,7 @@ private struct SingleDayHeroPanel: View {
     }
 
     private func sortedProjects(byCost: Bool) -> [UsageRecord] {
-        let ranked = s.projects.sorted { lhs, rhs in
+        let ranked = s.overviewProjects.sorted { lhs, rhs in
             if byCost {
                 return (lhs.usage.cost ?? -1) > (rhs.usage.cost ?? -1)
             }
@@ -331,7 +335,7 @@ private struct SingleDayHeroPanel: View {
                     .help(locale.format("Filter by %@", agent.displayName))
                 }
             }
-        } else if !s.projects.isEmpty {
+        } else if !s.overviewProjects.isEmpty {
             let rows = sortedProjects(byCost: byCost)
             let maxVal: Double = {
                 guard let top = rows.first else { return 1 }
@@ -431,7 +435,7 @@ private struct SingleDayHeroPanel: View {
             if let prior = s.priorDayUsage, prior.totalTokens > 0 {
                 let summary: String = {
                     let tok = locale.format("%@ tokens", TDFormat.tokens(prior.totalTokens))
-                    if costs, let priorCost = prior.cost {
+                    if costs, let priorCost = s.priorDayResolvedCost {
                         return locale.format(s.isToday ? "Yesterday %@" : "Prior day %@", locale.money(priorCost) + " · " + tok)
                     }
                     return locale.format(s.isToday ? "Yesterday %@" : "Prior day %@", tok)
@@ -476,24 +480,33 @@ private struct CompactTokenMix: View {
                 }.background(TDColor.track).clipShape(.capsule)
             }.frame(height: 9).background(TDColor.track, in: .capsule).accessibilityHidden(true)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 6) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 8) {
                 ForEach(amounts.indices, id: \.self) { i in
-                    HStack(spacing: 5) {
-                        Circle().fill(colors[i]).frame(width: 7, height: 7)
-                        Text(locale.text(labels[i]))
-                            .foregroundStyle(TDColor.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                        Spacer(minLength: 2)
-                        Text(TDFormat.tokens(amounts[i]))
-                            .fontWeight(.semibold)
-                            .foregroundStyle(TDColor.ink)
-                            .fixedSize()
-                        Text(TDFormat.percent(Double(amounts[i]) * 100 / total))
-                            .foregroundStyle(TDColor.tertiary)
-                            .fixedSize()
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Circle().fill(colors[i]).frame(width: 7, height: 7)
+                            Text(locale.text(labels[i]))
+                                .font(.system(size: 11))
+                                .foregroundStyle(TDColor.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        HStack(spacing: 4) {
+                            Text(TDFormat.tokens(amounts[i]))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(TDColor.ink)
+                            Text(verbatim: "·")
+                                .font(.system(size: 11))
+                                .foregroundStyle(TDColor.tertiary)
+                            Text(TDFormat.percent(Double(amounts[i]) * 100 / total))
+                                .font(.system(size: 11))
+                                .foregroundStyle(TDColor.tertiary)
+                        }
+                        .padding(.leading, 12)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     }
-                    .font(.system(size: 11.5))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
                 }
             }

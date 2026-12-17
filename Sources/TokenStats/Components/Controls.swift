@@ -177,37 +177,40 @@ struct DayStepper: View {
 
 extension View {
     @ViewBuilder func interactivePointer(_ enabled: Bool = true) -> some View {
-        if enabled {
-            if #available(macOS 15.0, *) {
-                pointerStyle(.link)
-            } else {
-                modifier(LegacyPointerCursor())
-            }
+        if #available(macOS 15.0, *) {
+            pointerStyle(enabled ? .link : .default)
         } else {
-            self
+            modifier(LegacyPointerCursor(enabled: enabled))
         }
     }
 }
 
 private struct LegacyPointerCursor: ViewModifier {
+    let enabled: Bool
+    @State private var hovered = false
     @State private var pushed = false
+
+    private func sync() {
+        let shouldPush = enabled && hovered
+        if shouldPush && !pushed {
+            NSCursor.pointingHand.push()
+            pushed = true
+        } else if !shouldPush && pushed {
+            NSCursor.pop()
+            pushed = false
+        }
+    }
 
     func body(content: Content) -> some View {
         content
             .onHover { inside in
-                if inside && !pushed {
-                    NSCursor.pointingHand.push()
-                    pushed = true
-                } else if !inside && pushed {
-                    NSCursor.pop()
-                    pushed = false
-                }
+                hovered = inside
+                sync()
             }
+            .onChange(of: enabled) { sync() }
             .onDisappear {
-                if pushed {
-                    NSCursor.pop()
-                    pushed = false
-                }
+                hovered = false
+                sync()
             }
     }
 }

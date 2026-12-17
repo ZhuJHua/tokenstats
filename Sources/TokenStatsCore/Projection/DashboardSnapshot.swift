@@ -38,6 +38,8 @@ public struct PeriodInspection: Equatable, Sendable {
     public let date: Date
     public let unit: Granularity
     public let range: Range<Date>
+    public let clipRange: Range<Date>?
+    public let agent: String?
     public let usage: UsageAmount
     public let resolvedCost: Double?
     public let byAgent: [AgentUsageSummary]
@@ -88,13 +90,13 @@ public struct TrendPoint: Codable, Equatable, Sendable { public let date: Date, 
 public struct DashboardSnapshot: Codable, Equatable, Sendable {
     public let range: Range<Date>, rangeLabel: String, availableAgents: [AgentSummary], costVisible: Bool
     public let isSingleDay: Bool, isToday: Bool
-    public let totals: UsageAmount, priorDayUsage: UsageAmount?, costDeltaPercent: Double?, tokenDeltaPercent: Double?, costSparkline: [Double]
+    public let totals: UsageAmount, priorDayUsage: UsageAmount?, priorDayResolvedCost: Double?, costDeltaPercent: Double?, tokenDeltaPercent: Double?, costSparkline: [Double]
     public let estimatedCacheSavings: Double?, activeAgentCount: Int
     public let activeDays: Int, peakDayCost: Double?, peakDayTokens: Int?, dailyAvgTokens: Double?
     public let contextRange: Range<Date>, contextBuckets: [UsageBucket], context7dAvgCost: Double?, context7dAvgTokens: Double?
     public let agentBreakdown: [AgentUsageSummary], activeSessionCount: Int, latestActivity: Date?
     public let overviewBuckets: [UsageBucket], ledger: [UsageBucket], trend: [TrendPoint], trendAverage: Double?, dailyBudget: Double?
     public let models: [ModelSummary], donut: [ModelSummary], heatmap: Heatmap
-    public let sessions: [UsageRecord], projects: [UsageRecord]
+    public let sessions: [UsageRecord], projects: [UsageRecord], overviewProjects: [UsageRecord]
     public let popover: PopoverSummary
 }

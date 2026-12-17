@@ -134,7 +134,7 @@ final class DashboardProjectorTests: XCTestCase {
         XCTAssertNil(s.estimatedCacheSavings)
         XCTAssertEqual(s.trend[0].value, Double(s.ledger[0].usage.totalTokens))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
-        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "peakDayCost", "costDeltaPercent", "estimatedCacheSavings", "context7dAvgCost"]
+        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "peakDayCost", "costDeltaPercent", "estimatedCacheSavings", "context7dAvgCost", "priorDayResolvedCost"]
         func inspect(_ value: Any) {
             if let dict = value as? [String: Any] {
                 XCTAssertTrue(Set(dict.keys).isDisjoint(with: forbidden))
@@ -757,5 +757,96 @@ extension DashboardProjectorTests {
         } else {
             XCTFail("Expected custom range for DST fall back day")
         }
+    }
+
+    func testClippedWeeklyMonthlyAndAgentScopedInspectPeriodAndEmptyDailyGuard() throws {
+        let payload = try fixturePayload()
+
+        // #2: Clipped partial weekly bucket matches displayed 7D ledger bucket exactly
+        var weekFilter = DashboardFilter()
+        weekFilter.timeRange = .last7d
+        weekFilter.granularity = .weekly
+        let weekSnap = DashboardProjector.project(payload: payload, filter: weekFilter, now: fixedNow, calendar: utc)
+        let firstWeek = try XCTUnwrap(weekSnap.ledger.first)
+        let clipped = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(
+                payload: payload, bucketDate: firstWeek.date, unit: .weekly,
+                filter: weekFilter, clipRange: weekSnap.range, now: fixedNow, calendar: utc)
+        )
+        let unclipped = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(
+                payload: payload, bucketDate: firstWeek.date, unit: .weekly,
+                filter: weekFilter, clipRange: nil, now: fixedNow, calendar: utc)
+        )
+        XCTAssertEqual(clipped.usage.totalTokens, firstWeek.usage.totalTokens)
+        XCTAssertGreaterThan(unclipped.usage.totalTokens, clipped.usage.totalTokens)
+        XCTAssertGreaterThanOrEqual(clipped.range.lowerBound, weekSnap.range.lowerBound)
+        XCTAssertLessThanOrEqual(clipped.range.upperBound, weekSnap.range.upperBound)
+
+        // #3: Missing daily section must NOT attribute monthly row to day 1 on .daily inspectPeriod
+        var noDaily = payload
+        noDaily.unified.daily = []
+        let dec1 = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 12, day: 1)))
+        let dailyFallback = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(
+                payload: noDaily, bucketDate: dec1, unit: .daily, filter: DashboardFilter(), now: fixedNow, calendar: utc)
+        )
+        XCTAssertEqual(dailyFallback.usage.totalTokens, 0)
+        XCTAssertTrue(dailyFallback.models.isEmpty)
+        let monthlyFallback = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(
+                payload: noDaily, bucketDate: dec1, unit: .monthly, filter: DashboardFilter(), now: fixedNow, calendar: utc)
+        )
+        XCTAssertGreaterThan(monthlyFallback.usage.totalTokens, 0)
+
+        // #9: Agent override scopes inspectPeriod to that single agent
+        let today = utc.startOfDay(for: fixedNow)
+        let dayRow = payload.unified.daily[11]
+        for slice in dayRow.agents {
+            let scoped = try XCTUnwrap(
+                DashboardProjector.inspectPeriod(
+                    payload: payload, bucketDate: today, unit: .daily,
+                    filter: DashboardFilter(), agentOverride: slice.agent, now: fixedNow, calendar: utc)
+            )
+            XCTAssertEqual(scoped.agent, slice.agent)
+            XCTAssertEqual(scoped.usage.totalTokens, slice.totalTokens)
+            XCTAssertEqual(scoped.byAgent.map(\.id), [slice.agent])
+            XCTAssertEqual(Set(scoped.models.map(\.name)), Set(slice.modelBreakdowns.map(\.modelName)))
+        }
+    }
+
+    func testUnpricedPriorDayAndOverviewProjectsIgnoreSessionSearch() throws {
+        var payload = try fixturePayload()
+
+        // #8: sessionSearch filters projects for SessionsView but NOT overviewProjects
+        var searchFilter = DashboardFilter()
+        searchFilter.timeRange = .allTime
+        searchFilter.sessionSearch = "nonexistent-project-xyz"
+        let searchSnap = DashboardProjector.project(payload: payload, filter: searchFilter, now: fixedNow, calendar: utc)
+        XCTAssertTrue(searchSnap.projects.isEmpty)
+        XCTAssertEqual(searchSnap.overviewProjects.count, 3)
+
+        // #7: Unpriced prior day & unpriced 7d context never report $0.00 resolved cost
+        let template = try XCTUnwrap(payload.unified.daily.flatMap(\.modelBreakdowns).first)
+        for index in payload.unified.daily.indices {
+            var model = template
+            model.storedCost = nil
+            model.missingPricing = true
+            model.cost = 0
+            payload.unified.daily[index].modelBreakdowns = [model]
+            payload.unified.daily[index].totalCost = 0
+            payload.unified.daily[index].agents = payload.unified.daily[index].agents.map { slice in
+                var copy = slice
+                copy.totalCost = 0
+                copy.modelBreakdowns = [model]
+                return copy
+            }
+        }
+        var todayFilter = DashboardFilter()
+        todayFilter.timeRange = .today
+        let unpricedSnap = DashboardProjector.project(payload: payload, filter: todayFilter, now: fixedNow, calendar: utc)
+        XCTAssertNil(unpricedSnap.resolvedTotalCost)
+        XCTAssertNil(unpricedSnap.priorDayResolvedCost)
+        XCTAssertNil(unpricedSnap.context7dAvgCost)
     }
 }

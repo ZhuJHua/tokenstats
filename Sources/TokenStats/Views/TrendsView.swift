@@ -81,6 +81,7 @@ struct TrendsView: View {
                             .foregroundStyle(TDColor.secondary).fixedSize()
                     }
                 }
+                let clipRange: Range<Date>? = (!single && effectiveUnit != .daily) ? s.range : nil
                 UsageChart(
                     rows: chartBuckets, unit: effectiveUnit, costs: costs, snapshot: s,
                     agents: grouped ? agents : [], byCost: store.ranksByCost(s),
@@ -89,16 +90,20 @@ struct TrendsView: View {
                     focalDate: single ? s.range.lowerBound : nil,
                     selectedDate: store.inspectedPeriodDate
                 ) { bucket in
-                    store.inspectPeriod(bucket, unit: effectiveUnit)
+                    store.inspectPeriod(bucket, unit: effectiveUnit, clipRange: clipRange)
                 }
                 .frame(height: 180)
             }.panel()
             VStack(spacing: 10) {
+                let clipRange: Range<Date>? = (!single && effectiveUnit != .daily) ? s.range : nil
                 Heading(single ? "Recent 7-day ledger" : "Usage ledger", range: chartRange, trailing: true)
                 Ledger(
                     rows: rows.sorted(using: order), id: \.id, columns: columns(grouped, unit: effectiveUnit),
                     order: $order,
-                    inspect: { entry in store.inspectPeriod(date: entry.date, unit: effectiveUnit) },
+                    inspect: { entry in
+                        store.inspectPeriod(
+                            date: entry.date, unit: effectiveUnit, clipRange: clipRange, agent: entry.agent)
+                    },
                     isFocal: single ? { cal.isDate($0.date, inSameDayAs: s.range.lowerBound) } : nil
                 )
             }.panel()

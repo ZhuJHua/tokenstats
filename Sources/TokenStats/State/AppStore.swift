@@ -10,8 +10,15 @@ enum SectionPage: String, CaseIterable {
     case settings = "Settings"
     func title(locale: Locale) -> String { L10n.string(rawValue, locale: locale) }
 }
+struct ModelInspectionContext: Equatable, Sendable {
+    let range: Range<Date>
+    let unit: Granularity
+    let date: Date
+    let clipRange: Range<Date>?
+    let agent: String?
+}
 enum Inspection {
-    case model(ModelSummary)
+    case model(ModelSummary, context: ModelInspectionContext? = nil)
     case record(RecordRow)
     case period(PeriodInspection)
 }
@@ -78,8 +85,8 @@ extension Appearance {
         set { filter.sessionSearch = newValue.isEmpty ? nil : newValue }
     }
     var selectedModelID: String? {
-        get { if case .model(let model) = inspection { model.name } else { nil } }
-        set { inspection = snapshot?.models.first { $0.name == newValue }.map(Inspection.model) }
+        get { if case .model(let model, _) = inspection { model.name } else { nil } }
+        set { inspection = snapshot?.models.first { $0.name == newValue }.map { .model($0, context: nil) } }
     }
     var selectedRecordID: RecordRow.ID? {
         get { if case .record(let row) = inspection { row.id } else { nil } }
@@ -92,56 +99,102 @@ extension Appearance {
     var inspectedPeriodDate: Date? {
         if case .period(let period) = inspection { period.date } else { nil }
     }
-    func stepDay(by offset: Int) {
-        guard let snapshot, snapshot.isSingleDay,
-              let next = TimeRange.steppedSingleDay(from: snapshot.range, by: offset)
+    func currentSingleDayRange(
+        now: Date = .now, calendar: Calendar = DashboardProjector.calendar()
+    ) -> Range<Date>? {
+        switch filter.timeRange {
+        case .today:
+            let today = calendar.startOfDay(for: now)
+            guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) else { return nil }
+            return today..<tomorrow
+        case .custom(let start, let end):
+            let lower = calendar.startOfDay(for: start)
+            let upper = max(lower, calendar.startOfDay(for: end))
+            let days = calendar.dateComponents([.day], from: lower, to: upper).day ?? 0
+            return days == 1 ? lower..<upper : nil
+        default:
+            return nil
+        }
+    }
+    var isSingleDayFilter: Bool { currentSingleDayRange() != nil }
+    var isTodayFilter: Bool {
+        if filter.timeRange == .today { return true }
+        guard let range = currentSingleDayRange() else { return false }
+        return DashboardProjector.calendar().isDateInToday(range.lowerBound)
+    }
+    func stepDay(by offset: Int, now: Date = .now, calendar: Calendar = DashboardProjector.calendar()) {
+        guard let range = currentSingleDayRange(now: now, calendar: calendar)
+                ?? (snapshot?.isSingleDay == true ? snapshot?.range : nil),
+              let next = TimeRange.steppedSingleDay(from: range, by: offset, now: now, calendar: calendar)
         else { return }
         if next != filter.timeRange {
             filter.timeRange = next
         }
     }
-    func inspectPeriod(_ bucket: UsageBucket, unit: Granularity) {
-        inspectPeriod(date: bucket.date, unit: unit)
+    func inspectPeriod(
+        _ bucket: UsageBucket, unit: Granularity, clipRange: Range<Date>? = nil, agent: String? = nil
+    ) {
+        inspectPeriod(date: bucket.date, unit: unit, clipRange: clipRange, agent: agent)
     }
-    func inspectPeriod(date: Date, unit: Granularity) {
+    func inspectPeriod(
+        date: Date, unit: Granularity, clipRange: Range<Date>? = nil, agent: String? = nil
+    ) {
         let calendar = DashboardProjector.calendar()
         let start = unit.periodStart(date, calendar: calendar)
-        if case .period(let current) = inspection, current.unit == unit, current.date == start {
+        if case .period(let current) = inspection,
+           current.unit == unit, current.date == start,
+           current.clipRange == clipRange, current.agent == agent
+        {
             inspection = nil
             return
         }
         guard let raw,
               let period = DashboardProjector.inspectPeriod(
-                  payload: raw, bucketDate: start, unit: unit, filter: filter, now: .now, calendar: calendar)
+                  payload: raw, bucketDate: start, unit: unit, filter: filter,
+                  clipRange: clipRange, agentOverride: agent, now: .now, calendar: calendar)
         else { return }
         inspection = .period(period)
     }
-    func focusPeriod(_ period: PeriodInspection) {
-        let calendar = DashboardProjector.calendar()
-        let today = calendar.startOfDay(for: .now)
-        let next: TimeRange
-        if period.unit == .daily, calendar.isDate(period.range.lowerBound, inSameDayAs: today) {
-            next = .today
-        } else {
-            next = .custom(start: period.range.lowerBound, end: period.range.upperBound)
-        }
+    func clampedFocusRange(
+        _ range: Range<Date>, now: Date = .now, calendar: Calendar = DashboardProjector.calendar()
+    ) -> Range<Date>? {
+        let today = calendar.startOfDay(for: now)
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) else { return nil }
+        let lower = calendar.startOfDay(for: range.lowerBound)
+        let upper = min(calendar.startOfDay(for: range.upperBound), tomorrow)
+        guard lower < upper else { return nil }
+        return lower..<upper
+    }
+    func focusPeriod(_ period: PeriodInspection, now: Date = .now, calendar: Calendar = DashboardProjector.calendar()) {
+        guard let clamped = clampedFocusRange(period.range, now: now, calendar: calendar) else { return }
+        let today = calendar.startOfDay(for: now)
+        let days = calendar.dateComponents([.day], from: clamped.lowerBound, to: clamped.upperBound).day ?? 0
+        let next: TimeRange =
+            if days == 1 && calendar.isDate(clamped.lowerBound, inSameDayAs: today) {
+                .today
+            } else {
+                .custom(start: clamped.lowerBound, end: clamped.upperBound)
+            }
         inspection = nil
         if filter.timeRange != next { filter.timeRange = next }
     }
-    func jumpToSessions(range: Range<Date>?, search: String?) {
+    func jumpToSessions(
+        range: Range<Date>?, agent: String? = nil, search: String?,
+        now: Date = .now, calendar: Calendar = DashboardProjector.calendar()
+    ) {
         inspection = nil
         if showProjects { showProjects = false }
         var next = filter
-        if let range {
-            let calendar = DashboardProjector.calendar()
-            let today = calendar.startOfDay(for: .now)
-            let days = calendar.dateComponents([.day], from: range.lowerBound, to: range.upperBound).day ?? 0
-            if days == 1 && calendar.isDate(range.lowerBound, inSameDayAs: today) {
+        if let range, let clamped = clampedFocusRange(range, now: now, calendar: calendar) {
+            let today = calendar.startOfDay(for: now)
+            let days = calendar.dateComponents([.day], from: clamped.lowerBound, to: clamped.upperBound).day ?? 0
+            if days == 1 && calendar.isDate(clamped.lowerBound, inSameDayAs: today) {
                 next.timeRange = .today
             } else {
-                next.timeRange = .custom(start: range.lowerBound, end: range.upperBound)
+                next.timeRange = .custom(start: clamped.lowerBound, end: clamped.upperBound)
             }
         }
+        if let agent { next.agent = agent }
         next.sessionSearch = search?.isEmpty == true ? nil : search
         if next != filter { filter = next }
         if page != .sessions { page = .sessions }
@@ -149,7 +202,7 @@ extension Appearance {
     func openFromPopover(range: TimeRange, page: SectionPage = .overview, model: ModelSummary? = nil) {
         if filter.timeRange != range { filter.timeRange = range }
         if self.page != page { self.page = page }
-        inspection = model.map(Inspection.model)
+        inspection = model.map { .model($0, context: nil) }
     }
     var rankModelsByTokens = true
     func canRankByCost(_ snapshot: DashboardSnapshot) -> Bool {
@@ -445,14 +498,26 @@ extension Appearance {
         let filter = filter
         let popRange = popRange
         let showProjects = showProjects
+        struct PeriodTarget: Equatable, Sendable {
+            let date: Date
+            let unit: Granularity
+            let clipRange: Range<Date>?
+            let agent: String?
+        }
         let sessionSort = [recordOrder]
-        let periodTarget: (date: Date, unit: Granularity)? =
-            if case .period(let p) = inspection { (p.date, p.unit) } else { nil }
+        let capturedPeriodTarget: PeriodTarget? =
+            if case .period(let p) = inspection {
+                PeriodTarget(date: p.date, unit: p.unit, clipRange: p.clipRange, agent: p.agent)
+            } else {
+                nil
+            }
+        let capturedModelContext: ModelInspectionContext? =
+            if case .model(_, let context) = inspection { context } else { nil }
         projection = Task {
             await Task.yield()
             guard !Task.isCancelled else { return }
             let now = Date()
-            let (main, rows, todayCost, refreshedPeriod) = await Task.detached(priority: .userInitiated) {
+            let (main, rows, todayCost, refreshedPeriod, refreshedModelPeriod) = await Task.detached(priority: .userInitiated) {
                 let main = DashboardProjector.project(payload: raw, filter: filter, now: now)
                 let todayCost: Double?
                 if filter.agent == nil {
@@ -463,16 +528,22 @@ extension Appearance {
                     global.timeRange = .today
                     todayCost = DashboardProjector.project(payload: raw, filter: global, now: now).popover.today.cost
                 }
-                let refreshedPeriod = periodTarget.flatMap {
+                let refreshedPeriod = capturedPeriodTarget.flatMap {
                     DashboardProjector.inspectPeriod(
-                        payload: raw, bucketDate: $0.date, unit: $0.unit, filter: filter, now: now)
+                        payload: raw, bucketDate: $0.date, unit: $0.unit, filter: filter,
+                        clipRange: $0.clipRange, agentOverride: $0.agent, now: now)
+                }
+                let refreshedModelPeriod = capturedModelContext.flatMap {
+                    DashboardProjector.inspectPeriod(
+                        payload: raw, bucketDate: $0.date, unit: $0.unit, filter: filter,
+                        clipRange: $0.clipRange, agentOverride: $0.agent, now: now)
                 }
                 let rows = RecordRow.rows(showProjects ? main.projects : main.sessions)
                 // Core already orders records by last activity. Avoid sorting at launch.
                 if sessionSort == [KeyPathComparator(\RecordRow.record.lastActive, order: .reverse)] {
-                    return (main, rows, todayCost, refreshedPeriod)
+                    return (main, rows, todayCost, refreshedPeriod, refreshedModelPeriod)
                 }
-                return (main, rows.sorted(using: sessionSort), todayCost, refreshedPeriod)
+                return (main, rows.sorted(using: sessionSort), todayCost, refreshedPeriod, refreshedModelPeriod)
             }.value
             guard stamp == projectionGeneration else { return }
             records = rows
@@ -480,14 +551,45 @@ extension Appearance {
             globalTodayCost = todayCost
             globalTodayDate = DashboardProjector.calendar().startOfDay(for: now)
             switch inspection {
-            case .record(let row): inspection = rows.first { $0.id == row.id }.map(Inspection.record)
-            case .model(let model):
-                let matches =
-                    main.models.first { $0.name == model.name }
-                    ?? main.modelDistribution(byCost: ranksByCost(main)).donut.first { $0.name == model.name }
-                inspection = matches.map(Inspection.model)
-            case .period:
-                inspection = refreshedPeriod.map(Inspection.period)
+            case .record(let row):
+                if row.record.path != nil {
+                    let projectMatch = RecordRow.rows(main.projects).first { $0.id == row.id }
+                        ?? RecordRow.rows(main.overviewProjects).first { $0.id == row.id }
+                    inspection = projectMatch.map(Inspection.record)
+                } else {
+                    let sessionRows = showProjects ? RecordRow.rows(main.sessions) : rows
+                    inspection = sessionRows.first { $0.id == row.id }.map(Inspection.record)
+                }
+            case .model(let model, let liveContext):
+                if let liveContext {
+                    let period: PeriodInspection? =
+                        if liveContext == capturedModelContext {
+                            refreshedModelPeriod
+                        } else {
+                            DashboardProjector.inspectPeriod(
+                                payload: raw, bucketDate: liveContext.date, unit: liveContext.unit,
+                                filter: filter, clipRange: liveContext.clipRange,
+                                agentOverride: liveContext.agent, now: now)
+                        }
+                    let match = period?.models.first { $0.name == model.name }
+                    inspection = match.map { .model($0, context: liveContext) }
+                } else {
+                    let matches =
+                        main.models.first { $0.name == model.name }
+                        ?? main.modelDistribution(byCost: ranksByCost(main)).donut.first { $0.name == model.name }
+                    inspection = matches.map { .model($0, context: nil) }
+                }
+            case .period(let live):
+                let liveTarget = PeriodTarget(
+                    date: live.date, unit: live.unit, clipRange: live.clipRange, agent: live.agent)
+                if liveTarget == capturedPeriodTarget {
+                    inspection = refreshedPeriod.map(Inspection.period)
+                } else {
+                    inspection = DashboardProjector.inspectPeriod(
+                        payload: raw, bucketDate: live.date, unit: live.unit, filter: filter,
+                        clipRange: live.clipRange, agentOverride: live.agent, now: now
+                    ).map(Inspection.period)
+                }
             case nil: break
             }
             var compact = filter

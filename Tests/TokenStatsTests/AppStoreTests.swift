@@ -81,8 +81,9 @@ import TokenStatsCore
         store.openFromPopover(range: .last30d, page: .models, model: model)
         XCTAssertEqual(store.filter.timeRange, .last30d)
         XCTAssertEqual(store.page, .models)
-        if case .model(let inspected) = store.inspection {
+        if case .model(let inspected, let context) = store.inspection {
             XCTAssertEqual(inspected.name, model.name)
+            XCTAssertNil(context)
         } else {
             XCTFail("openFromPopover must preserve model inspection after filter/page mutation")
         }
@@ -94,5 +95,110 @@ import TokenStatsCore
         XCTAssertEqual(store.page, .sessions)
         XCTAssertEqual(store.filter.sessionSearch, "claude")
         XCTAssertNil(store.inspection)
+    }
+
+    func testReviewRegressionsSteppingRefreshReconciliationAndAgentToggle() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = AppStore(cache: SnapshotDiskCache(directory: directory))
+        store.filter.costMode = .hide
+        let payload = try fixturePayload()
+        let cal = DashboardProjector.calendar()
+        let today = cal.startOfDay(for: fixedNow)
+
+        // #5: Rapid consecutive stepDay calls step twice even before async projection lands
+        store.filter.timeRange = .today
+        store.stepDay(by: -1, now: fixedNow, calendar: cal)
+        store.stepDay(by: -1, now: fixedNow, calendar: cal)
+        let twoDaysAgo = try XCTUnwrap(cal.date(byAdding: .day, value: -2, to: today))
+        let oneDayAgo = try XCTUnwrap(cal.date(byAdding: .day, value: -1, to: today))
+        XCTAssertEqual(store.filter.timeRange, .custom(start: twoDaysAgo, end: oneDayAgo))
+
+        // #2: focusPeriod clamps future upper bound to tomorrow
+        let futureUpper = try XCTUnwrap(cal.date(byAdding: .day, value: 5, to: today))
+        let tomorrow = try XCTUnwrap(cal.date(byAdding: .day, value: 1, to: today))
+        let futurePeriod = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(
+                payload: payload, bucketDate: today, unit: .weekly, filter: store.filter, now: fixedNow, calendar: cal)
+        )
+        XCTAssertGreaterThan(futureUpper, tomorrow)
+        store.focusPeriod(futurePeriod, now: fixedNow, calendar: cal)
+        if case .custom(_, let end) = store.filter.timeRange {
+            XCTAssertLessThanOrEqual(end, tomorrow)
+        } else {
+            XCTAssertEqual(store.filter.timeRange, .today)
+        }
+
+        // Load fixture on allTime
+        store.filter.timeRange = .allTime
+        await store.applyRefresh(.updated(payload, contentDigest: "reg-1"))
+        for _ in 0..<50 where store.snapshot == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let allSnap = try XCTUnwrap(store.snapshot)
+
+        // #6: Inspecting an overview project while showProjects == false survives refresh
+        store.showProjects = false
+        let project = try XCTUnwrap(allSnap.overviewProjects.first)
+        let projectRow = RecordRow(
+            record: project, id: RecordRow.ID(agent: project.agent, session: project.id, occurrence: 0))
+        store.inspection = .record(projectRow)
+        await store.applyRefresh(.updated(payload, contentDigest: "reg-2"))
+        try await Task.sleep(for: .milliseconds(50))
+        if case .record(let kept) = store.inspection {
+            XCTAssertEqual(kept.id, projectRow.id)
+        } else {
+            XCTFail("Overview project inspection must survive refresh when showProjects == false")
+        }
+
+        // #9: Grouped ledger clicks distinguish agents on same date and toggle properly
+        let sampleDate = try XCTUnwrap(allSnap.ledger.last?.date)
+        let agents = Array(allSnap.ledger.last?.byAgent.keys.sorted() ?? [])
+        XCTAssertGreaterThanOrEqual(agents.count, 2)
+        store.inspectPeriod(date: sampleDate, unit: .daily, agent: agents[0])
+        if case .period(let p0) = store.inspection {
+            XCTAssertEqual(p0.agent, agents[0])
+        } else {
+            XCTFail("Expected agent-0 period inspection")
+        }
+        store.inspectPeriod(date: sampleDate, unit: .daily, agent: agents[1])
+        if case .period(let p1) = store.inspection {
+            XCTAssertEqual(p1.agent, agents[1])
+        } else {
+            XCTFail("Clicking a second agent on same date must switch, not close")
+        }
+        store.inspectPeriod(date: sampleDate, unit: .daily, agent: agents[1])
+        XCTAssertNil(store.inspection)
+
+        // #1: Period-to-model drill-down retains originating context across refresh
+        store.inspectPeriod(date: sampleDate, unit: .daily, agent: agents[0])
+        guard case .period(let inspectedPeriod) = store.inspection,
+              let periodModel = inspectedPeriod.models.first
+        else {
+            return XCTFail("Expected period with models")
+        }
+        let ctx = ModelInspectionContext(
+            range: inspectedPeriod.range, unit: inspectedPeriod.unit, date: inspectedPeriod.date,
+            clipRange: inspectedPeriod.clipRange, agent: inspectedPeriod.agent)
+        store.inspection = .model(periodModel, context: ctx)
+        await store.applyRefresh(.updated(payload, contentDigest: "reg-3"))
+        try await Task.sleep(for: .milliseconds(50))
+        if case .model(let refreshedModel, let refreshedCtx) = store.inspection {
+            XCTAssertEqual(refreshedModel.name, periodModel.name)
+            XCTAssertEqual(refreshedCtx, ctx)
+        } else {
+            XCTFail("Period-to-model drill-down must keep originating context across refresh")
+        }
+
+        // #4: Opening a .period inspection while project() is in flight is NOT wiped
+        store.inspection = nil
+        await store.applyRefresh(.updated(payload, contentDigest: "reg-4"))
+        store.inspectPeriod(date: sampleDate, unit: .daily)
+        try await Task.sleep(for: .milliseconds(80))
+        if case .period(let survived) = store.inspection {
+            XCTAssertEqual(survived.date, Granularity.daily.periodStart(sampleDate, calendar: cal))
+        } else {
+            XCTFail("In-flight project() must not wipe newer .period inspection")
+        }
     }
 }

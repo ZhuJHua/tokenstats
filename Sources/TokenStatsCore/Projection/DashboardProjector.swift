@@ -141,7 +141,9 @@ public enum DashboardProjector {
         let last = days == 0 ? range.lowerBound : offset(-1, from: range.upperBound)
         let isSingleDay = days == 1
         let isToday = isSingleDay && calendar.isDate(range.lowerBound, inSameDayAs: today)
-        let priorDayUsage = daily[offset(-1, from: range.lowerBound)]?.usage
+        let priorDayBucket = daily[offset(-1, from: range.lowerBound)]
+        let priorDayUsage = priorDayBucket?.usage
+        let priorDayResolvedCost: Double? = visible ? priorDayBucket?.resolvedChartCost : nil
         let contextStart = offset(-6, from: last)
         let contextEnd = offset(1, from: last)
         let contextRange = contextStart..<contextEnd
@@ -189,9 +191,19 @@ public enum DashboardProjector {
         let savings = inputSide > 0 ? sum.cost.map { $0 / Double(inputSide) * Double(sum.cacheRead) * 0.9 } : nil
         let monthStart = offset(-29, from: today)
         let sessionResult = sessions(payload.unified.session, range, filter, showCost, &dates)
+        let overviewProjects = projects(payload.instances, range, filter, showCost, ignoreSearch: true, &dates)
+        let filteredProjects: [UsageRecord]
+        if let q = filter.sessionSearch, !q.isEmpty {
+            filteredProjects = overviewProjects.filter { project in
+                ([project.path ?? "", project.id, "Claude Code"] + project.models)
+                    .contains { $0.localizedCaseInsensitiveContains(q) }
+            }
+        } else {
+            filteredProjects = overviewProjects
+        }
         return .init(range: range, rangeLabel: label, availableAgents: agents, costVisible: visible,
                      isSingleDay: isSingleDay, isToday: isToday,
-                     totals: sum, priorDayUsage: priorDayUsage,
+                     totals: sum, priorDayUsage: priorDayUsage, priorDayResolvedCost: priorDayResolvedCost,
                      costDeltaPercent: delta(sum.cost, prior.cost), tokenDeltaPercent: delta(Double(sum.totalTokens), Double(prior.totalTokens)),
                      costSparkline: selected.compactMap(\.usage.cost), estimatedCacheSavings: savings, activeAgentCount: activeAgents.count,
                      activeDays: activeDays, peakDayCost: peakDayCost, peakDayTokens: peakDayTokens, dailyAvgTokens: dailyAvgTokens,
@@ -200,19 +212,29 @@ public enum DashboardProjector {
                      overviewBuckets: overview, ledger: ledger, trend: trend,
                      trendAverage: trend.isEmpty ? nil : trend.reduce(0) { $0 + $1.value } / Double(max(1, averageDays)), dailyBudget: visible ? filter.dailyBudget : nil,
                      models: models, donut: donut, heatmap: CalendarHeatmapBuilder.build(daily: daily, now: now, calendar: calendar),
-                     sessions: sessionResult.records, projects: projects(payload.instances, range, filter, showCost, &dates),
+                     sessions: sessionResult.records, projects: filteredProjects, overviewProjects: overviewProjects,
                      popover: .init(today: daily[today]?.usage ?? .init(), last7d: total(bars), last30d: total(chronological.filter { (monthStart..<tomorrow).contains($0.date) }),
                                     dailyBars: bars, topModels: Array(models.prefix(4))))
     }
 
     public static func inspectPeriod(
         payload: RawUsagePayload, bucketDate: Date, unit: Granularity,
-        filter: DashboardFilter, now: Date = .now, calendar: Calendar = calendar()
+        filter: DashboardFilter, clipRange: Range<Date>? = nil, agentOverride: String? = nil,
+        now: Date = .now, calendar: Calendar = calendar()
     ) -> PeriodInspection? {
         guard let interval = calendar.dateInterval(of: unit.component, for: bucketDate) else { return nil }
         var dates = ReportDates(calendar)
-        let periodRange = interval.start..<interval.end
+        let periodRange: Range<Date>
+        if let clipRange {
+            let lower = max(interval.start, clipRange.lowerBound)
+            let upper = min(interval.end, clipRange.upperBound)
+            guard lower < upper else { return nil }
+            periodRange = lower..<upper
+        } else {
+            periodRange = interval.start..<interval.end
+        }
         let showCost = filter.costMode != .hide && payload.options.costMode != .hide
+        let effectiveAgent = agentOverride ?? filter.agent
 
         var dailyBuckets: [Date: UsageBucket] = [:]
         var matchedBuckets: [UsageBucket] = []
@@ -221,24 +243,24 @@ public enum DashboardProjector {
         if !payload.unified.daily.isEmpty {
             for row in payload.unified.daily {
                 guard let day = dates.period(row.period),
-                      let item = bucket(row, date: day, agent: filter.agent, showCost: showCost)
+                      let item = bucket(row, date: day, agent: effectiveAgent, showCost: showCost)
                 else { continue }
                 dailyBuckets[day] = item
                 if periodRange.contains(day) {
                     matchedBuckets.append(item)
-                    let f = fields(row, agent: filter.agent)
+                    let f = fields(row, agent: effectiveAgent)
                     accumulator.add(f?.modelBreakdowns ?? [], showCost: showCost)
                 }
             }
-        } else {
+        } else if unit == .weekly || unit == .monthly {
             let rows = unit == .weekly ? payload.unified.weekly : payload.unified.monthly
             for row in rows {
                 guard let date = dates.period(row.period),
                       unit.periodStart(date, calendar: calendar) == interval.start,
-                      let item = bucket(row, date: date, agent: filter.agent, showCost: showCost)
+                      let item = bucket(row, date: date, agent: effectiveAgent, showCost: showCost)
                 else { continue }
                 matchedBuckets.append(item)
-                let f = fields(row, agent: filter.agent)
+                let f = fields(row, agent: effectiveAgent)
                 accumulator.add(f?.modelBreakdowns ?? [], showCost: showCost)
             }
         }
@@ -263,7 +285,7 @@ public enum DashboardProjector {
         var activeSessionCount = 0
         var latestActivity: Date?
         for row in payload.unified.session {
-            guard filter.agent == nil || row.agent == filter.agent,
+            guard effectiveAgent == nil || row.agent == effectiveAgent,
                   let instant = dates.instant(row.metadata?.lastActivity),
                   periodRange.contains(instant)
             else { continue }
@@ -301,7 +323,8 @@ public enum DashboardProjector {
         }
 
         return PeriodInspection(
-            date: interval.start, unit: unit, range: periodRange, usage: usage, resolvedCost: resolvedCost,
+            date: interval.start, unit: unit, range: periodRange, clipRange: clipRange, agent: agentOverride,
+            usage: usage, resolvedCost: resolvedCost,
             byAgent: byAgent, models: models, activeSessionCount: activeSessionCount,
             latestActivity: latestActivity, estimatedCacheSavings: savings,
             vs7dAveragePercent: vs7dAveragePercent)
