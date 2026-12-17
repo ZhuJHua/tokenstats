@@ -144,6 +144,20 @@ public enum DashboardProjector {
         let priorDayBucket = daily[offset(-1, from: range.lowerBound)]
         let priorDayUsage = priorDayBucket?.usage
         let priorDayResolvedCost: Double? = visible ? priorDayBucket?.resolvedChartCost : nil
+        let unfilteredDayResolvedCost: Double?
+        if isSingleDay && visible {
+            if filter.agent == nil {
+                unfilteredDayResolvedCost = daily[range.lowerBound].map(\.resolvedChartCost) ?? 0
+            } else if let fullRow = payload.unified.daily.first(where: { dates.period($0.period) == range.lowerBound }),
+                      let fullBucket = bucket(fullRow, date: range.lowerBound, agent: nil, showCost: showCost)
+            {
+                unfilteredDayResolvedCost = fullBucket.resolvedChartCost
+            } else {
+                unfilteredDayResolvedCost = 0
+            }
+        } else {
+            unfilteredDayResolvedCost = nil
+        }
         let contextStart = offset(-6, from: last)
         let contextEnd = offset(1, from: last)
         let contextRange = contextStart..<contextEnd
@@ -204,6 +218,7 @@ public enum DashboardProjector {
         return .init(range: range, rangeLabel: label, availableAgents: agents, costVisible: visible,
                      isSingleDay: isSingleDay, isToday: isToday,
                      totals: sum, priorDayUsage: priorDayUsage, priorDayResolvedCost: priorDayResolvedCost,
+                     unfilteredDayResolvedCost: unfilteredDayResolvedCost,
                      costDeltaPercent: delta(sum.cost, prior.cost), tokenDeltaPercent: delta(Double(sum.totalTokens), Double(prior.totalTokens)),
                      costSparkline: selected.compactMap(\.usage.cost), estimatedCacheSavings: savings, activeAgentCount: activeAgents.count,
                      activeDays: activeDays, peakDayCost: peakDayCost, peakDayTokens: peakDayTokens, dailyAvgTokens: dailyAvgTokens,
@@ -225,7 +240,7 @@ public enum DashboardProjector {
         guard let interval = calendar.dateInterval(of: unit.component, for: bucketDate) else { return nil }
         var dates = ReportDates(calendar)
         let periodRange: Range<Date>
-        if let clipRange {
+        if !payload.unified.daily.isEmpty, let clipRange {
             let lower = max(interval.start, clipRange.lowerBound)
             let upper = min(interval.end, clipRange.upperBound)
             guard lower < upper else { return nil }
@@ -339,17 +354,19 @@ public enum DashboardProjector {
                 sums[id, default: .init()].add(amount)
             }
         }
-        let totalTokens = sums.values.reduce(0) { $0 + $1.totalTokens }
-        let totalCost: Double? = visible ? sums.values.compactMap(\.cost).reduce(0, +) : nil
-        return sums.map { id, usage in
+        let ordered = sums.sorted { $0.key < $1.key }
+        let totalTokens = ordered.reduce(0) { $0 + $1.value.totalTokens }
+        let totalCost: Double? = visible ? ordered.compactMap(\.value.cost).reduce(0, +) : nil
+        return ordered.map { id, usage in
             let tokenShare = totalTokens > 0 ? Double(usage.totalTokens) / Double(totalTokens) : 0
+            let resolvedCost: Double? = visible ? usage.cost : nil
             let costShare: Double? = if let totalCost, totalCost > 0 {
-                usage.cost.map { $0 / totalCost }
+                resolvedCost.map { $0 / totalCost }
             } else {
                 nil
             }
             return AgentUsageSummary(
-                id: id, displayName: agentName(id), usage: usage,
+                id: id, displayName: agentName(id), usage: usage, resolvedCost: resolvedCost,
                 tokenShare: tokenShare, costShare: costShare)
         }.sorted {
             $0.usage.totalTokens == $1.usage.totalTokens
@@ -378,10 +395,25 @@ public enum DashboardProjector {
         guard let agent else { return row }
         return row.agents.first { $0.agent == agent }
     }
+    private static func sliceIsFullyUnpriced(_ slice: CCUsageAgentSlice) -> Bool {
+        guard slice.totalTokens > 0 else { return false }
+        if slice.totalCost == nil { return true }
+        if !slice.modelBreakdowns.isEmpty,
+           slice.modelBreakdowns.allSatisfy({ $0.provenance == .unpriced && ($0.cost ?? 0) <= 0 }),
+           (slice.totalCost ?? 0) <= 0
+        {
+            return true
+        }
+        return false
+    }
     private static func bucket(_ row: CCUsagePeriodRow, date: Date, agent: String?, showCost: Bool) -> UsageBucket? {
         guard let fields = fields(row, agent: agent) else { return nil }
         var byAgent: [String: UsageAmount] = [:]
-        for slice in row.agents where agent == nil || agent == slice.agent { byAgent[slice.agent] = slice.amount(showCost: showCost) }
+        for slice in row.agents where agent == nil || agent == slice.agent {
+            var amount = slice.amount(showCost: showCost)
+            if showCost && sliceIsFullyUnpriced(slice) { amount.cost = nil }
+            byAgent[slice.agent] = amount
+        }
         let ids = agent.map { [$0] } ?? (byAgent.isEmpty ? row.metadata?.agents ?? [] : Array(byAgent.keys))
         return .init(date: date, period: row.period, usage: fields.amount(showCost: showCost), byAgent: byAgent,
                      agentLabel: ids.count == 1 ? agentName(ids[0]) : "\(ids.count) agents", models: fields.modelsUsed,

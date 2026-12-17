@@ -134,7 +134,7 @@ final class DashboardProjectorTests: XCTestCase {
         XCTAssertNil(s.estimatedCacheSavings)
         XCTAssertEqual(s.trend[0].value, Double(s.ledger[0].usage.totalTokens))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
-        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "peakDayCost", "costDeltaPercent", "estimatedCacheSavings", "context7dAvgCost", "priorDayResolvedCost"]
+        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "peakDayCost", "costDeltaPercent", "estimatedCacheSavings", "context7dAvgCost", "priorDayResolvedCost", "unfilteredDayResolvedCost", "resolvedCost"]
         func inspect(_ value: Any) {
             if let dict = value as? [String: Any] {
                 XCTAssertTrue(Set(dict.keys).isDisjoint(with: forbidden))
@@ -847,6 +847,69 @@ extension DashboardProjectorTests {
         let unpricedSnap = DashboardProjector.project(payload: payload, filter: todayFilter, now: fixedNow, calendar: utc)
         XCTAssertNil(unpricedSnap.resolvedTotalCost)
         XCTAssertNil(unpricedSnap.priorDayResolvedCost)
+        XCTAssertNil(unpricedSnap.unfilteredDayResolvedCost)
         XCTAssertNil(unpricedSnap.context7dAvgCost)
+    }
+
+    func testUnfilteredDailyBudgetCostMixedAgentPricingAndUnclippedEmptyDailyRollup() throws {
+        let payload = try fixturePayload()
+        let dayRow = payload.unified.daily[11]
+        let firstAgent = try XCTUnwrap(dayRow.agents.first)
+
+        // #1: Agent-filtered Today preserves full global day cost for Daily Budget
+        var filteredToday = DashboardFilter()
+        filteredToday.timeRange = .today
+        filteredToday.agent = firstAgent.agent
+        filteredToday.dailyBudget = 30
+        let filteredSnap = DashboardProjector.project(payload: payload, filter: filteredToday, now: fixedNow, calendar: utc)
+        XCTAssertEqual(try XCTUnwrap(filteredSnap.unfilteredDayResolvedCost), try XCTUnwrap(dayRow.totalCost), accuracy: 1e-9)
+        XCTAssertGreaterThan(try XCTUnwrap(filteredSnap.unfilteredDayResolvedCost), try XCTUnwrap(filteredSnap.resolvedTotalCost))
+
+        // #2: Unpriced agent slice resolves to nil cost & costShare (never $0.00 or >100% mixed share)
+        var mixed = payload
+        var todayMixed = mixed.unified.daily[11]
+        XCTAssertGreaterThanOrEqual(todayMixed.agents.count, 2)
+        todayMixed.agents = Array(todayMixed.agents.prefix(2))
+        todayMixed.agents[0].totalCost = 10
+        todayMixed.agents[0].modelBreakdowns = todayMixed.agents[0].modelBreakdowns.map { row in
+            var copy = row
+            copy.missingPricing = false
+            copy.storedCost = nil
+            copy.cost = 10
+            return copy
+        }
+        todayMixed.agents[1].totalCost = 0
+        todayMixed.agents[1].modelBreakdowns = todayMixed.agents[1].modelBreakdowns.map { row in
+            var copy = row
+            copy.missingPricing = true
+            copy.storedCost = nil
+            copy.cost = 0
+            return copy
+        }
+        mixed.unified.daily[11] = todayMixed
+        var todayAll = DashboardFilter()
+        todayAll.timeRange = .today
+        let mixedSnap = DashboardProjector.project(payload: mixed, filter: todayAll, now: fixedNow, calendar: utc)
+        let pricedAgent = try XCTUnwrap(mixedSnap.agentBreakdown.first { $0.id == todayMixed.agents[0].agent })
+        let unpricedAgent = try XCTUnwrap(mixedSnap.agentBreakdown.first { $0.id == todayMixed.agents[1].agent })
+        XCTAssertEqual(try XCTUnwrap(pricedAgent.resolvedCost), 10, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(pricedAgent.costShare), 1.0, accuracy: 1e-9)
+        XCTAssertNil(unpricedAgent.resolvedCost)
+        XCTAssertNil(unpricedAgent.costShare)
+        let totalCostShare = mixedSnap.agentBreakdown.reduce(0.0) { $0 + ($1.costShare ?? 0) }
+        XCTAssertEqual(totalCostShare, 1.0, accuracy: 1e-9)
+
+        // #4: When daily is empty, inspectPeriod keeps unclipped calendar interval for raw monthly rollup
+        var noDaily = payload
+        noDaily.unified.daily = []
+        let dec1 = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 12, day: 1)))
+        let dec12 = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 12, day: 12)))
+        let fullMonth = try XCTUnwrap(utc.dateInterval(of: .month, for: dec1))
+        let monthly = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(
+                payload: noDaily, bucketDate: dec1, unit: .monthly,
+                filter: DashboardFilter(), clipRange: dec1..<dec12, now: fixedNow, calendar: utc)
+        )
+        XCTAssertEqual(monthly.range, fullMonth.start..<fullMonth.end)
     }
 }

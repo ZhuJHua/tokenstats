@@ -116,11 +116,22 @@ extension Appearance {
             return nil
         }
     }
-    var isSingleDayFilter: Bool { currentSingleDayRange() != nil }
+    var isSingleDayFilter: Bool {
+        if currentSingleDayRange() != nil { return true }
+        switch filter.timeRange {
+        case .thisMonth, .allTime: return snapshot?.isSingleDay == true
+        default: return false
+        }
+    }
     var isTodayFilter: Bool {
         if filter.timeRange == .today { return true }
-        guard let range = currentSingleDayRange() else { return false }
-        return DashboardProjector.calendar().isDateInToday(range.lowerBound)
+        if let range = currentSingleDayRange() {
+            return DashboardProjector.calendar().isDateInToday(range.lowerBound)
+        }
+        switch filter.timeRange {
+        case .thisMonth, .allTime: return snapshot?.isToday == true
+        default: return false
+        }
     }
     func stepDay(by offset: Int, now: Date = .now, calendar: Calendar = DashboardProjector.calendar()) {
         guard let range = currentSingleDayRange(now: now, calendar: calendar)
@@ -562,17 +573,24 @@ extension Appearance {
                 }
             case .model(let model, let liveContext):
                 if let liveContext {
+                    let effectiveClip = liveContext.clipRange != nil ? main.range : nil
                     let period: PeriodInspection? =
-                        if liveContext == capturedModelContext {
+                        if liveContext == capturedModelContext && effectiveClip == liveContext.clipRange {
                             refreshedModelPeriod
                         } else {
                             DashboardProjector.inspectPeriod(
                                 payload: raw, bucketDate: liveContext.date, unit: liveContext.unit,
-                                filter: filter, clipRange: liveContext.clipRange,
+                                filter: filter, clipRange: effectiveClip,
                                 agentOverride: liveContext.agent, now: now)
                         }
-                    let match = period?.models.first { $0.name == model.name }
-                    inspection = match.map { .model($0, context: liveContext) }
+                    if let period, let match = period.models.first(where: { $0.name == model.name }) {
+                        let updatedContext = ModelInspectionContext(
+                            range: period.range, unit: period.unit, date: period.date,
+                            clipRange: period.clipRange, agent: period.agent)
+                        inspection = .model(match, context: updatedContext)
+                    } else {
+                        inspection = nil
+                    }
                 } else {
                     let matches =
                         main.models.first { $0.name == model.name }
@@ -580,14 +598,15 @@ extension Appearance {
                     inspection = matches.map { .model($0, context: nil) }
                 }
             case .period(let live):
+                let effectiveClip = live.clipRange != nil ? main.range : nil
                 let liveTarget = PeriodTarget(
-                    date: live.date, unit: live.unit, clipRange: live.clipRange, agent: live.agent)
+                    date: live.date, unit: live.unit, clipRange: effectiveClip, agent: live.agent)
                 if liveTarget == capturedPeriodTarget {
                     inspection = refreshedPeriod.map(Inspection.period)
                 } else {
                     inspection = DashboardProjector.inspectPeriod(
                         payload: raw, bucketDate: live.date, unit: live.unit, filter: filter,
-                        clipRange: live.clipRange, agentOverride: live.agent, now: now
+                        clipRange: effectiveClip, agentOverride: live.agent, now: now
                     ).map(Inspection.period)
                 }
             case nil: break

@@ -101,6 +101,7 @@ struct TrendsView: View {
                     rows: rows.sorted(using: order), id: \.id, columns: columns(grouped, unit: effectiveUnit),
                     order: $order,
                     inspect: { entry in
+                        if grouped && entry.agent == nil { return }
                         store.inspectPeriod(
                             date: entry.date, unit: effectiveUnit, clipRange: clipRange, agent: entry.agent)
                     },

@@ -200,5 +200,29 @@ import TokenStatsCore
         } else {
             XCTFail("In-flight project() must not wipe newer .period inspection")
         }
+
+        // #3: Refreshing a dashboard-clipped weekly inspection updates clipRange to live main.range
+        let staleStart = try XCTUnwrap(cal.date(byAdding: .day, value: -1, to: allSnap.range.lowerBound))
+        let staleClip = staleStart..<allSnap.range.upperBound
+        store.inspectPeriod(date: sampleDate, unit: .weekly, clipRange: staleClip)
+        if case .period(let stalePeriod) = store.inspection {
+            XCTAssertEqual(stalePeriod.clipRange, staleClip)
+        } else {
+            XCTFail("Expected clipped weekly period")
+        }
+        await store.applyRefresh(.updated(payload, contentDigest: "reg-5"))
+        try await Task.sleep(for: .milliseconds(80))
+        if case .period(let reclipped) = store.inspection {
+            XCTAssertEqual(reclipped.clipRange, store.snapshot?.range)
+        } else {
+            XCTFail("Expected weekly inspection to re-clip against new main.range")
+        }
+
+        // #5: isSingleDayFilter disables on multi-day presets and enables on .today / day-1 single-day snapshot
+        store.filter.timeRange = .last7d
+        XCTAssertFalse(store.isSingleDayFilter)
+        store.filter.timeRange = .today
+        XCTAssertTrue(store.isSingleDayFilter)
+        XCTAssertTrue(store.isTodayFilter)
     }
 }

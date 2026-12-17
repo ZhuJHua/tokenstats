@@ -269,10 +269,11 @@ struct InspectorView: View {
 
         let byCost = store.snapshot.map(store.ranksByCost) ?? false
         if period.byAgent.count > 1 {
+            let rankByCost = byCost && period.byAgent.contains { ($0.costShare ?? 0) > 0 }
             Heading("By agent")
             VStack(spacing: 6) {
                 ForEach(Array(period.byAgent.enumerated()), id: \.element.id) { index, agent in
-                    let share = byCost ? (agent.costShare ?? agent.tokenShare) : agent.tokenShare
+                    let share = rankByCost ? (agent.costShare ?? 0) : agent.tokenShare
                     HStack(spacing: 8) {
                         Circle().fill(TDColor.agent(index)).frame(width: 7, height: 7)
                         Text(agent.displayName)
@@ -281,12 +282,12 @@ struct InspectorView: View {
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
                         Text(TDFormat.tokens(agent.usage.totalTokens))
-                            .font(.system(size: 12, weight: byCost ? .regular : .semibold))
-                            .foregroundStyle(byCost ? TDColor.secondary : TDColor.ink)
+                            .font(.system(size: 12, weight: rankByCost ? .regular : .semibold))
+                            .foregroundStyle(rankByCost ? TDColor.secondary : TDColor.ink)
                         if costs {
-                            Text(locale.money(agent.usage.cost))
-                                .font(.system(size: 12, weight: byCost ? .semibold : .regular))
-                                .foregroundStyle(byCost ? TDColor.ink : TDColor.secondary)
+                            Text(locale.money(agent.resolvedCost))
+                                .font(.system(size: 12, weight: rankByCost && agent.resolvedCost != nil ? .semibold : .regular))
+                                .foregroundStyle(rankByCost && agent.resolvedCost != nil ? TDColor.ink : TDColor.secondary)
                         }
                         Text(TDFormat.percent(share * 100))
                             .font(.system(size: 11.5))

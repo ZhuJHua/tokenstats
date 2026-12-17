@@ -100,7 +100,7 @@ struct OverviewView: View {
 
     @ViewBuilder private var singleDayBenchmarkMetric: some View {
         if let budget = s.dailyBudget, budget > 0 {
-            if let spent = resolvedCost {
+            if let spent = s.unfilteredDayResolvedCost {
                 let ratio = spent / budget
                 let over = spent > budget
                 let budgetStr = TDFormat.compactCurrency(budget, locale: locale)
@@ -271,8 +271,8 @@ private struct SingleDayHeroPanel: View {
     private func sortedAgents(byCost: Bool) -> [AgentUsageSummary] {
         guard byCost else { return Array(s.agentBreakdown.prefix(4)) }
         let ranked = s.agentBreakdown.sorted { lhs, rhs in
-            let lc = lhs.usage.cost ?? -1
-            let rc = rhs.usage.cost ?? -1
+            let lc = lhs.resolvedCost ?? -1
+            let rc = rhs.resolvedCost ?? -1
             return lc == rc ? lhs.usage.totalTokens > rhs.usage.totalTokens : lc > rc
         }
         return Array(ranked.prefix(4))
@@ -291,13 +291,14 @@ private struct SingleDayHeroPanel: View {
     @ViewBuilder private var secondaryBreakdown: some View {
         let byCost = store.ranksByCost(s)
         if store.filter.agent == nil && s.agentBreakdown.count > 1 {
-            let rows = sortedAgents(byCost: byCost)
+            let rankByCost = byCost && s.agentBreakdown.contains { ($0.costShare ?? 0) > 0 }
+            let rows = sortedAgents(byCost: rankByCost)
             VStack(alignment: .leading, spacing: 6) {
                 Text(locale.text("By agent"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(TDColor.secondary)
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, agent in
-                    let share = byCost ? (agent.costShare ?? agent.tokenShare) : agent.tokenShare
+                    let share = rankByCost ? (agent.costShare ?? 0) : agent.tokenShare
                     Button {
                         store.filter.agent = agent.id
                     } label: {
@@ -312,12 +313,12 @@ private struct SingleDayHeroPanel: View {
                             GaugeLine(fraction: share, color: TDColor.agent(index), height: 4)
                             HStack(spacing: 4) {
                                 Text(TDFormat.tokens(agent.usage.totalTokens))
-                                    .fontWeight(byCost ? .regular : .semibold)
-                                    .foregroundStyle(byCost ? TDColor.secondary : TDColor.ink)
+                                    .fontWeight(rankByCost ? .regular : .semibold)
+                                    .foregroundStyle(rankByCost ? TDColor.secondary : TDColor.ink)
                                 if costs {
-                                    Text(locale.money(agent.usage.cost))
-                                        .fontWeight(byCost ? .semibold : .regular)
-                                        .foregroundStyle(byCost ? TDColor.ink : TDColor.secondary)
+                                    Text(locale.money(agent.resolvedCost))
+                                        .fontWeight(rankByCost && agent.resolvedCost != nil ? .semibold : .regular)
+                                        .foregroundStyle(rankByCost && agent.resolvedCost != nil ? TDColor.ink : TDColor.secondary)
                                 }
                                 Text(TDFormat.percent(share * 100))
                                     .foregroundStyle(TDColor.tertiary)

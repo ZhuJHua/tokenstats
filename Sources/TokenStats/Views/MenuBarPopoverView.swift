@@ -83,7 +83,7 @@ struct MenuBarPopoverView: View {
                     .help(locale.text("Clear agent filter"))
                 }
             }.lineLimit(1).minimumScaleFactor(0.8)
-            if store.popRange == .today, costs, let budget = s.dailyBudget, budget > 0, let spent = resolvedCost {
+            if store.popRange == .today, costs, let budget = s.dailyBudget, budget > 0, let spent = s.unfilteredDayResolvedCost {
                 let ratio = spent / budget
                 let over = spent > budget
                 VStack(alignment: .leading, spacing: 4) {
