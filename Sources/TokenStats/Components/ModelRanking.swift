@@ -7,6 +7,8 @@ struct ModelRanking: View {
     let costs: Bool
     let canRankByCost: Bool
     let hasUnpricedModels: Bool
+    var totalCount: Int? = nil
+    var compactEmpty = false
     @Bindable var store: AppStore
     @Environment(\.locale) private var locale
 
@@ -23,7 +25,17 @@ struct ModelRanking: View {
                 if costs { Text(locale.text("Cost")).frame(width: 106, alignment: .trailing) }
                 Text(locale.text("Share")).frame(width: 68, alignment: .trailing)
             }.font(.system(size: 11.5)).foregroundStyle(TDColor.secondary).frame(height: 29)
-            if models.isEmpty { EmptyState() }
+            if models.isEmpty {
+                if compactEmpty {
+                    Text(locale.text("No usage in this period."))
+                        .font(.system(size: 12))
+                        .foregroundStyle(TDColor.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                } else {
+                    EmptyState()
+                }
+            }
             ForEach(Array(models.enumerated()), id: \.element.name) { i, model in
                 let share = model.fraction(byCost: byCost)
                 Button {
@@ -42,6 +54,25 @@ struct ModelRanking: View {
                             .font(.system(size: 12)).frame(width: 68, alignment: .trailing)
                     }.lineLimit(1).frame(height: 29).rowHover()
                 }.buttonStyle(.plain).help(model.name)
+            }
+            if let totalCount, totalCount > models.count {
+                Hairline().padding(.top, 6)
+                HStack {
+                    Spacer()
+                    Button {
+                        store.page = .models
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(locale.format("View all %d models", totalCount))
+                            ToolIcon.chevronRight.frame(width: 11, height: 11).accessibilityHidden(true)
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(TDColor.accent)
+                        .padding(.top, 10)
+                    }
+                    .buttonStyle(.plain)
+                    .interactivePointer()
+                }
             }
         }.panel(15)
     }

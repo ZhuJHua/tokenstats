@@ -27,6 +27,32 @@ final class LocalizationAndFormattingTests: XCTestCase {
         let english = try translations(en)
         let chinese = try translations(zh)
         XCTAssertEqual(Set(english.keys), Set(chinese.keys))
+
+        func specifiers(_ text: String) -> [String] {
+            let regex = try! NSRegularExpression(pattern: "%(?:\\d+\\$)?[@df]")
+            let ns = text as NSString
+            return regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+                .map { ns.substring(with: $0.range) }
+        }
+        for key in english.keys {
+            XCTAssertEqual(specifiers(english[key]!), specifiers(chinese[key]!), "Format specifier mismatch for key: \(key)")
+        }
+        let redesignKeys = [
+            "vs. yesterday %@", "vs. prior day %@", "Yesterday %@", "Prior day %@", "No prior day",
+            "No usage yet today", "No tokens recorded", "Budget %@ · %@ left", "Over %@ budget by %@",
+            "7-day average", "vs. 7D avg %@", "Active sessions", "Last %@", "No sessions yet",
+            "1 session", "%d sessions", "7-day context", "Today's mix", "Day breakdown", "By agent",
+            "Active projects", "Filter by %@", "Clear agent filter", "No usage recorded today yet.",
+            "No usage recorded on this day.", "View yesterday", "Yesterday", "Previous day", "Next day",
+            "Switch to 7D", "Recent 7-day ledger", "Day details", "Week details", "Month details",
+            "Focus this day", "Focus this week", "Focus this month", "View sessions", "View all %d models",
+            "Copy session ID", "Session totals reflect full session lifetime.", "7-day trend",
+            "Daily budget · %@", "Over daily budget · %@",
+        ]
+        for key in redesignKeys {
+            XCTAssertNotNil(english[key], "Missing en key: \(key)")
+            XCTAssertNotNil(chinese[key], "Missing zh-Hans key: \(key)")
+        }
         XCTAssertEqual(MenuBarLabelStyle.allCases.map { english[$0.localizationKey] },
                        ["Icon only", "Today's cost", "Today's tokens", "Cache hit rate", "Cost & tokens",
                         "Tokens & cache hit", "Cost & cache hit"])

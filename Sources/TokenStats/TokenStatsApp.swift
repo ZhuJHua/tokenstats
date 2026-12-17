@@ -41,6 +41,17 @@ private struct DashboardCommands: Commands {
                 store.searchFocus += 1
                 AppDelegate.dashboard(open)
             }.keyboardShortcut("f")
+            Divider()
+            Button(L10n.string("Previous day", locale: store.effectiveLocale)) {
+                store.stepDay(by: -1)
+            }
+            .keyboardShortcut("[", modifiers: .command)
+            .disabled(store.snapshot?.isSingleDay != true)
+            Button(L10n.string("Next day", locale: store.effectiveLocale)) {
+                store.stepDay(by: 1)
+            }
+            .keyboardShortcut("]", modifiers: .command)
+            .disabled(store.snapshot?.isSingleDay != true || store.snapshot?.isToday == true)
         }
         CommandGroup(replacing: .appSettings) {
             Button(L10n.string("Settings…", locale: store.effectiveLocale)) {

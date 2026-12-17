@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Stroked paths in the prototype's 24-point coordinate space.
 enum ToolIcon: Shape {
-    case calendar, refresh, down, close, search, open, check
+    case calendar, refresh, down, close, search, open, check, chevronLeft, chevronRight, copy
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
@@ -55,6 +55,25 @@ enum ToolIcon: Shape {
             line(21, 9)
             move(9, 9)
             line(9, 19)
+        case .chevronLeft:
+            move(15, 6)
+            line(9, 12)
+            line(15, 18)
+        case .chevronRight:
+            move(9, 6)
+            line(15, 12)
+            line(9, 18)
+        case .copy:
+            p.addRoundedRect(
+                in: CGRect(x: 9, y: 9, width: 11, height: 11), cornerSize: CGSize(width: 2, height: 2))
+            move(6.5, 15)
+            line(6, 15)
+            p.addQuadCurve(to: CGPoint(x: 4, y: 13), control: CGPoint(x: 4, y: 15))
+            line(4, 6)
+            p.addQuadCurve(to: CGPoint(x: 6, y: 4), control: CGPoint(x: 4, y: 4))
+            line(13, 4)
+            p.addQuadCurve(to: CGPoint(x: 15, y: 6), control: CGPoint(x: 15, y: 4))
+            line(15, 6.5)
         }
         return p.strokedPath(.init(lineWidth: 1.55, lineCap: .round, lineJoin: .round))
             .applying(.init(scaleX: rect.width / 24, y: rect.height / 24))

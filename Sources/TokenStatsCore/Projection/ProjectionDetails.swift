@@ -2,18 +2,22 @@ import Foundation
 
 extension DashboardProjector {
     static func sessions(_ rows: [CCUsageSessionRow], _ range: Range<Date>, _ filter: DashboardFilter,
-                         _ showCost: Bool, _ dates: inout ReportDates) -> [UsageRecord] {
+                         _ showCost: Bool, _ dates: inout ReportDates) -> (records: [UsageRecord], activeCount: Int, latestActivity: Date?) {
         let query = filter.sessionSearch?.lowercased() ?? ""
+        var activeCount = 0
+        var latestActivity: Date?
         let records: [UsageRecord] = rows.compactMap { row in
             guard filter.agent == nil || row.agent == filter.agent,
                   let date = dates.instant(row.metadata?.lastActivity), range.contains(date) else { return nil }
+            activeCount += 1
+            if latestActivity.map({ date > $0 }) ?? true { latestActivity = date }
             if !query.isEmpty && !([row.period, row.agent, agentName(row.agent)] + row.modelsUsed).contains(where: { $0.lowercased().contains(query) }) { return nil }
             var mix = ModelAccumulator()
             mix.add(row.modelBreakdowns, showCost: showCost)
             return .init(id: row.period, name: row.period, agent: row.agent, path: nil, firstActive: nil, lastActive: date,
                          daysActive: nil, usage: row.amount(showCost: showCost), models: row.modelsUsed, modelMix: mix.ranked(byCost: showCost))
         }
-        return sorted(records, by: filter.sort)
+        return (sorted(records, by: filter.sort), activeCount, latestActivity)
     }
     static func projects(_ report: CCUsageInstancesReport?, _ range: Range<Date>, _ filter: DashboardFilter,
                          _ showCost: Bool, _ dates: inout ReportDates) -> [UsageRecord] {

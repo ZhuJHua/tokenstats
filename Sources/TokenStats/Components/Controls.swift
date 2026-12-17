@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TokenStatsCore
 
@@ -124,6 +125,90 @@ struct GaugeLine: View {
                 Capsule().fill(color).frame(width: proxy.size.width * min(1, max(0, fraction)))
             }
         }.frame(height: height).accessibilityHidden(true)
+    }
+}
+
+struct DayStepper: View {
+    let date: Date
+    let isToday: Bool
+    let onStep: (Int) -> Void
+    var showDate = true
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Button {
+                onStep(-1)
+            } label: {
+                ToolIcon.chevronLeft.frame(width: 13, height: 13)
+                    .frame(width: 24, height: 24)
+                    .foregroundStyle(TDColor.secondary)
+                    .rowHover()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(locale.text("Previous day"))
+            .help(locale.text("Previous day") + "  ⌘[")
+
+            if showDate {
+                Text(TDFormat.fullDate(date, locale: locale))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(TDColor.ink)
+                    .padding(.horizontal, 4)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+
+            Button {
+                onStep(1)
+            } label: {
+                ToolIcon.chevronRight.frame(width: 13, height: 13)
+                    .frame(width: 24, height: 24)
+                    .foregroundStyle(isToday ? TDColor.tertiary.opacity(0.45) : TDColor.secondary)
+                    .rowHover()
+            }
+            .buttonStyle(.plain)
+            .disabled(isToday)
+            .accessibilityLabel(locale.text("Next day"))
+            .help(locale.text("Next day") + "  ⌘]")
+        }
+        .fixedSize()
+    }
+}
+
+extension View {
+    @ViewBuilder func interactivePointer(_ enabled: Bool = true) -> some View {
+        if enabled {
+            if #available(macOS 15.0, *) {
+                pointerStyle(.link)
+            } else {
+                modifier(LegacyPointerCursor())
+            }
+        } else {
+            self
+        }
+    }
+}
+
+private struct LegacyPointerCursor: ViewModifier {
+    @State private var pushed = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside in
+                if inside && !pushed {
+                    NSCursor.pointingHand.push()
+                    pushed = true
+                } else if !inside && pushed {
+                    NSCursor.pop()
+                    pushed = false
+                }
+            }
+            .onDisappear {
+                if pushed {
+                    NSCursor.pop()
+                    pushed = false
+                }
+            }
     }
 }
 

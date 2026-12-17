@@ -33,6 +33,7 @@ struct Ledger<Row: Sendable, ID: Hashable>: View {
     var sessions = false
     var empty = "No usage in this period."
     var inspect: ((Row) -> Void)?
+    var isFocal: ((Row) -> Bool)?
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -82,13 +83,16 @@ struct Ledger<Row: Sendable, ID: Hashable>: View {
     }
 
     private func cells(_ row: Row, scale: CGFloat) -> some View {
-        HStack(spacing: 0) {
+        let focal = isFocal?(row) ?? false
+        return HStack(spacing: 0) {
             ForEach(columns, id: \.title) { column in
                 let value = column.value(row, locale)
                 let first = column.title == columns.first?.title
                 VStack(alignment: .leading, spacing: 2) {
                     Text(value).font(
-                        sessions && first ? .system(size: 12, design: .monospaced) : .system(size: 13)
+                        sessions && first
+                            ? .system(size: 12, design: .monospaced)
+                            : .system(size: 13, weight: focal && first ? .medium : .regular)
                     )
                     .foregroundStyle(column.muted(row) ? TDColor.secondary : TDColor.ink)
                     .minimumScaleFactor(0.8)
@@ -96,9 +100,16 @@ struct Ledger<Row: Sendable, ID: Hashable>: View {
                     if let subtitle = column.subtitle?(row, locale) {
                         Text(subtitle).font(.system(size: 11)).foregroundStyle(TDColor.secondary)
                     }
-                }.padding(.leading, first ? 0 : 8).frame(width: column.width * scale, alignment: alignment(column))
+                }.padding(.leading, first ? (isFocal != nil ? 8 : 0) : 8)
+                    .frame(width: column.width * scale, alignment: alignment(column))
                     .help(value)
             }
-        }.frame(height: sessions ? 54 : 41)
+        }
+        .frame(height: sessions ? 54 : 41)
+        .overlay(alignment: .leading) {
+            if focal {
+                Capsule().fill(TDColor.accent).frame(width: 2.5, height: 22)
+            }
+        }
     }
 }

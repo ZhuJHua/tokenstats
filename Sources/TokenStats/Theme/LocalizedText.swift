@@ -21,4 +21,10 @@ extension Locale {
         default: format("Across %d active agents", count)
         }
     }
+    func sessionCount(_ count: Int) -> String {
+        count == 1 ? text("1 session") : format("%d sessions", count)
+    }
+    func signedPercent(_ value: Double) -> String {
+        (value > 0 ? "+" : "") + TDFormat.percent(value)
+    }
 }

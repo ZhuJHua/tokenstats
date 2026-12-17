@@ -23,16 +23,39 @@ struct TrendsView: View {
     private var costs: Bool { store.costs(s) }
 
     var body: some View {
-        let agents = Set(s.ledger.flatMap { $0.byAgent.keys }).sorted()
+        let single = s.isSingleDay
+        let cal = DashboardProjector.calendar()
+        let effectiveUnit: Granularity = single ? .daily : store.filter.granularity
+        let chartBuckets = single ? s.contextBuckets : s.ledger
+        let chartRange = single ? s.contextRange : s.range
+        let ledgerBuckets = single
+            ? s.contextBuckets.filter { $0.usage.totalTokens > 0 || cal.isDate($0.date, inSameDayAs: s.range.lowerBound) }
+            : s.ledger
+        let agents = Set(chartBuckets.flatMap { $0.byAgent.keys }).sorted()
         let canGroup = store.filter.agent == nil && agents.count > 1
         let grouped = canGroup && groupByAgent
-        let rows = entries(grouped)
+        let rows = entries(grouped, from: ledgerBuckets)
+        let average = effectiveUnit == .daily ? (single ? s.context7dAvgCost : s.trendAverage) : nil
+
         VStack(spacing: 24) {
             VStack(spacing: 9) {
-                HStack {
-                    Segments(
-                        options: [(Granularity.daily, "Day"), (.weekly, "Week"), (.monthly, "Grain month")],
-                        selection: $store.filter.granularity, title: "Group by", compact: false)
+                HStack(spacing: 10) {
+                    if single {
+                        Heading("7-day context", range: s.contextRange)
+                        DayStepper(date: s.range.lowerBound, isToday: s.isToday, onStep: { store.stepDay(by: $0) }, showDate: false)
+                        Button(locale.text("Switch to 7D")) {
+                            store.filter.timeRange = .last7d
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(TDColor.accent)
+                        .interactivePointer()
+                        .fixedSize()
+                    } else {
+                        Segments(
+                            options: [(Granularity.daily, "Day"), (.weekly, "Week"), (.monthly, "Grain month")],
+                            selection: $store.filter.granularity, title: "Group by", compact: false)
+                    }
                     Spacer()
                     if grouped {
                         let hasOther = rows.contains { $0.agent == nil && ($0.usage.totalTokens > 0 || $0.cost > 0) }
@@ -46,7 +69,10 @@ struct TrendsView: View {
                         }
                         Spacer()
                     } else if costs {
-                        CompositeLegend(average: store.filter.granularity == .daily ? s.trendAverage : nil)
+                        ViewThatFits(in: .horizontal) {
+                            CompositeLegend(average: average)
+                            EmptyView()
+                        }
                         if canGroup { Spacer() }
                     }
                     if canGroup {
@@ -56,15 +82,24 @@ struct TrendsView: View {
                     }
                 }
                 UsageChart(
-                    rows: s.ledger, unit: store.filter.granularity, costs: costs, snapshot: s,
-                    agents: grouped ? agents : [], byCost: store.ranksByCost(s)
-                )
+                    rows: chartBuckets, unit: effectiveUnit, costs: costs, snapshot: s,
+                    agents: grouped ? agents : [], byCost: store.ranksByCost(s),
+                    rangeOverride: single ? s.contextRange : nil,
+                    averageOverride: single ? s.context7dAvgCost : nil,
+                    focalDate: single ? s.range.lowerBound : nil,
+                    selectedDate: store.inspectedPeriodDate
+                ) { bucket in
+                    store.inspectPeriod(bucket, unit: effectiveUnit)
+                }
                 .frame(height: 180)
             }.panel()
             VStack(spacing: 10) {
-                Heading("Usage ledger", range: s.range, trailing: true)
+                Heading(single ? "Recent 7-day ledger" : "Usage ledger", range: chartRange, trailing: true)
                 Ledger(
-                    rows: rows.sorted(using: order), id: \.id, columns: columns(grouped), order: $order
+                    rows: rows.sorted(using: order), id: \.id, columns: columns(grouped, unit: effectiveUnit),
+                    order: $order,
+                    inspect: { entry in store.inspectPeriod(date: entry.date, unit: effectiveUnit) },
+                    isFocal: single ? { cal.isDate($0.date, inSameDayAs: s.range.lowerBound) } : nil
                 )
             }.panel()
         }.padding(.bottom, 32)
@@ -81,8 +116,8 @@ struct TrendsView: View {
             }
     }
 
-    private func entries(_ grouped: Bool) -> [LedgerEntry] {
-        s.ledger.flatMap { bucket -> [LedgerEntry] in
+    private func entries(_ grouped: Bool, from buckets: [UsageBucket]) -> [LedgerEntry] {
+        buckets.flatMap { bucket -> [LedgerEntry] in
             if !grouped || bucket.byAgent.isEmpty {
                 return [LedgerEntry(date: bucket.date, agent: nil, usage: bucket.usage)]
             }
@@ -96,8 +131,7 @@ struct TrendsView: View {
         }
     }
 
-    private func columns(_ grouped: Bool) -> [LedgerColumn<LedgerEntry>] {
-        let unit = store.filter.granularity
+    private func columns(_ grouped: Bool, unit: Granularity) -> [LedgerColumn<LedgerEntry>] {
         var columns: [LedgerColumn<LedgerEntry>] = [
             .init("Date", 135, \.date) { unit.date($0.date, locale: $1) }
         ]

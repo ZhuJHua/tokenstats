@@ -30,10 +30,27 @@ struct Filters: View {
                     HStack {
                         Heading("Custom date range")
                         Spacer()
-                        Button(locale.text("This Month")) {
-                            store.filter.timeRange = .thisMonth
-                            custom = false
-                        }.buttonStyle(.link)
+                        HStack(spacing: 6) {
+                            Button(locale.text("Yesterday")) {
+                                store.filter.timeRange = TimeRange.yesterday()
+                                custom = false
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(TDColor.accent)
+                            .interactivePointer()
+                            Text(verbatim: "·")
+                                .font(.system(size: 12))
+                                .foregroundStyle(TDColor.tertiary)
+                            Button(locale.text("This Month")) {
+                                store.filter.timeRange = .thisMonth
+                                custom = false
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(TDColor.accent)
+                            .interactivePointer()
+                        }.fixedSize()
                     }
                     DatePicker(locale.text("Start date"), selection: $start, displayedComponents: .date)
                     DatePicker(locale.text("End date"), selection: $end, displayedComponents: .date)
@@ -49,7 +66,7 @@ struct Filters: View {
                         }.keyboardShortcut(.defaultAction).disabled(
                             Calendar.current.compare(start, to: end, toGranularity: .day) == .orderedDescending)
                     }
-                }.padding(20).frame(width: 304)
+                }.padding(20).frame(width: 304).tint(TDColor.accent)
             }
         let name = store.filter.agent.map(DashboardProjector.agentName) ?? locale.text("All Agents")
         Button {

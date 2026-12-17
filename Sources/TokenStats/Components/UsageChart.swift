@@ -41,21 +41,28 @@ struct UsageChart: View {
     let snapshot: DashboardSnapshot
     var agents: [String] = []
     var byCost = false
+    var rangeOverride: Range<Date>? = nil
+    var averageOverride: Double? = nil
+    var focalDate: Date? = nil
+    var selectedDate: Date? = nil
+    var onSelect: ((UsageBucket) -> Void)? = nil
 
     var body: some View {
-        let axis = PeriodAxis(range: snapshot.range, unit: unit)
+        let axis = PeriodAxis(range: rangeOverride ?? snapshot.range, unit: unit)
         let money = !agents.isEmpty && costs && byCost
         let buckets = UsageBucket.chartSeries(rows, domain: axis.domain, unit: unit, calendar: axis.calendar)
         let periods = buckets.map { PeriodBar(row: $0, agents: agents, money: money) }
         if let tokenPeak = periods.max(by: { $0.tokens < $1.tokens }) {
             let segments = costs ? UsageBucket.chartCostSegments(buckets) : []
             let peak = segments.joined().max { $0.cost < $1.cost }
-            let average = costs && agents.isEmpty && unit == .daily ? snapshot.trendAverage : nil
+            let average = costs && agents.isEmpty && unit == .daily ? (averageOverride ?? snapshot.trendAverage) : nil
             let scale = UsageChartScale(tokens: tokenPeak.tokens, cost: peak?.cost ?? 0, average: average)
             PeriodPlot(
-                periods: periods, tokenPeak: tokenPeak.date, costPeak: peak.map { periods[$0.index].date },
+                buckets: buckets, periods: periods, tokenPeak: tokenPeak.date,
+                costPeak: peak.map { periods[$0.index].date },
                 costSegments: segments, agents: agents,
-                axis: axis, costs: costs, money: money, scale: scale, average: average)
+                axis: axis, costs: costs, money: money, scale: scale, average: average,
+                focalDate: focalDate, selectedDate: selectedDate, onSelect: onSelect)
         } else {
             EmptyState()
         }
@@ -125,6 +132,7 @@ private struct PeriodBar {
 }
 
 private struct PeriodPlot: View {
+    let buckets: [UsageBucket]
     let periods: [PeriodBar]
     let tokenPeak: Date
     let costPeak: Date?
@@ -136,9 +144,15 @@ private struct PeriodPlot: View {
     let scale: UsageChartScale
     private var composite: Bool { costs && agents.isEmpty }
     let average: Double?
+    let focalDate: Date?
+    let selectedDate: Date?
+    let onSelect: ((UsageBucket) -> Void)?
     @Environment(\.locale) private var locale
     @State private var hover: Date?
     @State private var plotWidth: CGFloat = 800
+
+    private var focalStart: Date? { focalDate.map(axis.periodStart) }
+    private var selectedStart: Date? { selectedDate.map(axis.periodStart) }
 
     private var selected: PeriodBar? {
         guard let hover else { return nil }
@@ -175,11 +189,19 @@ private struct PeriodPlot: View {
         let focus = selected
         let upper = money ? scale.costUpper : scale.tokenUpper
         let ticks = (0...4).map { Double($0) * upper / 4 }
-        let highlighted = focus?.date ?? (costs ? nil : tokenPeak)
+        let focal = focalStart
+        let pinned = selectedStart
+        let defaultHighlight: Date? = (focus == nil && focal == nil && pinned == nil && !costs) ? tokenPeak : nil
         Chart {
             ForEach(periods, id: \.date) { period in
                 if let interval = axis.bar(at: period.date, plotWidth: plotWidth) {
-                    bars(period, interval: interval, highlighted: highlighted == period.date)
+                    let periodStart = axis.periodStart(period.date)
+                    let isHovered = focus.map { axis.periodStart($0.date) == periodStart } ?? false
+                    let isFocal = focal == periodStart
+                    let isSelected = pinned == periodStart
+                    let highlighted = isHovered || isFocal || isSelected || defaultHighlight == period.date
+                    let dimmed = !agents.isEmpty && focal != nil && !isFocal && !isHovered && !isSelected
+                    bars(period, interval: interval, highlighted: highlighted, dimmed: dimmed)
                 }
             }
             if composite {
@@ -198,9 +220,13 @@ private struct PeriodPlot: View {
                     ForEach(costSegments[segmentIndex], id: \.index) { point in
                         let period = periods[point.index]
                         if let bar = axis.bar(at: period.date, plotWidth: plotWidth) {
+                            let periodStart = axis.periodStart(period.date)
+                            let emphasized =
+                                (focus.map { axis.periodStart($0.date) == periodStart } ?? false)
+                                || focal == periodStart || pinned == periodStart
                             curve(period, cost: point.cost, segmentIndex: segmentIndex,
                                   isSingleton: costSegments[segmentIndex].count == 1,
-                                  at: bar.start.addingTimeInterval(bar.duration / 2), focused: focus?.date == period.date)
+                                  at: bar.start.addingTimeInterval(bar.duration / 2), focused: emphasized)
                         }
                     }
                 }
@@ -234,14 +260,30 @@ private struct PeriodPlot: View {
             GeometryReader { geo in
                 if let anchor = proxy.plotFrame {
                     let plot = geo[anchor]
+                    if let focal,
+                       let focalPeriod = periods.first(where: { axis.periodStart($0.date) == focal }),
+                       focalPeriod.tokens == 0,
+                       let interval = axis.bar(at: focalPeriod.date, plotWidth: plot.width),
+                       let xStart = proxy.position(forX: interval.start),
+                       let xEnd = proxy.position(forX: interval.end)
+                    {
+                        Capsule()
+                            .fill(TDColor.accent.opacity(0.45))
+                            .frame(width: max(12, xEnd - xStart), height: 2)
+                            .position(x: plot.minX + (xStart + xEnd) / 2, y: plot.maxY - 1)
+                            .allowsHitTesting(false)
+                    }
                     ForEach(axis.ticks(plotWidth: plot.width), id: \.self) { date in
                         if let x = proxy.position(forX: date) {
-                            Text(axis.label(date, locale: locale)).font(.system(size: 11))
-                                .foregroundStyle(TDColor.secondary).fixedSize()
+                            let isFocalTick = focal.map { axis.periodStart(date) == $0 } ?? false
+                            Text(axis.label(date, locale: locale))
+                                .font(.system(size: 11, weight: isFocalTick ? .semibold : .regular))
+                                .foregroundStyle(isFocalTick ? TDColor.ink : TDColor.secondary).fixedSize()
                                 .position(x: plot.minX + x, y: plot.maxY + 16)
                         }
                     }
                     Color.clear.contentShape(.rect)
+                        .interactivePointer(onSelect != nil && hover != nil)
                         .onChange(of: plot.width, initial: true) { plotWidth = plot.width }
                         .onContinuousHover { phase in
                             if case .active(let point) = phase, plot.contains(point) {
@@ -250,6 +292,17 @@ private struct PeriodPlot: View {
                                 hover = nil
                             }
                         }
+                        .gesture(
+                            SpatialTapGesture().onEnded { value in
+                                guard let onSelect, plot.contains(value.location),
+                                      let rawDate = proxy.value(atX: value.location.x - plot.minX, as: Date.self)
+                                else { return }
+                                let tapped = axis.periodStart(rawDate)
+                                if let bucket = buckets.first(where: { axis.periodStart($0.date) == tapped }) {
+                                    onSelect(bucket)
+                                }
+                            }
+                        )
                     if let focus, let bar = axis.bar(at: focus.date, plotWidth: plot.width),
                         let x = proxy.position(forX: bar.start.addingTimeInterval(bar.duration / 2))
                     {
@@ -262,11 +315,11 @@ private struct PeriodPlot: View {
         .padding(.bottom, 23)
         .onHover { if !$0 { hover = nil } }
         .onDisappear { hover = nil }
-        .onExitCommand { hover = nil }
+        .onExitCommand(perform: hover != nil ? { hover = nil } : nil)
     }
 
     @ChartContentBuilder
-    private func bars(_ period: PeriodBar, interval: DateInterval, highlighted: Bool) -> some ChartContent {
+    private func bars(_ period: PeriodBar, interval: DateInterval, highlighted: Bool, dimmed: Bool) -> some ChartContent {
         ForEach(period.segments.filter { $0.value > 0 }, id: \.index) { part in
             let radius: CGFloat = part.index == period.segments.last(where: { $0.value > 0 })?.index ? 6 : 0
             let label = axis.unit.date(period.date, locale: locale)
@@ -275,7 +328,7 @@ private struct PeriodPlot: View {
                 yStart: .value("y", part.base), yEnd: .value("y", part.base + part.value)
             )
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius))
-            .foregroundStyle(shade(part.index, highlighted: highlighted))
+            .foregroundStyle(shade(part.index, highlighted: highlighted).opacity(dimmed ? 0.45 : 1))
             .accessibilityLabel(agents.isEmpty ? label : label + " · " + category(part.index))
             .accessibilityValue(display(part.value))
         }

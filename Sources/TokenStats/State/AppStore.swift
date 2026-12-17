@@ -13,6 +13,7 @@ enum SectionPage: String, CaseIterable {
 enum Inspection {
     case model(ModelSummary)
     case record(RecordRow)
+    case period(PeriodInspection)
 }
 extension Appearance {
     var scheme: ColorScheme? {
@@ -87,6 +88,68 @@ extension Appearance {
     var isInspectorPresented: Bool {
         get { inspection != nil }
         set { if !newValue { inspection = nil } }
+    }
+    var inspectedPeriodDate: Date? {
+        if case .period(let period) = inspection { period.date } else { nil }
+    }
+    func stepDay(by offset: Int) {
+        guard let snapshot, snapshot.isSingleDay,
+              let next = TimeRange.steppedSingleDay(from: snapshot.range, by: offset)
+        else { return }
+        if next != filter.timeRange {
+            filter.timeRange = next
+        }
+    }
+    func inspectPeriod(_ bucket: UsageBucket, unit: Granularity) {
+        inspectPeriod(date: bucket.date, unit: unit)
+    }
+    func inspectPeriod(date: Date, unit: Granularity) {
+        let calendar = DashboardProjector.calendar()
+        let start = unit.periodStart(date, calendar: calendar)
+        if case .period(let current) = inspection, current.unit == unit, current.date == start {
+            inspection = nil
+            return
+        }
+        guard let raw,
+              let period = DashboardProjector.inspectPeriod(
+                  payload: raw, bucketDate: start, unit: unit, filter: filter, now: .now, calendar: calendar)
+        else { return }
+        inspection = .period(period)
+    }
+    func focusPeriod(_ period: PeriodInspection) {
+        let calendar = DashboardProjector.calendar()
+        let today = calendar.startOfDay(for: .now)
+        let next: TimeRange
+        if period.unit == .daily, calendar.isDate(period.range.lowerBound, inSameDayAs: today) {
+            next = .today
+        } else {
+            next = .custom(start: period.range.lowerBound, end: period.range.upperBound)
+        }
+        inspection = nil
+        if filter.timeRange != next { filter.timeRange = next }
+    }
+    func jumpToSessions(range: Range<Date>?, search: String?) {
+        inspection = nil
+        if showProjects { showProjects = false }
+        var next = filter
+        if let range {
+            let calendar = DashboardProjector.calendar()
+            let today = calendar.startOfDay(for: .now)
+            let days = calendar.dateComponents([.day], from: range.lowerBound, to: range.upperBound).day ?? 0
+            if days == 1 && calendar.isDate(range.lowerBound, inSameDayAs: today) {
+                next.timeRange = .today
+            } else {
+                next.timeRange = .custom(start: range.lowerBound, end: range.upperBound)
+            }
+        }
+        next.sessionSearch = search?.isEmpty == true ? nil : search
+        if next != filter { filter = next }
+        if page != .sessions { page = .sessions }
+    }
+    func openFromPopover(range: TimeRange, page: SectionPage = .overview, model: ModelSummary? = nil) {
+        if filter.timeRange != range { filter.timeRange = range }
+        if self.page != page { self.page = page }
+        inspection = model.map(Inspection.model)
     }
     var rankModelsByTokens = true
     func canRankByCost(_ snapshot: DashboardSnapshot) -> Bool {
@@ -383,11 +446,13 @@ extension Appearance {
         let popRange = popRange
         let showProjects = showProjects
         let sessionSort = [recordOrder]
+        let periodTarget: (date: Date, unit: Granularity)? =
+            if case .period(let p) = inspection { (p.date, p.unit) } else { nil }
         projection = Task {
             await Task.yield()
             guard !Task.isCancelled else { return }
             let now = Date()
-            let (main, rows, todayCost) = await Task.detached(priority: .userInitiated) {
+            let (main, rows, todayCost, refreshedPeriod) = await Task.detached(priority: .userInitiated) {
                 let main = DashboardProjector.project(payload: raw, filter: filter, now: now)
                 let todayCost: Double?
                 if filter.agent == nil {
@@ -398,12 +463,16 @@ extension Appearance {
                     global.timeRange = .today
                     todayCost = DashboardProjector.project(payload: raw, filter: global, now: now).popover.today.cost
                 }
+                let refreshedPeriod = periodTarget.flatMap {
+                    DashboardProjector.inspectPeriod(
+                        payload: raw, bucketDate: $0.date, unit: $0.unit, filter: filter, now: now)
+                }
                 let rows = RecordRow.rows(showProjects ? main.projects : main.sessions)
                 // Core already orders records by last activity. Avoid sorting at launch.
                 if sessionSort == [KeyPathComparator(\RecordRow.record.lastActive, order: .reverse)] {
-                    return (main, rows, todayCost)
+                    return (main, rows, todayCost, refreshedPeriod)
                 }
-                return (main, rows.sorted(using: sessionSort), todayCost)
+                return (main, rows.sorted(using: sessionSort), todayCost, refreshedPeriod)
             }.value
             guard stamp == projectionGeneration else { return }
             records = rows
@@ -417,6 +486,8 @@ extension Appearance {
                     main.models.first { $0.name == model.name }
                     ?? main.modelDistribution(byCost: ranksByCost(main)).donut.first { $0.name == model.name }
                 inspection = matches.map(Inspection.model)
+            case .period:
+                inspection = refreshedPeriod.map(Inspection.period)
             case nil: break
             }
             var compact = filter

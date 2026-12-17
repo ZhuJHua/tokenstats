@@ -139,6 +139,30 @@ public enum DashboardProjector {
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         let last = days == 0 ? range.lowerBound : offset(-1, from: range.upperBound)
+        let isSingleDay = days == 1
+        let isToday = isSingleDay && calendar.isDate(range.lowerBound, inSameDayAs: today)
+        let priorDayUsage = daily[offset(-1, from: range.lowerBound)]?.usage
+        let contextStart = offset(-6, from: last)
+        let contextEnd = offset(1, from: last)
+        let contextRange = contextStart..<contextEnd
+        formatter.dateFormat = "yyyy-MM-dd"
+        let contextBuckets = (-6...0).map { step -> UsageBucket in
+            let day = offset(step, from: last)
+            if let item = daily[day] { return item }
+            return UsageBucket(
+                date: day, period: formatter.string(from: day), usage: .init(), byAgent: [:],
+                agentLabel: "", models: [], provenance: .calculated, agentCount: 0)
+        }
+        let activeContext = contextBuckets.filter { $0.usage.totalTokens > 0 }
+        let contextTokens = contextBuckets.reduce(0) { $0 + $1.usage.totalTokens }
+        let context7dAvgTokens: Double? = contextTokens > 0 ? Double(contextTokens) / 7.0 : nil
+        let context7dAvgCost: Double?
+        if visible, !activeContext.isEmpty, activeContext.contains(where: { $0.resolvedChartCost != nil }) {
+            context7dAvgCost = contextBuckets.compactMap(\.resolvedChartCost).reduce(0, +) / 7.0
+        } else {
+            context7dAvgCost = nil
+        }
+        let agentBreakdown = buildAgentBreakdown(from: selected, visible: visible)
         let sameYear = calendar.component(.year, from: last) == calendar.component(.year, from: range.lowerBound)
         formatter.dateFormat = sameYear ? "MMM d" : "MMM d, yyyy"
         let firstLabel = formatter.string(from: range.lowerBound)
@@ -164,16 +188,151 @@ public enum DashboardProjector {
         let inputSide = sum.input + sum.cacheWrite + sum.cacheRead
         let savings = inputSide > 0 ? sum.cost.map { $0 / Double(inputSide) * Double(sum.cacheRead) * 0.9 } : nil
         let monthStart = offset(-29, from: today)
-        return .init(range: range, rangeLabel: label, availableAgents: agents, costVisible: visible, totals: sum,
+        let sessionResult = sessions(payload.unified.session, range, filter, showCost, &dates)
+        return .init(range: range, rangeLabel: label, availableAgents: agents, costVisible: visible,
+                     isSingleDay: isSingleDay, isToday: isToday,
+                     totals: sum, priorDayUsage: priorDayUsage,
                      costDeltaPercent: delta(sum.cost, prior.cost), tokenDeltaPercent: delta(Double(sum.totalTokens), Double(prior.totalTokens)),
                      costSparkline: selected.compactMap(\.usage.cost), estimatedCacheSavings: savings, activeAgentCount: activeAgents.count,
                      activeDays: activeDays, peakDayCost: peakDayCost, peakDayTokens: peakDayTokens, dailyAvgTokens: dailyAvgTokens,
+                     contextRange: contextRange, contextBuckets: contextBuckets, context7dAvgCost: context7dAvgCost, context7dAvgTokens: context7dAvgTokens,
+                     agentBreakdown: agentBreakdown, activeSessionCount: sessionResult.activeCount, latestActivity: sessionResult.latestActivity,
                      overviewBuckets: overview, ledger: ledger, trend: trend,
                      trendAverage: trend.isEmpty ? nil : trend.reduce(0) { $0 + $1.value } / Double(max(1, averageDays)), dailyBudget: visible ? filter.dailyBudget : nil,
                      models: models, donut: donut, heatmap: CalendarHeatmapBuilder.build(daily: daily, now: now, calendar: calendar),
-                     sessions: sessions(payload.unified.session, range, filter, showCost, &dates), projects: projects(payload.instances, range, filter, showCost, &dates),
+                     sessions: sessionResult.records, projects: projects(payload.instances, range, filter, showCost, &dates),
                      popover: .init(today: daily[today]?.usage ?? .init(), last7d: total(bars), last30d: total(chronological.filter { (monthStart..<tomorrow).contains($0.date) }),
                                     dailyBars: bars, topModels: Array(models.prefix(4))))
+    }
+
+    public static func inspectPeriod(
+        payload: RawUsagePayload, bucketDate: Date, unit: Granularity,
+        filter: DashboardFilter, now: Date = .now, calendar: Calendar = calendar()
+    ) -> PeriodInspection? {
+        guard let interval = calendar.dateInterval(of: unit.component, for: bucketDate) else { return nil }
+        var dates = ReportDates(calendar)
+        let periodRange = interval.start..<interval.end
+        let showCost = filter.costMode != .hide && payload.options.costMode != .hide
+
+        var dailyBuckets: [Date: UsageBucket] = [:]
+        var matchedBuckets: [UsageBucket] = []
+        var accumulator = ModelAccumulator()
+
+        if !payload.unified.daily.isEmpty {
+            for row in payload.unified.daily {
+                guard let day = dates.period(row.period),
+                      let item = bucket(row, date: day, agent: filter.agent, showCost: showCost)
+                else { continue }
+                dailyBuckets[day] = item
+                if periodRange.contains(day) {
+                    matchedBuckets.append(item)
+                    let f = fields(row, agent: filter.agent)
+                    accumulator.add(f?.modelBreakdowns ?? [], showCost: showCost)
+                }
+            }
+        } else {
+            let rows = unit == .weekly ? payload.unified.weekly : payload.unified.monthly
+            for row in rows {
+                guard let date = dates.period(row.period),
+                      unit.periodStart(date, calendar: calendar) == interval.start,
+                      let item = bucket(row, date: date, agent: filter.agent, showCost: showCost)
+                else { continue }
+                matchedBuckets.append(item)
+                let f = fields(row, agent: filter.agent)
+                accumulator.add(f?.modelBreakdowns ?? [], showCost: showCost)
+            }
+        }
+
+        let usage = matchedBuckets.reduce(into: UsageAmount()) { $0.add($1.usage) }
+        let visible = showCost && (usage.cost != nil || payload.unified.totals.totalCost != nil)
+        let models = accumulator.ranked(byCost: visible)
+        let byAgent = buildAgentBreakdown(from: matchedBuckets, visible: visible)
+
+        let activeBuckets = matchedBuckets.filter { $0.usage.totalTokens > 0 }
+        let isUnpriced = (!models.isEmpty && models.allSatisfy(\.isFullyUnpriced) && (usage.cost ?? 0) <= 0)
+            || (!activeBuckets.isEmpty && activeBuckets.allSatisfy { $0.resolvedChartCost == nil })
+        let resolvedCost: Double?
+        if !visible || isUnpriced {
+            resolvedCost = nil
+        } else if usage.totalTokens == 0 {
+            resolvedCost = 0
+        } else {
+            resolvedCost = usage.cost
+        }
+
+        var activeSessionCount = 0
+        var latestActivity: Date?
+        for row in payload.unified.session {
+            guard filter.agent == nil || row.agent == filter.agent,
+                  let instant = dates.instant(row.metadata?.lastActivity),
+                  periodRange.contains(instant)
+            else { continue }
+            activeSessionCount += 1
+            if latestActivity.map({ instant > $0 }) ?? true { latestActivity = instant }
+        }
+
+        let inputSide = usage.input + usage.cacheWrite + usage.cacheRead
+        let savings: Double? = visible && !isUnpriced && inputSide > 0
+            ? usage.cost.map { $0 / Double(inputSide) * Double(usage.cacheRead) * 0.9 }
+            : nil
+
+        var vs7dAveragePercent: Double?
+        if unit == .daily, usage.totalTokens > 0, !dailyBuckets.isEmpty {
+            let contextDays = (-6...0).compactMap { step -> UsageBucket? in
+                guard let day = calendar.date(byAdding: .day, value: step, to: interval.start) else { return nil }
+                return dailyBuckets[day]
+            }
+            let activeContext = contextDays.filter { $0.usage.totalTokens > 0 }
+            if visible {
+                if let dayCost = resolvedCost, !activeContext.isEmpty,
+                   activeContext.contains(where: { $0.resolvedChartCost != nil }) {
+                    let avgCost = contextDays.compactMap(\.resolvedChartCost).reduce(0, +) / 7.0
+                    if avgCost > 0 {
+                        vs7dAveragePercent = 100 * (dayCost - avgCost) / avgCost
+                    }
+                }
+            } else {
+                let sumTokens = contextDays.reduce(0) { $0 + $1.usage.totalTokens }
+                if sumTokens > 0 {
+                    let avgTokens = Double(sumTokens) / 7.0
+                    vs7dAveragePercent = 100 * (Double(usage.totalTokens) - avgTokens) / avgTokens
+                }
+            }
+        }
+
+        return PeriodInspection(
+            date: interval.start, unit: unit, range: periodRange, usage: usage, resolvedCost: resolvedCost,
+            byAgent: byAgent, models: models, activeSessionCount: activeSessionCount,
+            latestActivity: latestActivity, estimatedCacheSavings: savings,
+            vs7dAveragePercent: vs7dAveragePercent)
+    }
+
+    private static func buildAgentBreakdown(
+        from buckets: [UsageBucket], visible: Bool
+    ) -> [AgentUsageSummary] {
+        var sums: [String: UsageAmount] = [:]
+        for bucket in buckets {
+            for (id, amount) in bucket.byAgent where amount.totalTokens > 0 || (amount.cost ?? 0) > 0 {
+                sums[id, default: .init()].add(amount)
+            }
+        }
+        let totalTokens = sums.values.reduce(0) { $0 + $1.totalTokens }
+        let totalCost: Double? = visible ? sums.values.compactMap(\.cost).reduce(0, +) : nil
+        return sums.map { id, usage in
+            let tokenShare = totalTokens > 0 ? Double(usage.totalTokens) / Double(totalTokens) : 0
+            let costShare: Double? = if let totalCost, totalCost > 0 {
+                usage.cost.map { $0 / totalCost }
+            } else {
+                nil
+            }
+            return AgentUsageSummary(
+                id: id, displayName: agentName(id), usage: usage,
+                tokenShare: tokenShare, costShare: costShare)
+        }.sorted {
+            $0.usage.totalTokens == $1.usage.totalTokens
+                ? $0.id < $1.id
+                : $0.usage.totalTokens > $1.usage.totalTokens
+        }
     }
 
     fileprivate static func donutSlices(for models: [ModelSummary]) -> [ModelSummary] {

@@ -134,7 +134,7 @@ final class DashboardProjectorTests: XCTestCase {
         XCTAssertNil(s.estimatedCacheSavings)
         XCTAssertEqual(s.trend[0].value, Double(s.ledger[0].usage.totalTokens))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
-        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "peakDayCost", "costDeltaPercent", "estimatedCacheSavings"]
+        let forbidden: Set<String> = ["cost", "costShare", "dailyBudget", "peakDayCost", "costDeltaPercent", "estimatedCacheSavings", "context7dAvgCost"]
         func inspect(_ value: Any) {
             if let dict = value as? [String: Any] {
                 XCTAssertTrue(Set(dict.keys).isDisjoint(with: forbidden))
@@ -587,5 +587,175 @@ extension DashboardProjectorTests {
         XCTAssertEqual(result.ledger.map(\.period), ["2026-12-10"])
         XCTAssertEqual(result.sessions.map(\.id), [p.unified.session[1].period])
         XCTAssertEqual(result, DashboardProjector.project(payload: p, filter: filter, now: fixedNow, calendar: utc))
+    }
+
+    func testSingleDayProjectionContextAndSessionStats() throws {
+        let payload = try fixturePayload()
+        var filter = DashboardFilter()
+        filter.timeRange = .today
+        filter.dailyBudget = 25
+
+        let todaySnap = DashboardProjector.project(payload: payload, filter: filter, now: fixedNow, calendar: utc)
+        XCTAssertTrue(todaySnap.isSingleDay)
+        XCTAssertTrue(todaySnap.isToday)
+        XCTAssertEqual(todaySnap.contextBuckets.count, 7)
+        XCTAssertEqual(todaySnap.contextBuckets.last?.date, todaySnap.range.lowerBound)
+        XCTAssertEqual(todaySnap.priorDayUsage?.totalTokens, payload.unified.daily[10].totalTokens)
+        XCTAssertEqual(try XCTUnwrap(todaySnap.priorDayUsage?.cost), try XCTUnwrap(payload.unified.daily[10].totalCost), accuracy: 1e-9)
+        let expected7dCost = payload.unified.daily.suffix(7).compactMap(\.totalCost).reduce(0, +) / 7.0
+        let expected7dTokens = Double(payload.unified.daily.suffix(7).reduce(0) { $0 + $1.totalTokens }) / 7.0
+        XCTAssertEqual(try XCTUnwrap(todaySnap.context7dAvgCost), expected7dCost, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(todaySnap.context7dAvgTokens), expected7dTokens, accuracy: 1e-9)
+        XCTAssertEqual(todaySnap.agentBreakdown.map(\.usage.totalTokens).reduce(0, +), todaySnap.totals.totalTokens)
+        XCTAssertEqual(todaySnap.agentBreakdown.map(\.tokenShare).reduce(0, +), 1.0, accuracy: 1e-9)
+        XCTAssertEqual(todaySnap.activeSessionCount, todaySnap.sessions.count)
+        XCTAssertEqual(todaySnap.latestActivity, todaySnap.sessions.map(\.lastActive).max())
+
+        // Session search must NOT affect activeSessionCount or latestActivity.
+        var searched = filter
+        searched.sessionSearch = "nonexistent-session-xyz"
+        let searchedSnap = DashboardProjector.project(payload: payload, filter: searched, now: fixedNow, calendar: utc)
+        XCTAssertTrue(searchedSnap.sessions.isEmpty)
+        XCTAssertEqual(searchedSnap.activeSessionCount, todaySnap.activeSessionCount)
+        XCTAssertEqual(searchedSnap.latestActivity, todaySnap.latestActivity)
+
+        // Quiet morning: remove today's daily row and today's sessions.
+        var quietPayload = payload
+        quietPayload.unified.daily.removeLast()
+        quietPayload.unified.session = quietPayload.unified.session.filter {
+            !($0.metadata?.lastActivity?.hasPrefix("2026-12-11") ?? false)
+        }
+        let quietSnap = DashboardProjector.project(payload: quietPayload, filter: filter, now: fixedNow, calendar: utc)
+        XCTAssertTrue(quietSnap.isSingleDay)
+        XCTAssertTrue(quietSnap.isToday)
+        XCTAssertEqual(quietSnap.totals.totalTokens, 0)
+        XCTAssertEqual(quietSnap.contextBuckets.count, 7)
+        XCTAssertEqual(quietSnap.contextBuckets.last?.usage.totalTokens, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(quietSnap.context7dAvgCost), 0)
+        XCTAssertEqual(quietSnap.priorDayUsage?.totalTokens, payload.unified.daily[10].totalTokens)
+        XCTAssertEqual(quietSnap.activeSessionCount, 0)
+        XCTAssertNil(quietSnap.latestActivity)
+
+        // Historical single-day (Yesterday)
+        var yesterdayFilter = DashboardFilter()
+        yesterdayFilter.timeRange = TimeRange.yesterday(now: fixedNow, calendar: utc)
+        let ySnap = DashboardProjector.project(payload: payload, filter: yesterdayFilter, now: fixedNow, calendar: utc)
+        XCTAssertTrue(ySnap.isSingleDay)
+        XCTAssertFalse(ySnap.isToday)
+        XCTAssertEqual(ySnap.contextBuckets.count, 7)
+        XCTAssertEqual(ySnap.contextBuckets.last?.date, ySnap.range.lowerBound)
+        XCTAssertEqual(ySnap.priorDayUsage?.totalTokens, payload.unified.daily[9].totalTokens)
+
+        // Multi-day
+        var weekFilter = DashboardFilter()
+        weekFilter.timeRange = .last7d
+        let weekSnap = DashboardProjector.project(payload: payload, filter: weekFilter, now: fixedNow, calendar: utc)
+        XCTAssertFalse(weekSnap.isSingleDay)
+        XCTAssertFalse(weekSnap.isToday)
+
+        // Hide Cost on single-day
+        var hideFilter = filter
+        hideFilter.costMode = .hide
+        let hideSnap = DashboardProjector.project(payload: payload, filter: hideFilter, now: fixedNow, calendar: utc)
+        XCTAssertFalse(hideSnap.costVisible)
+        XCTAssertNil(hideSnap.context7dAvgCost)
+        XCTAssertNil(hideSnap.priorDayUsage?.cost)
+        XCTAssertNil(hideSnap.dailyBudget)
+        XCTAssertTrue(hideSnap.agentBreakdown.allSatisfy { $0.costShare == nil && $0.usage.cost == nil })
+        XCTAssertTrue(hideSnap.contextBuckets.allSatisfy { $0.usage.cost == nil })
+    }
+
+    func testInspectPeriodDailyWeeklyMonthlyAndHideCost() throws {
+        let payload = try fixturePayload()
+        let filter = DashboardFilter()
+
+        // Daily
+        let today = utc.startOfDay(for: fixedNow)
+        let dayInfo = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(payload: payload, bucketDate: today, unit: .daily, filter: filter, now: fixedNow, calendar: utc)
+        )
+        XCTAssertEqual(dayInfo.unit, .daily)
+        XCTAssertEqual(dayInfo.date, today)
+        XCTAssertEqual(dayInfo.usage.totalTokens, payload.unified.daily[11].totalTokens)
+        XCTAssertEqual(try XCTUnwrap(dayInfo.resolvedCost), try XCTUnwrap(payload.unified.daily[11].totalCost), accuracy: 1e-9)
+        XCTAssertFalse(dayInfo.models.isEmpty)
+        XCTAssertFalse(dayInfo.byAgent.isEmpty)
+        let expectedAvgCost = payload.unified.daily.suffix(7).compactMap(\.totalCost).reduce(0, +) / 7.0
+        let expectedDelta = 100 * (try XCTUnwrap(dayInfo.resolvedCost) - expectedAvgCost) / expectedAvgCost
+        XCTAssertEqual(try XCTUnwrap(dayInfo.vs7dAveragePercent), expectedDelta, accuracy: 1e-9)
+
+        // Inactive day
+        let emptyDay = try XCTUnwrap(utc.date(byAdding: .day, value: -60, to: today))
+        let emptyInfo = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(payload: payload, bucketDate: emptyDay, unit: .daily, filter: filter, now: fixedNow, calendar: utc)
+        )
+        XCTAssertEqual(emptyInfo.usage.totalTokens, 0)
+        XCTAssertEqual(emptyInfo.resolvedCost, 0)
+        XCTAssertNil(emptyInfo.vs7dAveragePercent)
+        XCTAssertEqual(emptyInfo.activeSessionCount, 0)
+
+        // Weekly
+        let weekInfo = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(payload: payload, bucketDate: today, unit: .weekly, filter: filter, now: fixedNow, calendar: utc)
+        )
+        XCTAssertEqual(weekInfo.unit, .weekly)
+        XCTAssertNil(weekInfo.vs7dAveragePercent)
+        XCTAssertGreaterThan(weekInfo.usage.totalTokens, dayInfo.usage.totalTokens)
+        XCTAssertFalse(weekInfo.models.isEmpty)
+
+        // Monthly
+        let monthInfo = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(payload: payload, bucketDate: today, unit: .monthly, filter: filter, now: fixedNow, calendar: utc)
+        )
+        XCTAssertEqual(monthInfo.unit, .monthly)
+        XCTAssertNil(monthInfo.vs7dAveragePercent)
+        XCTAssertEqual(monthInfo.usage.totalTokens, payload.unified.daily.suffix(11).reduce(0) { $0 + $1.totalTokens })
+
+        // Hide Cost mode
+        var hidden = DashboardFilter()
+        hidden.costMode = .hide
+        let hiddenDay = try XCTUnwrap(
+            DashboardProjector.inspectPeriod(payload: payload, bucketDate: today, unit: .daily, filter: hidden, now: fixedNow, calendar: utc)
+        )
+        XCTAssertNil(hiddenDay.resolvedCost)
+        XCTAssertNil(hiddenDay.usage.cost)
+        XCTAssertNil(hiddenDay.estimatedCacheSavings)
+        XCTAssertTrue(hiddenDay.byAgent.allSatisfy { $0.costShare == nil && $0.usage.cost == nil })
+        let expectedAvgTok = Double(payload.unified.daily.suffix(7).reduce(0) { $0 + $1.totalTokens }) / 7.0
+        let expectedTokDelta = 100 * (Double(hiddenDay.usage.totalTokens) - expectedAvgTok) / expectedAvgTok
+        XCTAssertEqual(try XCTUnwrap(hiddenDay.vs7dAveragePercent), expectedTokDelta, accuracy: 1e-9)
+    }
+
+    func testTimeRangeYesterdayAndStepDayIncludingDSTAndFutureClamp() throws {
+        let today = utc.startOfDay(for: fixedNow)
+        let tomorrow = try XCTUnwrap(utc.date(byAdding: .day, value: 1, to: today))
+        let yesterday = try XCTUnwrap(utc.date(byAdding: .day, value: -1, to: today))
+
+        XCTAssertEqual(TimeRange.yesterday(now: fixedNow, calendar: utc), .custom(start: yesterday, end: today))
+        XCTAssertEqual(TimeRange.steppedSingleDay(from: today..<tomorrow, by: -1, now: fixedNow, calendar: utc), .custom(start: yesterday, end: today))
+        XCTAssertEqual(TimeRange.steppedSingleDay(from: yesterday..<today, by: 1, now: fixedNow, calendar: utc), .today)
+        // Future clamping
+        XCTAssertEqual(TimeRange.steppedSingleDay(from: today..<tomorrow, by: 1, now: fixedNow, calendar: utc), .today)
+        XCTAssertEqual(TimeRange.steppedSingleDay(from: today..<tomorrow, by: 5, now: fixedNow, calendar: utc), .today)
+        // Multi-day returns nil
+        XCTAssertNil(TimeRange.steppedSingleDay(from: yesterday..<tomorrow, by: -1, now: fixedNow, calendar: utc))
+
+        // DST Spring Forward & Fall Back in America/New_York
+        let ny = DashboardProjector.calendar(timeZone: try XCTUnwrap(TimeZone(identifier: "America/New_York")))
+        let mar9 = try XCTUnwrap(ny.date(from: DateComponents(year: 2026, month: 3, day: 9)))
+        let mar10 = try XCTUnwrap(ny.date(from: DateComponents(year: 2026, month: 3, day: 10)))
+        if case .custom(let start, let end) = TimeRange.steppedSingleDay(from: mar9..<mar10, by: -1, now: mar10, calendar: ny) {
+            XCTAssertEqual(end.timeIntervalSince(start), 23 * 3600)
+        } else {
+            XCTFail("Expected custom range for DST spring forward day")
+        }
+
+        let nov2 = try XCTUnwrap(ny.date(from: DateComponents(year: 2026, month: 11, day: 2)))
+        let nov3 = try XCTUnwrap(ny.date(from: DateComponents(year: 2026, month: 11, day: 3)))
+        if case .custom(let start, let end) = TimeRange.steppedSingleDay(from: nov2..<nov3, by: -1, now: nov3, calendar: ny) {
+            XCTAssertEqual(end.timeIntervalSince(start), 25 * 3600)
+        } else {
+            XCTFail("Expected custom range for DST fall back day")
+        }
     }
 }
