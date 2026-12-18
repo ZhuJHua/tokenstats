@@ -6,13 +6,13 @@
 
 <p align="center">简体中文 | <a href="README.md">English</a></p>
 
-<p align="center"><a href="https://github.com/ZhuJHua/TokenStats/releases">发行版下载</a>丨<a href="https://github.com/ZhuJHua/TokenStats/issues">问题反馈</a>丨<a href="CONTRIBUTING.md">参与贡献</a>丨<a href="SECURITY.md">安全策略</a></p>
+<p align="center"><a href="https://github.com/ZhuJHua/tokenstats/releases">发行版下载</a>丨<a href="https://github.com/ZhuJHua/tokenstats/issues">问题反馈</a>丨<a href="CONTRIBUTING.md">参与贡献</a>丨<a href="SECURITY.md">安全策略</a></p>
 
 <p align="center">
-  <img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/ZhuJHua/TokenStats/total?style=for-the-badge&color=ff7070">
-  <img alt="GitHub Stars" src="https://img.shields.io/github/stars/ZhuJHua/TokenStats?style=for-the-badge&color=965f8a">
-  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/ZhuJHua/TokenStats?style=for-the-badge&color=4f5e7f">
-  <img alt="MIT License" src="https://img.shields.io/github/license/ZhuJHua/TokenStats?style=for-the-badge&color=4ac6b7">
+  <img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/ZhuJHua/tokenstats/total?style=for-the-badge&color=ff7070">
+  <img alt="GitHub Stars" src="https://img.shields.io/github/stars/ZhuJHua/tokenstats?style=for-the-badge&color=965f8a">
+  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/ZhuJHua/tokenstats?style=for-the-badge&color=4f5e7f">
+  <img alt="MIT License" src="https://img.shields.io/github/license/ZhuJHua/tokenstats?style=for-the-badge&color=4ac6b7">
 </p>
 
 ## ✨ 功能
@@ -34,7 +34,7 @@
   <tr>
     <td>macOS（Apple Silicon <code>arm64</code>）</td>
     <td>macOS 14 Sonoma 或更高版本</td>
-    <td><a href="https://github.com/ZhuJHua/TokenStats/releases/latest">GitHub Releases</a>（<code>.dmg</code> + <code>.sha256</code>）</td>
+    <td><a href="https://github.com/ZhuJHua/tokenstats/releases/latest">GitHub Releases</a>（<code>.dmg</code> + <code>.sha256</code>）</td>
   </tr>
   <tr>
     <td>从源码构建</td>
@@ -45,7 +45,7 @@
 
 ### 下载 DMG 安装包
 
-1. 前往 [GitHub Releases](https://github.com/ZhuJHua/TokenStats/releases) 下载最新的 `TokenStats-<version>-arm64.dmg`（及可选的 `.sha256` 校验文件）。
+1. 前往 [GitHub Releases](https://github.com/ZhuJHua/tokenstats/releases) 下载最新的 `TokenStats-<version>-arm64.dmg`（及可选的 `.sha256` 校验文件）。
 2. *（可选）* 校验安装包完整性：
    ```sh
    shasum -a 256 -c TokenStats-1.0.0-arm64.dmg.sha256
@@ -65,8 +65,8 @@
 ### 从源码构建
 
 ```sh
-git clone https://github.com/ZhuJHua/TokenStats.git
-cd TokenStats
+git clone https://github.com/ZhuJHua/tokenstats.git
+cd tokenstats
 swift test
 ./scripts/bundle_app.sh
 open build/TokenStats.app
@@ -161,8 +161,8 @@ TOKENSTATS_REAL_SMOKE=1 swift test --filter RealCCUsageSmokeTests
 
 ## 🤝 贡献者
 
-<a href="https://github.com/ZhuJHua/TokenStats/graphs/contributors">
-  <img alt="Contributors" src="https://contrib.rocks/image?repo=ZhuJHua/TokenStats">
+<a href="https://github.com/ZhuJHua/tokenstats/graphs/contributors">
+  <img alt="Contributors" src="https://contrib.rocks/image?repo=ZhuJHua/tokenstats">
 </a>
 
 欢迎提交 Issue 与 Pull Request，详情请参考 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [SECURITY.md](SECURITY.md)。

@@ -11,8 +11,8 @@ Thank you for your interest in contributing to **TokenStats**!
 
 1. Fork and clone the repository:
    ```sh
-   git clone https://github.com/ZhuJHua/TokenStats.git
-   cd TokenStats
+   git clone https://github.com/ZhuJHua/tokenstats.git
+   cd tokenstats
    ```
 2. Run the unit test suite (runs offline using local fixtures):
    ```sh

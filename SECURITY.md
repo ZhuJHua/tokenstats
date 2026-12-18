@@ -15,7 +15,7 @@ Security updates are provided for the latest released version of **TokenStats** 
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Instead, report vulnerabilities privately through [GitHub Security Advisories](https://github.com/ZhuJHua/TokenStats/security/advisories/new) with:
+Instead, report vulnerabilities privately through [GitHub Security Advisories](https://github.com/ZhuJHua/tokenstats/security/advisories/new) with:
 
 - A clear description of the issue and potential impact
 - Steps to reproduce or a minimal proof of concept

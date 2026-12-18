@@ -6,13 +6,13 @@
 
 <p align="center"><a href="README.zh-CN.md">简体中文</a> | English</p>
 
-<p align="center"><a href="https://github.com/ZhuJHua/TokenStats/releases">Releases</a> | <a href="https://github.com/ZhuJHua/TokenStats/issues">Issues</a> | <a href="CONTRIBUTING.md">Contributing</a> | <a href="SECURITY.md">Security</a></p>
+<p align="center"><a href="https://github.com/ZhuJHua/tokenstats/releases">Releases</a> | <a href="https://github.com/ZhuJHua/tokenstats/issues">Issues</a> | <a href="CONTRIBUTING.md">Contributing</a> | <a href="SECURITY.md">Security</a></p>
 
 <p align="center">
-  <img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/ZhuJHua/TokenStats/total?style=for-the-badge&color=ff7070">
-  <img alt="GitHub Stars" src="https://img.shields.io/github/stars/ZhuJHua/TokenStats?style=for-the-badge&color=965f8a">
-  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/ZhuJHua/TokenStats?style=for-the-badge&color=4f5e7f">
-  <img alt="MIT License" src="https://img.shields.io/github/license/ZhuJHua/TokenStats?style=for-the-badge&color=4ac6b7">
+  <img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/ZhuJHua/tokenstats/total?style=for-the-badge&color=ff7070">
+  <img alt="GitHub Stars" src="https://img.shields.io/github/stars/ZhuJHua/tokenstats?style=for-the-badge&color=965f8a">
+  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/ZhuJHua/tokenstats?style=for-the-badge&color=4f5e7f">
+  <img alt="MIT License" src="https://img.shields.io/github/license/ZhuJHua/tokenstats?style=for-the-badge&color=4ac6b7">
 </p>
 
 ## ✨ Features
@@ -34,7 +34,7 @@
   <tr>
     <td>macOS (Apple Silicon <code>arm64</code>)</td>
     <td>macOS 14 Sonoma or later</td>
-    <td><a href="https://github.com/ZhuJHua/TokenStats/releases/latest">GitHub Releases</a> (<code>.dmg</code> + <code>.sha256</code>)</td>
+    <td><a href="https://github.com/ZhuJHua/tokenstats/releases/latest">GitHub Releases</a> (<code>.dmg</code> + <code>.sha256</code>)</td>
   </tr>
   <tr>
     <td>Build from source</td>
@@ -45,7 +45,7 @@
 
 ### Download DMG
 
-1. Download the latest `TokenStats-<version>-arm64.dmg` (and optional `.sha256` checksum) from [GitHub Releases](https://github.com/ZhuJHua/TokenStats/releases).
+1. Download the latest `TokenStats-<version>-arm64.dmg` (and optional `.sha256` checksum) from [GitHub Releases](https://github.com/ZhuJHua/tokenstats/releases).
 2. *(Optional)* Verify the checksum:
    ```sh
    shasum -a 256 -c TokenStats-1.0.0-arm64.dmg.sha256
@@ -65,8 +65,8 @@
 ### Build from Source
 
 ```sh
-git clone https://github.com/ZhuJHua/TokenStats.git
-cd TokenStats
+git clone https://github.com/ZhuJHua/tokenstats.git
+cd tokenstats
 swift test
 ./scripts/bundle_app.sh
 open build/TokenStats.app
@@ -161,8 +161,8 @@ TOKENSTATS_REAL_SMOKE=1 swift test --filter RealCCUsageSmokeTests
 
 ## 🤝 Contributors
 
-<a href="https://github.com/ZhuJHua/TokenStats/graphs/contributors">
-  <img alt="Contributors" src="https://contrib.rocks/image?repo=ZhuJHua/TokenStats">
+<a href="https://github.com/ZhuJHua/tokenstats/graphs/contributors">
+  <img alt="Contributors" src="https://contrib.rocks/image?repo=ZhuJHua/tokenstats">
 </a>
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
