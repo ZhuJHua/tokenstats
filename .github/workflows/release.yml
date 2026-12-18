@@ -53,6 +53,9 @@ jobs:
           P12_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
           SIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
@@ -104,9 +107,37 @@ jobs:
             echo "SIGNING_KEYCHAIN=${KEYCHAIN_PATH}" >> "$GITHUB_ENV"
             echo "CODESIGN_IDENTITY=${SIGN_IDENTITY}" >> "$GITHUB_ENV"
 
-            if [[ -n "$APPLE_ID" || -n "$APPLE_TEAM_ID" || -n "$APPLE_APP_SPECIFIC_PASSWORD" ]]; then
+            if [[ -n "$ASC_KEY_ID" || -n "$ASC_ISSUER_ID" || -n "$ASC_KEY_P8" ]]; then
+              if [[ -z "$ASC_KEY_ID" || -z "$ASC_KEY_P8" ]]; then
+                echo "::error::Partial App Store Connect API Key secrets detected. Set ASC_KEY_ID and ASC_KEY_P8 (plus ASC_ISSUER_ID for Team API Keys)."
+                exit 1
+              fi
+              P8_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+              if [[ "$ASC_KEY_P8" == *"BEGIN PRIVATE KEY"* ]]; then
+                printf '%s\n' "$ASC_KEY_P8" > "$P8_PATH"
+              else
+                printf '%s' "$ASC_KEY_P8" | tr -d '[:space:]' | base64 --decode > "$P8_PATH"
+              fi
+              chmod 600 "$P8_PATH"
+
+              notary_store_args=(
+                "ci-notary"
+                --key "$P8_PATH"
+                --key-id "$ASC_KEY_ID"
+                --keychain "$KEYCHAIN_PATH"
+              )
+              if [[ -n "$ASC_ISSUER_ID" ]]; then
+                notary_store_args+=(--issuer "$ASC_ISSUER_ID")
+              fi
+              xcrun notarytool store-credentials "${notary_store_args[@]}"
+              rm -f "$P8_PATH"
+
+              echo "NOTARY_PROFILE=ci-notary" >> "$GITHUB_ENV"
+              echo "ENABLE_NOTARIZE=true" >> "$GITHUB_ENV"
+              echo "Configured Developer ID signing and Apple notarization (App Store Connect API Key)."
+            elif [[ -n "$APPLE_ID" || -n "$APPLE_TEAM_ID" || -n "$APPLE_APP_SPECIFIC_PASSWORD" ]]; then
               if [[ -z "$APPLE_ID" || -z "$APPLE_TEAM_ID" || -z "$APPLE_APP_SPECIFIC_PASSWORD" ]]; then
-                echo "::error::Partial notarization secrets detected. Set APPLE_ID, APPLE_TEAM_ID, and APPLE_APP_SPECIFIC_PASSWORD together."
+                echo "::error::Partial Apple ID notarization secrets detected. Set APPLE_ID, APPLE_TEAM_ID, and APPLE_APP_SPECIFIC_PASSWORD together."
                 exit 1
               fi
               xcrun notarytool store-credentials "ci-notary" \
@@ -116,7 +147,7 @@ jobs:
                 --keychain "$KEYCHAIN_PATH"
               echo "NOTARY_PROFILE=ci-notary" >> "$GITHUB_ENV"
               echo "ENABLE_NOTARIZE=true" >> "$GITHUB_ENV"
-              echo "Configured Developer ID signing and Apple notarization."
+              echo "Configured Developer ID signing and Apple notarization (Apple ID)."
             else
               echo "ENABLE_NOTARIZE=false" >> "$GITHUB_ENV"
               echo "Configured Developer ID signing (notarization secrets not set; skipping notarization)."

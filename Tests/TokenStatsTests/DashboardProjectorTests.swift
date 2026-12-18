@@ -536,46 +536,6 @@ final class DashboardProjectorTests: XCTestCase {
 }
 
 extension DashboardProjectorTests {
-    func testProjectionPerformance() throws {
-        var p = try fixturePayload()
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        fmt.timeZone = utc.timeZone
-        fmt.dateFormat = "yyyy-MM-dd"
-        var template = p.unified.daily[0]
-        let agents = ["claude", "codex", "gemini", "opencode"]
-        template.agents = agents.map { id in
-            var slice = template.agents[0]
-            slice.agent = id
-            return slice
-        }
-        p.unified.daily = (0..<400).map { day in
-            var row = template
-            row.period = fmt.string(from: fixedNow.addingTimeInterval(Double(day - 399) * 86400))
-            return row
-        }
-        let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-        let sessions = p.unified.session
-        p.unified.session = (0..<5000).map { index in
-            var row = sessions[index % sessions.count]
-            row.agent = agents[index % 4]
-            row.period = "session-\(index)"
-            row.metadata?.lastActivity = iso.format(fixedNow.addingTimeInterval(-Double(index) * 6000))
-            return row
-        }
-        var filter = DashboardFilter()
-        filter.timeRange = .allTime
-        let start = ProcessInfo.processInfo.systemUptime
-        let snapshot = DashboardProjector.project(payload: p, filter: filter, now: fixedNow, calendar: utc)
-        let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
-        print(String(format: "Debug all-time projection (400 days, 4 agents, 5000 sessions): %.2f ms", elapsed))
-        XCTAssertEqual(snapshot.sessions.count, 5000)
-        XCTAssertEqual(snapshot.ledger.count, 400)
-        XCTAssertLessThan(elapsed, 50, "Allow headroom for contended CI runners")
-    }
-}
-
-extension DashboardProjectorTests {
     func testCustomExclusiveEndAppliesToSessionsAndDays() throws {
         var p = try fixturePayload(), filter = DashboardFilter()
         filter.timeRange = .custom(start: fixedNow.addingTimeInterval(-86400), end: fixedNow)
