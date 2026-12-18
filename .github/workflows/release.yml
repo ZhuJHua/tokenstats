@@ -48,6 +48,12 @@ jobs:
       - name: Run unit tests
         run: swift test
 
+      - name: Install dmgbuild for styled DMG layout
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmgbuild-venv"
+          "$RUNNER_TEMP/dmgbuild-venv/bin/pip" install --quiet --upgrade pip dmgbuild
+          echo "DMGBUILD=$RUNNER_TEMP/dmgbuild-venv/bin/dmgbuild" >> "$GITHUB_ENV"
+
       - name: Configure macOS signing and notarization
         env:
           MACOS_DIST_CERT_P12: ${{ secrets.MACOS_DIST_CERT_P12 }}
