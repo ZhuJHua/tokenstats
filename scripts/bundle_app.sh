@@ -7,12 +7,17 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/tokenstats.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 if xcrun --find actool >/dev/null 2>&1 && [[ -d Resources/AppIcon.icon ]]; then
     mkdir -p "$scratch/icon"
-    xcrun actool Resources/AppIcon.icon --compile "$scratch/icon" --app-icon AppIcon \
+    if xcrun actool Resources/AppIcon.icon --compile "$scratch/icon" --app-icon AppIcon \
         --minimum-deployment-target 14.0 --platform macosx --target-device mac \
-        --output-partial-info-plist "$scratch/icon-info.plist"
-    icons=("$scratch/icon/Assets.car" "$scratch/icon/AppIcon.icns")
-    if [[ " $* " == *" --regen-icon "* || ! -s Resources/AppIcon.icns ]]; then
-        cp "$scratch/icon/AppIcon.icns" Resources/AppIcon.icns
+        --output-partial-info-plist "$scratch/icon-info.plist" && \
+        [[ -s "$scratch/icon/Assets.car" && -s "$scratch/icon/AppIcon.icns" ]]; then
+        icons=("$scratch/icon/Assets.car" "$scratch/icon/AppIcon.icns")
+        if [[ " $* " == *" --regen-icon "* || ! -s Resources/AppIcon.icns ]]; then
+            cp "$scratch/icon/AppIcon.icns" Resources/AppIcon.icns
+        fi
+    else
+        echo "warning: actool could not compile Resources/AppIcon.icon; falling back to Resources/AppIcon.icns" >&2
+        icons=(Resources/AppIcon.icns)
     fi
 else
     icons=(Resources/AppIcon.icns)
@@ -34,6 +39,9 @@ chmod 755 "$app/Contents/MacOS/ccusage"
 mkdir -p "$app/Contents/Resources/THIRD_PARTY_LICENSES"
 cp "$vendor/LICENSE" "$app/Contents/Resources/THIRD_PARTY_LICENSES/ccusage-LICENSE"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+if [[ -n "${APP_VERSION:-}" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION#v}" "$app/Contents/Info.plist"
+fi
 cp "${icons[@]}" "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/LICENSE"
 for language in en zh-Hans; do

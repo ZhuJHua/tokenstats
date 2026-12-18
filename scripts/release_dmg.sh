@@ -74,7 +74,7 @@ dmg_path="${output_dir%/}/${dmg_name}"
 sha_path="${dmg_path}.sha256"
 
 echo "==> Building TokenStats.app (version ${version}, identity: ${identity})"
-CODESIGN_IDENTITY="$identity" ./scripts/bundle_app.sh
+APP_VERSION="$version" CODESIGN_IDENTITY="$identity" ./scripts/bundle_app.sh
 
 stage=$(mktemp -d "${TMPDIR:-/tmp}/tokenstats-dmg.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
@@ -106,7 +106,11 @@ if [[ "$identity" != "-" ]]; then
             exit 1
         fi
         echo "==> Submitting DMG for notarization (profile: ${notary_profile})"
-        xcrun notarytool submit "$dmg_path" --keychain-profile "$notary_profile" --wait
+        notary_args=(--keychain-profile "$notary_profile" --wait)
+        if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then
+            notary_args+=(--keychain "$SIGNING_KEYCHAIN")
+        fi
+        xcrun notarytool submit "$dmg_path" "${notary_args[@]}"
         echo "==> Stapling notarization ticket"
         xcrun stapler staple "$dmg_path"
         xcrun stapler validate "$dmg_path"
