@@ -187,7 +187,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 5) {
             settingSwitch(
                 "Launch at login",
-                Binding(get: { login == .enabled || login == .requiresApproval }, set: toggleLogin)
+                Binding(get: { login == .enabled || login == .requiresApproval }, set: { toggleLogin($0) })
             )
             .disabled(loginBusy || login == .notFound)
             Text(locale.text(loginMessage)).font(.system(size: 12)).foregroundStyle(TDColor.secondary)
