@@ -76,23 +76,35 @@ sha_path="${dmg_path}.sha256"
 echo "==> Building TokenStats.app (version ${version}, identity: ${identity})"
 APP_VERSION="$version" CODESIGN_IDENTITY="$identity" ./scripts/bundle_app.sh
 
-stage=$(mktemp -d "${TMPDIR:-/tmp}/tokenstats-dmg.XXXXXXXX")
-trap 'rm -rf "$stage"' EXIT
-
-echo "==> Staging DMG contents"
-ditto "build/TokenStats.app" "$stage/TokenStats.app"
-ln -s /Applications "$stage/Applications"
-
 rm -f "$dmg_path" "$sha_path"
 
-echo "==> Creating compressed UDZO DMG: ${dmg_path}"
-hdiutil create \
-    -volname "TokenStats" \
-    -srcfolder "$stage" \
-    -ov \
-    -format UDZO \
-    -imagekey zlib-level=9 \
-    "$dmg_path"
+dmgbuild_bin="${DMGBUILD:-$(command -v dmgbuild || true)}"
+if [[ -n "$dmgbuild_bin" && -f "scripts/dmg_settings.py" && -f "Resources/dmg-background.tiff" ]]; then
+    echo "==> Creating styled compressed UDZO DMG with dmgbuild: ${dmg_path}"
+    "$dmgbuild_bin" \
+        -s scripts/dmg_settings.py \
+        -D app="build/TokenStats.app" \
+        -D background="Resources/dmg-background.tiff" \
+        -D icon="Resources/AppIcon.icns" \
+        "TokenStats" \
+        "$dmg_path"
+else
+    stage=$(mktemp -d "${TMPDIR:-/tmp}/tokenstats-dmg.XXXXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+
+    echo "==> Staging DMG contents"
+    ditto "build/TokenStats.app" "$stage/TokenStats.app"
+    ln -s /Applications "$stage/Applications"
+
+    echo "==> Creating compressed UDZO DMG: ${dmg_path}"
+    hdiutil create \
+        -volname "TokenStats" \
+        -srcfolder "$stage" \
+        -ov \
+        -format UDZO \
+        -imagekey zlib-level=9 \
+        "$dmg_path"
+fi
 
 if [[ "$identity" != "-" ]]; then
     echo "==> Signing DMG with ${identity}"
